@@ -49,3 +49,11 @@ if(TARGET detector)
             --data ${FASTMC_DATA}
             --reference-dir ${CMAKE_CURRENT_SOURCE_DIR}/reference)
 endif()
+
+# Step 5: kernel against plain Geant4 with matched physics, plain Geant4
+# reference mode (FmcAnalogScorer), analysis module.
+if(TARGET detector)
+  add_test(NAME step5_geant4
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_geant4.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+endif()

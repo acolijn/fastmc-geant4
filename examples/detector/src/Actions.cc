@@ -68,6 +68,7 @@ void RunAction::AddEvent(G4double edep)
 
 void SteppingAction::UserSteppingAction(const G4Step* step)
 {
+  fEventAction->Score(step);
   const G4double edep = step->GetTotalEnergyDeposit();
   if (edep <= 0.) return;
   const auto* volume = step->GetPreStepPoint()->GetTouchableHandle()->GetVolume();

@@ -27,6 +27,16 @@ class FmcConfig
     /// For comparison with the Python code only.
     bool comptonPythonGrid = false;
 
+    /// false: Compton scattering with the free Klein-Nishina cross-section,
+    /// without the scattering function S(x). Only for comparison with Geant4
+    /// models that have no scattering function.
+    bool scatteringFunction = true;
+
+    /// Plain Geant4 reference mode (FmcAnalogScorer), used when enabled is false.
+    bool analogEnabled = false;
+    bool analogGammaMode = true;  ///< true: gamma interactions; false: real deposits, clustered
+    double analogClusterRadius = 3.;  ///< mm
+
     /// Active volumes: by logical volume name, by name pattern (wildcards
     /// * and ?), by material name. Everything else is passive.
     std::vector<G4String> activeNames;

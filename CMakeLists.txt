@@ -16,6 +16,7 @@ option(FASTMC_BUILD_SPIKES "Build the throw-away technical spikes" ON)
 
 # --- the library -------------------------------------------------------------
 add_library(fastmc
+  src/FmcAnalogScorer.cc
   src/FmcCompton.cc
   src/FmcConfig.cc
   src/FmcFiducial.cc

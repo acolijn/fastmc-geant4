@@ -6,6 +6,8 @@
 #include "G4Exception.hh"
 #include "G4Gamma.hh"
 #include "G4Material.hh"
+#include "G4MaterialCutsCouple.hh"
+#include "G4ProductionCutsTable.hh"
 #include "G4SystemOfUnits.hh"
 
 #include <algorithm>
@@ -45,7 +47,8 @@ void FmcGammaPhysics::Build(Source source)
     if (fCompton.count(Z) == 0) {
       const auto grid = FmcConfig::Instance().comptonPythonGrid ? FmcCompton::Grid::Python
                                                                  : FmcCompton::Grid::Accurate;
-      fCompton[Z] = std::make_unique<FmcCompton>(Z, grid);
+      fCompton[Z] = std::make_unique<FmcCompton>(Z, grid, 1e-3, 20., 50,
+                                                 FmcConfig::Instance().scatteringFunction);
     }
   }
 
@@ -63,12 +66,28 @@ void FmcGammaPhysics::Build(Source source)
     table.phot.reserve(n);
     table.compt.reserve(n);
     table.conv.reserve(n);
+    // The value Geant4 uses in tracking (its own tables, where the process
+    // has them), so that kernel and tracking attenuate identically. For a
+    // material that is not in the geometry there is no table: model value.
+    bool inGeometry = false;
+    const auto* couples = G4ProductionCutsTable::GetProductionCutsTable();
+    for (std::size_t i = 0; i < couples->GetTableSize(); ++i) {
+      const auto* couple = couples->GetMaterialCutsCouple(static_cast<G4int>(i));
+      if (couple->GetMaterial() == material && couple->IsUsed()) inGeometry = true;
+    }
+    auto crossSection = [&](G4double energy, const char* process) {
+      G4double value =
+        inGeometry ? calculator.GetCrossSectionPerVolume(energy, gamma, process, material) : 0.;
+      if (value <= 0.) {
+        value = calculator.ComputeCrossSectionPerVolume(energy, gamma, process, material);
+      }
+      return value;
+    };
     for (G4double logE : fLogEnergy) {
       const G4double energy = std::pow(10., logE) * MeV;
-      table.phot.push_back(calculator.ComputeCrossSectionPerVolume(energy, gamma, "phot", material));
-      table.compt.push_back(
-        calculator.ComputeCrossSectionPerVolume(energy, gamma, "compt", material));
-      table.conv.push_back(calculator.ComputeCrossSectionPerVolume(energy, gamma, "conv", material));
+      table.phot.push_back(crossSection(energy, "phot"));
+      table.compt.push_back(crossSection(energy, "compt"));
+      table.conv.push_back(crossSection(energy, "conv"));
     }
   }
   fBuilt = true;

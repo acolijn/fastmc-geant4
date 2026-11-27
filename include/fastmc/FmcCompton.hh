@@ -36,8 +36,9 @@ class FmcCompton
     static constexpr double kElectronMass = 0.5109989461;  ///< MeV, value of the Python code
     static constexpr double kRe2 = 0.07940775;  ///< classical electron radius squared, barn
 
+    /// useScatteringFunction false: free Klein-Nishina, S(x) replaced by Z.
     explicit FmcCompton(int Z, Grid grid = Grid::Accurate, double eMin = 1e-3, double eMax = 20.,
-                        int tablesPerDecade = 50);
+                        int tablesPerDecade = 50, bool useScatteringFunction = true);
 
     int Z() const { return fScattering.Z(); }
     Grid GridType() const { return fGrid; }
@@ -80,6 +81,7 @@ class FmcCompton
     void Locate(double energy, std::size_t& index, double& fraction) const;
 
     FmcScatteringFunction fScattering;
+    bool fUseScatteringFunction = true;
     Grid fGrid;
     std::vector<double> fAbscissa;  ///< t = 1 - cos (Accurate) or cos (Python), increasing
     std::vector<double> fLogEnergy;  ///< log10 of the table energies

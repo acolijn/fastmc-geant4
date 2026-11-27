@@ -135,6 +135,28 @@ FmcMessenger::FmcMessenger()
   fWindowCmd->SetParameter(energyUnit);
   fWindowCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+  fScatteringFunctionCmd =
+    std::make_unique<G4UIcmdWithABool>("/fastmc/gamma/scatteringFunction", this);
+  fScatteringFunctionCmd->SetGuidance("false: free Klein-Nishina cross-section without S(x).");
+  fScatteringFunctionCmd->SetGuidance("Only for comparison with Geant4 models without S(x).");
+  fScatteringFunctionCmd->SetParameterName("use", false);
+  fScatteringFunctionCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+  fAnalogDirectory = std::make_unique<G4UIdirectory>("/fastmc/analog/");
+  fAnalogDirectory->SetGuidance("Plain Geant4 reference mode, output in the format of the kernel.");
+  fAnalogEnableCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/analog/enable", this);
+  fAnalogEnableCmd->SetGuidance("Write the events of a plain Geant4 run (needs /fastmc/enable false).");
+  fAnalogEnableCmd->SetParameterName("enable", true);
+  fAnalogEnableCmd->SetDefaultValue(true);
+  fAnalogEnableCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+  fAnalogModeCmd = StringCommand("/fastmc/analog/mode", this,
+                                 "gamma: sites are the interactions of the primary gamma. "
+                                 "deposits: real energy deposits, clustered.",
+                                 "mode");
+  fAnalogModeCmd->SetCandidates("gamma deposits");
+  fAnalogRadiusCmd = LengthsCommand("/fastmc/analog/clusterRadius", this,
+                                    "Deposits closer than this radius form one site.", {"radius"});
+
   fNScatterCmd = StringCommand("/fastmc/nscatter", this,
                                "Numbers of forced interactions in the fiducial volume, for "
                                "example: 1 2 3. One weighted event per number and start point.",
@@ -182,6 +204,18 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
     const auto v = ReadLengths(value, 2);  // two numbers and a unit
     config.windowMin = v[0];
     config.windowMax = v[1];
+  }
+  else if (command == fScatteringFunctionCmd.get()) {
+    config.scatteringFunction = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fAnalogEnableCmd.get()) {
+    config.analogEnabled = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fAnalogModeCmd.get()) {
+    config.analogGammaMode = (value == "gamma");
+  }
+  else if (command == fAnalogRadiusCmd.get()) {
+    config.analogClusterRadius = ReadLengths(value, 1)[0];
   }
   else if (command == fNScatterCmd.get()) {
     std::istringstream arguments(value);

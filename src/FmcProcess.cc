@@ -95,6 +95,7 @@ G4VParticleChange* FmcProcess::PostStepDoIt(const G4Track& track, const G4Step&)
 
   // One weighted event per requested number of interactions. The classes are
   // independent estimates that add up.
+  output.CountPrimary("kernel");
   fKernel->SetWindow(config.windowMin, config.windowMax);
   for (int nScatter : config.nScatter) {
     const bool made = fKernel->RunGamma(energy, position, track.GetMomentumDirection(),

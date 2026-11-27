@@ -22,8 +22,9 @@ double Invert(double u, const std::vector<double>& cdf, const std::vector<double
 }
 }  // namespace
 
-FmcCompton::FmcCompton(int Z, Grid grid, double eMin, double eMax, int tablesPerDecade)
-  : fScattering(Z), fGrid(grid)
+FmcCompton::FmcCompton(int Z, Grid grid, double eMin, double eMax, int tablesPerDecade,
+                       bool useScatteringFunction)
+  : fScattering(Z), fUseScatteringFunction(useScatteringFunction), fGrid(grid)
 {
   if (fGrid == Grid::Accurate) {
     fAbscissa.reserve(kAccuratePoints + 1);
@@ -76,7 +77,7 @@ double FmcCompton::DifferentialXS(double energy, double t) const
   const double kleinNishina =
     kRe2 * (1. + cosTheta * cosTheta + k * k * t * t / ff) / (ff * ff) / 2.;
   const double x = 2. * k * std::sqrt(t / 2.) * kXFactor;
-  return kleinNishina * fScattering.S(x);
+  return kleinNishina * (fUseScatteringFunction ? fScattering.S(x) : fScattering.Z());
 }
 
 FmcCompton::Table FmcCompton::BuildTable(double energy) const

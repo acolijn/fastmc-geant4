@@ -1,0 +1,142 @@
+"""Analysis of fastmc event files: rates, errors, acceleration factor.
+
+    import fmc
+    run = fmc.load(["kernel_1.csv", "kernel_2.csv"])
+    result = fmc.score(run, run.select(nsites=1, edep=(0, 250)))
+    print(result["rate"], result["error"], result["c2"])
+
+Definitions (implementation plan, section 1e). For N primaries and score
+x_i = summed weight of the selected events of primary i (0 if none):
+
+    rate R = mean(x),  error^2 = (mean(x^2) - R^2) / N
+    c^2 = N (error / R)^2 = mean(x^2) / R^2 - 1      (relative error = c / sqrt(N))
+    plain Monte Carlo: c^2 = (1 - R) / R
+    acceleration factor alpha = c^2(plain) / c^2(accelerated)
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+
+@dataclass
+class Run:
+    events: pd.DataFrame  # one row per weighted event
+    primaries: int
+    meta: list
+
+    def select(self, nsites=None, edep=None, extra=None):
+        """Mask of events: number of sites (int or list), summed deposit window in keV."""
+        mask = np.ones(len(self.events), dtype=bool)
+        if nsites is not None:
+            mask &= np.isin(self.events.nsites.values, np.atleast_1d(nsites))
+        if edep is not None:
+            mask &= (self.events.edep.values >= edep[0]) & (self.events.edep.values < edep[1])
+        if extra is not None:
+            mask &= np.asarray(extra)
+        return mask
+
+
+def load(paths, columns=None):
+    """Read one or more event files (CSV with <file>.meta.json) of the same settings."""
+    if isinstance(paths, (str, Path)):
+        paths = [paths]
+    frames, metas, primaries = [], [], 0
+    for index, path in enumerate(paths):
+        path = Path(path)
+        with open(str(path) + ".meta.json") as handle:
+            meta = json.load(handle)
+        rows = pd.read_csv(path)
+        rows["r2"] = (rows.x_mm**2 + rows.y_mm**2) / 100.0  # cm2
+        rows["z"] = rows.z_mm / 10.0  # cm
+        group = rows.groupby(["nscatter", "event"], sort=False)
+        events = group.agg(weight=("weight", "first"), p1=("p1", "first"), p2=("p2", "first"),
+                           p3=("p3", "first"), p4=("p4", "first"), edep=("edep_keV", "sum"),
+                           nsites=("site", "size"), r2=("r2", "first"), z=("z", "first"),
+                           r2_last=("r2", "last"), z_last=("z", "last"),
+                           last=("process", "last")).reset_index()
+        # Unique primary index over all files.
+        events["primary"] = events.event.astype(np.int64) + index * (1 << 40)
+        frames.append(events)
+        metas.append(meta)
+        primaries += meta["primaries"]
+    return Run(pd.concat(frames, ignore_index=True), primaries, metas)
+
+
+def score(run, mask=None):
+    """Rate per primary of the selected events, with error and diagnostics."""
+    events = run.events if mask is None else run.events[mask]
+    n = run.primaries
+    x = events.groupby("primary", sort=False).weight.sum().values  # scores of primaries with events
+    result = {"primaries": n, "events": len(events), "primaries_with_event": len(x)}
+    if len(x) == 0:
+        result.update(rate=0.0, error=0.0, c2=np.inf, c2_error=np.inf, vov=np.inf,
+                      weight_efficiency=0.0, largest_share=0.0)
+        return result
+    s1, s2 = x.sum(), (x**2).sum()
+    rate = s1 / n
+    variance = (s2 / n - rate**2) / n
+    c2 = n * variance / rate**2
+    # Variance of the variance, zeros included.
+    d = x - rate
+    m2 = (d**2).sum() + (n - len(x)) * rate**2
+    m4 = (d**4).sum() + (n - len(x)) * rate**4
+    vov = m4 / m2**2 - 1.0 / n
+    w = events.weight.values
+    result.update(rate=rate, error=np.sqrt(variance), c2=c2, c2_error=c2 * np.sqrt(max(vov, 0.0)),
+                  vov=vov, fraction=len(x) / n,
+                  weight_efficiency=w.sum() ** 2 / (len(w) * (w**2).sum()),
+                  largest_share=x.max() / s1)
+    return result
+
+
+def c2_plain(rate):
+    """c^2 of plain Monte Carlo for a rate per primary."""
+    return (1.0 - rate) / rate
+
+
+def alpha(accelerated, plain_rate=None):
+    """Acceleration factor and its error. plain_rate: rate of the same selection in plain
+    Monte Carlo; default: the rate of the accelerated run itself."""
+    rate = accelerated["rate"] if plain_rate is None else plain_rate
+    value = c2_plain(rate) / accelerated["c2"]
+    return value, value * np.sqrt(max(accelerated["vov"], 0.0))
+
+
+def cumulative_c2(run, mask=None, points=10):
+    """c^2 from the first k primaries, for k up to all: must be flat."""
+    events = run.events if mask is None else run.events[mask]
+    scores = events.groupby("primary", sort=True).weight.sum()
+    order = np.argsort(scores.index.values)
+    ids, x = scores.index.values[order], scores.values[order]
+    # Primaries are numbered per file; take equal shares of every file.
+    file_index, number = ids >> 40, ids & ((1 << 40) - 1)
+    counts = [m["primaries"] for m in run.meta]
+    result = []
+    for k in range(1, points + 1):
+        keep = np.zeros(len(x), dtype=bool)
+        n = 0
+        for f, count in enumerate(counts):
+            limit = count * k // points
+            keep |= (file_index == f) & (number < limit)
+            n += limit
+        s1, s2 = x[keep].sum(), (x[keep] ** 2).sum()
+        result.append((n, n * s2 / s1**2 - 1.0 if s1 > 0 else np.inf))
+    return result
+
+
+def histogram(run, column, edges, mask=None):
+    """Weighted histogram per primary: values and errors."""
+    events = run.events if mask is None else run.events[mask]
+    sums, _ = np.histogram(events[column], bins=edges, weights=events.weight)
+    squares, _ = np.histogram(events[column], bins=edges, weights=events.weight**2)
+    return sums / run.primaries, np.sqrt(squares) / run.primaries
+
+
+def compare(a, b):
+    """Difference of two rates in units of the combined error."""
+    error = np.hypot(a["error"], b["error"])
+    return (a["rate"] - b["rate"]) / error if error > 0 else 0.0

@@ -25,6 +25,10 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/fv/cylinder <radius> <height> <x> <y> <z> <unit>   axis along z
 ///   /fastmc/fv/box <dx> <dy> <dz> <x> <y> <z> <unit>           full lengths
 ///   /fastmc/output/file <name>            file of the weighted events
+///   /fastmc/gamma/scatteringFunction <bool>   false = free Klein-Nishina (comparison only)
+///   /fastmc/analog/enable <bool>          plain Geant4 reference mode (kernel off)
+///   /fastmc/analog/mode gamma|deposits    sites = gamma interactions, or clustered real deposits
+///   /fastmc/analog/clusterRadius <r> <unit>
 ///   /fastmc/window <Emin> <Emax> <unit>   recoil window on the summed deposit in the FV
 ///   /fastmc/nscatter <n> [<n> ...]        numbers of forced interactions in the FV
 class FmcMessenger : public G4UImessenger
@@ -55,6 +59,11 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIdirectory> fOutputDirectory;
     std::unique_ptr<G4UIcmdWithAString> fOutputFileCmd;
     std::unique_ptr<G4UIcommand> fWindowCmd;
+    std::unique_ptr<G4UIcmdWithABool> fScatteringFunctionCmd;
+    std::unique_ptr<G4UIdirectory> fAnalogDirectory;
+    std::unique_ptr<G4UIcmdWithABool> fAnalogEnableCmd;
+    std::unique_ptr<G4UIcmdWithAString> fAnalogModeCmd;
+    std::unique_ptr<G4UIcommand> fAnalogRadiusCmd;
     std::unique_ptr<G4UIcmdWithAString> fNScatterCmd;
 };
 
