@@ -1,0 +1,29 @@
+# Conda environment for the fastmc library (Geant4 add-on) and its tests.
+# Create:  conda env create -f environment.yml
+# Update:  conda env update -f environment.yml --prune
+name: fastmc
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  # simulation
+  - geant4=11.3.2
+  - root
+  # build
+  - cxx-compiler
+  - cmake
+  - ninja
+  # tests, analysis, figures
+  - python=3.13
+  - numpy
+  - scipy
+  - matplotlib
+  - uproot
+  - pytest
+  # documentation
+  - mkdocs-material
+  - doxygen
+  # Python FastMC reference
+  - numba
+  - pandas
+  - jupyter

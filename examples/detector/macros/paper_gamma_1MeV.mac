@@ -1,0 +1,15 @@
+# Plain Geant4 run: 1000 gammas of 1 MeV in the paper geometry.
+
+/control/execute presets/paper.mac
+/fastmc/enable false
+
+/run/numberOfThreads 1
+/run/initialize
+/random/setSeeds 20201 707719
+
+/control/execute presets/paper_source.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+
+/run/printProgress 500
+/run/beamOn 1000

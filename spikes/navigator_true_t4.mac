@@ -1,0 +1,10 @@
+# Spike A: 20000 gammas of 1 MeV, paper geometry, navigator spike true, 4 thread(s).
+/control/execute presets/paper.mac
+/spike/navigator true
+/run/numberOfThreads 4
+/run/initialize
+/random/setSeeds 20201 707719
+/control/execute presets/paper_source.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+/run/beamOn 20000

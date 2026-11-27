@@ -1,0 +1,24 @@
+# Development status
+
+| Step | Content | Status |
+| --- | --- | --- |
+| 0 | Build system, example detector with preset `paper`, plain Geant4 run, technical spikes | done |
+| 1 | Gamma physics: attenuation, scattering function, Compton sampling, recoil window | open |
+| 2 | Ray tracer through the geometry | open |
+| 3 | Kernel for gammas, single scatter, direct term | open |
+| 4 | Recoil window and multiple scatters | open |
+| 5 | Output file, plain Geant4 reference mode, uncertainties | open |
+| 5b | Web application, first version | open |
+| 6 | Scatters in passive materials | open |
+| 7 | Neutrons | open |
+| 8 | Importance splitting and combined mode | open |
+| 9 | Large detector preset and an independent geometry | open |
+| 10 | Multithreading checks, documentation, release | open |
+
+Each step is closed by an automated test.
+
+## Tests
+
+| Test | Step | What it checks |
+| --- | --- | --- |
+| `step0_paper_gamma_runs` | 0 | the example builds and runs 1000 gammas of 1 MeV in the paper geometry |

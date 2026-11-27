@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.16)
+project(fastmc VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+find_package(Geant4 11.0 REQUIRED)
+include(${Geant4_USE_FILE})
+
+option(FASTMC_BUILD_EXAMPLES "Build the example detector application" ON)
+option(FASTMC_BUILD_SPIKES "Build the throw-away technical spikes" ON)
+
+# --- the library -------------------------------------------------------------
+add_library(fastmc
+  src/FmcConfig.cc
+  src/FmcMessenger.cc
+  src/FmcPhysics.cc
+)
+target_include_directories(fastmc PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+target_link_libraries(fastmc PUBLIC ${Geant4_LIBRARIES})
+
+# --- examples, spikes, tests --------------------------------------------------
+enable_testing()
+
+if(FASTMC_BUILD_EXAMPLES)
+  add_subdirectory(examples/detector)
+endif()
+
+if(FASTMC_BUILD_EXAMPLES AND FASTMC_BUILD_SPIKES)
+  add_subdirectory(spikes)
+endif()

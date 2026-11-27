@@ -1,0 +1,45 @@
+# fastmc-geant4
+
+Accelerated Monte Carlo for gamma and neutron backgrounds in low-background
+detectors, as an add-on library (`fastmc`) for Geant4 applications.
+
+The method follows S. Bruenner, A.P. Colijn, M.P. Decowski, O.V. Kesber,
+*Monte Carlo simulation variance reduction techniques for photon transport in
+liquid xenon detectors*, JCAP 03 (2021) 071, arXiv:2007.07719, and extends it
+to arbitrary detector geometries, to scatters in passive materials and to neutrons.
+
+**Status: under development.** Step 0 of the implementation plan is done:
+build system, example detector, plain Geant4 run. The accelerated simulation
+itself is not implemented yet.
+
+## Quick start
+
+```bash
+conda env create -f environment.yml
+conda activate fastmc
+cmake -S . -B build -G Ninja
+cmake --build build
+cd build && ctest --output-on-failure
+```
+
+Run the example (1000 gammas of 1 MeV in the geometry of the paper):
+
+```bash
+cd build
+./examples/detector/detector macros/paper_gamma_1MeV.mac
+```
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `include/fastmc`, `src` | the library |
+| `examples/detector` | parametrised cylindrical LXe detector with presets |
+| `spikes` | throw-away technical tests of step 0 |
+| `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
+| `tests`, `analysis` | validation scripts and analysis helpers |
+| `docs`, `mkdocs.yml` | documentation (`mkdocs serve`) |
+
+## Requirements
+
+Geant4 11.0 or later, C++17, CMake 3.16 or later.

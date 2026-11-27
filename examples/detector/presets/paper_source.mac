@@ -1,0 +1,9 @@
+# Source of the paper: uniform on the surface of the LXe cylinder, isotropic.
+# Particle and energy are set by the calling macro.
+
+/gps/pos/type      Surface
+/gps/pos/shape     Cylinder
+/gps/pos/centre    0 0 0 cm
+/gps/pos/radius    65 cm
+/gps/pos/halfz     75 cm
+/gps/ang/type      iso
