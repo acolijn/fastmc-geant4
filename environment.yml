@@ -19,6 +19,7 @@ dependencies:
   - scipy
   - matplotlib
   - uproot
+  - h5py
   - pytest
   # documentation
   - mkdocs-material

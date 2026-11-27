@@ -28,7 +28,23 @@ add_library(fastmc
   src/FmcProcess.cc
   src/FmcRayTracer.cc
   src/FmcTables.cc
+  src/FmcWriters.cc
 )
+# File formats of the output. HDF5 is the default format of the library; ROOT is optional.
+option(FMC_WITH_HDF5 "Write HDF5 files" ON)
+option(FMC_WITH_ROOT "Write ROOT files" OFF)
+if(FMC_WITH_HDF5)
+  find_package(HDF5 REQUIRED COMPONENTS C)
+  target_compile_definitions(fastmc PRIVATE FMC_WITH_HDF5)
+  target_include_directories(fastmc PRIVATE ${HDF5_INCLUDE_DIRS})
+  target_link_libraries(fastmc PRIVATE ${HDF5_LIBRARIES})
+endif()
+if(FMC_WITH_ROOT)
+  find_package(ROOT REQUIRED COMPONENTS Tree RIO)
+  target_compile_definitions(fastmc PRIVATE FMC_WITH_ROOT)
+  target_link_libraries(fastmc PRIVATE ROOT::Tree ROOT::RIO)
+endif()
+
 # Default location of the data tables; the environment variable FASTMC_DATA overrides it.
 target_compile_definitions(fastmc PRIVATE FASTMC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_include_directories(fastmc PUBLIC

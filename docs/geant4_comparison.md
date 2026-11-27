@@ -1,4 +1,12 @@
-# Kernel against plain Geant4
+# Study: kernel against plain Geant4 in a large fiducial volume
+
+!!! note
+    This study was made before step 5. Two things changed since: the kernel
+    now uses the cross-sections of the Geant4 tracking (the 1 % excess for four
+    and five interactions seen below came from that), and the program
+    `geant4_truth` became the plain Geant4 mode of the library
+    ([Plain Geant4 reference and analysis](analysis.md)). The numbers below are
+    kept as they were measured.
 
 First direct comparison of the kernel with plain Geant4 (study
 `studies/largefv/`, 2026-11-27). It is not yet an automated test; step 5 turns

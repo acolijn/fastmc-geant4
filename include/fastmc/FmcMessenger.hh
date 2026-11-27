@@ -24,7 +24,8 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/fv/volume <volume name>       fiducial volume = an existing volume
 ///   /fastmc/fv/cylinder <radius> <height> <x> <y> <z> <unit>   axis along z
 ///   /fastmc/fv/box <dx> <dy> <dz> <x> <y> <z> <unit>           full lengths
-///   /fastmc/output/file <name>            file of the weighted events
+///   /fastmc/output/file <name>            file of the weighted events (.h5, .root or .csv)
+///   /fastmc/output/format hdf5|root|csv   overrides the file extension
 ///   /fastmc/gamma/scatteringFunction <bool>   false = free Klein-Nishina (comparison only)
 ///   /fastmc/analog/enable <bool>          plain Geant4 reference mode (kernel off)
 ///   /fastmc/analog/mode gamma|deposits    sites = gamma interactions, or clustered real deposits
@@ -58,6 +59,7 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcommand> fFvBoxCmd;
     std::unique_ptr<G4UIdirectory> fOutputDirectory;
     std::unique_ptr<G4UIcmdWithAString> fOutputFileCmd;
+    std::unique_ptr<G4UIcmdWithAString> fOutputFormatCmd;
     std::unique_ptr<G4UIcommand> fWindowCmd;
     std::unique_ptr<G4UIcmdWithABool> fScatteringFunctionCmd;
     std::unique_ptr<G4UIdirectory> fAnalogDirectory;

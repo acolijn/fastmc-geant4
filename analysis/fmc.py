@@ -40,16 +40,88 @@ class Run:
         return mask
 
 
+def read_tables(path):
+    """The tables of one file as data frames: events, sites, path, and the run information.
+
+    Formats: .h5 / .hdf5 (HDF5), .root (ROOT), other (CSV with <file>.meta.json).
+    The CSV format has events and sites merged in one table and no path table;
+    for it, events and path are returned as None and sites is that merged table.
+    """
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix in (".h5", ".hdf5"):
+        import h5py
+
+        def table(group):
+            columns = {}
+            for name, dataset in group.items():
+                values = dataset[()]
+                if "names" in dataset.attrs:
+                    names = np.array(_text(dataset.attrs["names"]).split("\n"))
+                    values = names[values] if len(values) else values.astype(str)
+                columns[name] = values
+            return pd.DataFrame(columns)
+
+        with h5py.File(path, "r") as handle:
+            meta = {key: (_text(value) if isinstance(value, (bytes, np.bytes_)) else float(value))
+                    for key, value in handle.attrs.items()}
+            meta["settings"] = {"/" + key.replace(".", "/"): _text(value)
+                                for key, value in handle["settings"].attrs.items()}
+            tables = [table(handle[name]) for name in ("events", "sites", "path")]
+        meta["primaries"] = int(meta["primaries"])
+        return (*tables, meta)
+    if suffix == ".root":
+        import uproot
+
+        with uproot.open(path) as handle:
+            tables = []
+            for name in ("events", "sites", "path"):
+                arrays = handle[name].arrays(library="np")
+                tables.append(pd.DataFrame({
+                    column: (values.astype(str) if values.dtype == object else values)
+                    for column, values in arrays.items()}))
+            meta = {"mode": handle["mode"].member("fTitle"),
+                    "primaries": int(handle["primaries"].member("fVal")),
+                    "kernel_calls": float(handle["kernel_calls"].member("fVal")),
+                    "weighted_events": float(handle["weighted_events"].member("fVal")),
+                    "wall_seconds": float(handle["wall_seconds"].member("fVal")),
+                    "settings": {"/" + key.split(";")[0].replace(".", "/"): value.member("fTitle")
+                                 for key, value in handle["settings"].items()}}
+        return (*tables, meta)
+    with open(str(path) + ".meta.json") as handle:
+        meta = json.load(handle)
+    return None, pd.read_csv(path), None, meta
+
+
+def _text(value):
+    return value.decode() if isinstance(value, (bytes, np.bytes_)) else str(value)
+
+
+def _rows(path):
+    """One row per site with the event columns repeated (the layout of the CSV format)."""
+    events, sites, _, meta = read_tables(path)
+    if events is None:
+        return sites, meta
+    merged = sites.merge(events, on="event", how="left", sort=False)
+    rows = pd.DataFrame({
+        "event": merged.primary.values, "nscatter": merged.nscatter.values,
+        "site": merged.site.values, "weight": merged.weight.values,
+        "p1": merged.p1.values, "p2": merged.p2.values, "p3": merged.p3.values,
+        "p4": merged.p4.values, "e0_keV": merged.e0.values, "x0_mm": merged.x0.values,
+        "y0_mm": merged.y0.values, "z0_mm": merged.z0.values, "x_mm": merged.x.values,
+        "y_mm": merged.y.values, "z_mm": merged.z.values, "edep_keV": merged.edep.values,
+        "process": merged.process.values, "npassive": merged.npassive.values})
+    return rows, meta
+
+
 def load(paths, columns=None):
-    """Read one or more event files (CSV with <file>.meta.json) of the same settings."""
+    """Read one or more event files of the same settings (HDF5, ROOT or CSV)."""
     if isinstance(paths, (str, Path)):
         paths = [paths]
     frames, metas, primaries = [], [], 0
     for index, path in enumerate(paths):
         path = Path(path)
-        with open(str(path) + ".meta.json") as handle:
-            meta = json.load(handle)
-        rows = pd.read_csv(path)
+        rows, meta = _rows(path)
         rows["r2"] = (rows.x_mm**2 + rows.y_mm**2) / 100.0  # cm2
         rows["z"] = rows.z_mm / 10.0  # cm
         group = rows.groupby(["nscatter", "event"], sort=False)
@@ -57,7 +129,8 @@ def load(paths, columns=None):
                            p3=("p3", "first"), p4=("p4", "first"), edep=("edep_keV", "sum"),
                            nsites=("site", "size"), r2=("r2", "first"), z=("z", "first"),
                            r2_last=("r2", "last"), z_last=("z", "last"),
-                           last=("process", "last")).reset_index()
+                           last=("process", "last"),
+                           npassive=("npassive", "first")).reset_index()
         # Unique primary index over all files.
         events["primary"] = events.event.astype(np.int64) + index * (1 << 40)
         frames.append(events)

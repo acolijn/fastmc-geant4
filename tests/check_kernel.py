@@ -28,11 +28,11 @@ MAX_CHI2_PER_BIN = 1.6
 
 
 def load_events(path):
-    names = open(path).readline().strip().split(",")
-    process = np.loadtxt(path, delimiter=",", skiprows=1, usecols=[names.index("process")], dtype=str)
-    values = np.loadtxt(path, delimiter=",", skiprows=1, usecols=range(len(names) - 1))
-    table = {name: values[:, i] for i, name in enumerate(names[:-1])}
-    table["compton"] = process == "compt"
+    import pandas as pd
+
+    rows = pd.read_csv(path)
+    table = {name: rows[name].values for name in rows.columns if name != "process"}
+    table["compton"] = rows["process"].values == "compt"
     return table
 
 

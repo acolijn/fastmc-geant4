@@ -57,3 +57,17 @@ if(TARGET detector)
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_geant4.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
 endif()
+
+# Step 5o: output formats. ROOT is included if the library was built with it.
+if(TARGET detector)
+  set(FMC_TEST_FORMATS csv)
+  if(FMC_WITH_HDF5)
+    list(APPEND FMC_TEST_FORMATS h5)
+  endif()
+  if(FMC_WITH_ROOT)
+    list(APPEND FMC_TEST_FORMATS root)
+  endif()
+  add_test(NAME step5o_output
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_output.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA} --formats ${FMC_TEST_FORMATS})
+endif()

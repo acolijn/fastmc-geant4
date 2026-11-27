@@ -92,6 +92,9 @@ def run(exe, out, data=None, log=None, **settings):
     log_path = Path(log) if log else out.with_suffix(".log")
     start = time.time()
     with open(log_path, "w") as handle:
-        subprocess.run([str(Path(exe).resolve()), str(macro_path), em], check=True, cwd=out.parent,
-                       stdout=handle, stderr=subprocess.STDOUT, env=env)
+        status = subprocess.run([str(Path(exe).resolve()), str(macro_path), em], cwd=out.parent,
+                                stdout=handle, stderr=subprocess.STDOUT, env=env)
+    if status.returncode != 0:
+        tail = "".join(open(log_path, errors="replace").readlines()[-25:])
+        raise RuntimeError(f"run failed with code {status.returncode}, log {log_path}:\n{tail}")
     return time.time() - start

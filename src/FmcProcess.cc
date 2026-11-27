@@ -101,7 +101,17 @@ G4VParticleChange* FmcProcess::PostStepDoIt(const G4Track& track, const G4Step&)
     const bool made = fKernel->RunGamma(energy, position, track.GetMomentumDirection(),
                                         track.GetWeight(), nScatter, fEvent);
     output.Count(made);
-    if (made) output.Write(eventId, nScatter, energy, position, fEvent);
+    if (made) {
+      FmcRecord record;
+      record.primary = eventId;
+      record.nScatter = nScatter;
+      record.energy = energy;
+      record.origin = position;
+      record.volume0 = track.GetVolume()->GetName();
+      record.material0 = track.GetMaterial()->GetName();
+      record.event = &fEvent;
+      output.Write(record);
+    }
   }
 
   // Pure kernel mode: the Geant4 track is not followed.

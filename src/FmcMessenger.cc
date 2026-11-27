@@ -123,7 +123,12 @@ FmcMessenger::FmcMessenger()
   fOutputDirectory = std::make_unique<G4UIdirectory>("/fastmc/output/");
   fOutputDirectory->SetGuidance("Output of the weighted events.");
   fOutputFileCmd = StringCommand("/fastmc/output/file", this,
-                                 "File for the weighted events.", "file");
+                                 "File for the weighted events. Format from the extension: "
+                                 ".h5 (HDF5), .root (ROOT), other (CSV).",
+                                 "file");
+  fOutputFormatCmd = StringCommand("/fastmc/output/format", this,
+                                   "File format, overrides the extension.", "format");
+  fOutputFormatCmd->SetCandidates("hdf5 root csv");
 
   fWindowCmd = std::make_unique<G4UIcommand>("/fastmc/window", this);
   fWindowCmd->SetGuidance("Recoil window on the summed energy deposit in the fiducial volume.");
@@ -227,6 +232,9 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fOutputFileCmd.get()) {
     config.outputFile = value;
+  }
+  else if (command == fOutputFormatCmd.get()) {
+    config.outputFormat = value;
   }
   else if (command == fFvVolumeCmd.get()) {
     config.fvShape = FmcConfig::FvShape::Volume;

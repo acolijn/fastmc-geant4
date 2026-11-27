@@ -138,7 +138,13 @@ void FmcAnalogScorer::EndOfEvent(const G4Event* event)
 
   const auto* vertex = event->GetPrimaryVertex();
   const double energy = vertex->GetPrimary()->GetKineticEnergy();
-  FmcOutput::Instance().Write(event->GetEventID(), static_cast<int>(fEvent.sites.size()), energy,
-                              vertex->GetPosition(), fEvent,
-                              config.analogGammaMode ? nullptr : "edep");
+  FmcRecord record;
+  record.primary = event->GetEventID();
+  record.nScatter = static_cast<int>(fEvent.sites.size());
+  record.particle = vertex->GetPrimary()->GetParticleDefinition()->GetParticleName();
+  record.energy = energy;
+  record.origin = vertex->GetPosition();
+  record.event = &fEvent;
+  record.siteLabel = config.analogGammaMode ? nullptr : "edep";
+  FmcOutput::Instance().Write(record);
 }

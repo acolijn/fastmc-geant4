@@ -7,7 +7,8 @@
 | 2 | Ray tracer through the geometry, volume classes, fiducial volume | done |
 | 3 | Kernel for gammas, single scatter, direct term | done |
 | 4 | Recoil window and multiple scatters | done |
-| 5 | Output file, plain Geant4 reference mode, uncertainties | open |
+| 5 | Plain Geant4 reference mode, uncertainties, kernel against plain Geant4 | done |
+| 5o | Output file formats: HDF5, ROOT, CSV | done |
 | 5a | Shell binding and Doppler broadening in the Compton sampler (switchable) | open |
 | 5b | Web application, first version | open |
 | 6 | Scatters in passive materials | open |
@@ -28,3 +29,5 @@ Each step is closed by an automated test.
 | `step2_raytracer_paper`, `_layers`, `_asymmetric` | 2 | segments and fiducial volume intervals along rays, in the paper geometry, the layered detector and a geometry without symmetry |
 | `step3_kernel_python` | 3 | kernel with one forced interaction against the original Python FastMC code: event numbers, deposit spectrum, position of the interaction |
 | `step4_window` | 4 | window sampling against selection afterwards for 1, 2, 3 interactions and three windows; single and double scatters below 250 keV against the Python FastMC code |
+| `step5_geant4` | 5 | kernel against plain Geant4 with matched physics; plain Geant4 reference mode; analysis module |
+| `step5o_output` | 5o | same run written as CSV, HDF5 and ROOT gives identical tables; run information stored |

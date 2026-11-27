@@ -7,29 +7,84 @@
 #include "G4ThreeVector.hh"
 
 #include <chrono>
-#include <fstream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
-/// Temporary output (steps 3 to 5): one line per energy deposit in a CSV
-/// file. A weighted event is identified by (event, nscatter) and has one line
-/// per site; each weight factor has its own column. Shared between threads
-/// (locked). Replaced in step 5o by the tables events, sites and path.
+/// One scatter of the walker on the way to the fiducial volume (table path).
+struct FmcPathStep
+{
+  G4ThreeVector position;
+  std::string volume;
+  std::string material;
+  std::string process;
+  std::string particle;
+  double energyIn = 0.;
+  double energyOut = 0.;
+};
+
+/// Everything that is written for one weighted event.
+struct FmcRecord
+{
+  int primary = -1;  ///< Geant4 event number of the primary
+  int nScatter = 0;  ///< number of forced interactions (kernel) or of sites (plain Geant4)
+  std::string particle = "gamma";
+  double energy = 0.;  ///< energy of the primary
+  G4ThreeVector origin;  ///< start point of the primary
+  std::string volume0;  ///< volume and material where the primary started
+  std::string material0;
+  const FmcEvent* event = nullptr;  ///< weight, weight factors, sites
+  const char* siteLabel = nullptr;  ///< overrides the process name of the sites
+  const std::vector<FmcPathStep>* path = nullptr;  ///< scatters before the kernel start
+};
+
+/// Settings and counters of a run, stored with the events.
+struct FmcRunInfo
+{
+  std::string mode;
+  long primaries = 0;
+  long kernelCalls = 0;
+  long weightedEvents = 0;
+  double wallSeconds = 0.;
+  std::map<std::string, std::string> settings;  ///< macro command -> value
+};
+
+/// A file format for the weighted events. Three tables, linked by the index
+/// of the weighted event:
 ///
-/// Columns: event, nscatter, site, weight, p1, p2, p3, p4, e0, x0, y0, z0, x, y, z, edep, process
-/// Energies in keV, lengths in mm. process: compt, phot, or edep (clustered
-/// real deposits of the plain Geant4 mode).
+///   events : event, primary, nscatter, weight, p1, p2, p3, p4, particle, e0,
+///            x0, y0, z0, volume0, material0, npassive, nsites
+///   sites  : event, site, x, y, z, edep, process
+///   path   : event, step, x, y, z, volume, material, process, particle, e_in, e_out
 ///
-/// Next to the file a text file <name>.meta.json is written when the file is
-/// closed, with the number of primaries, which is needed for rates and errors.
+/// Energies in keV, lengths in mm.
+class FmcVWriter
+{
+  public:
+    virtual ~FmcVWriter() = default;
+    virtual void Write(long eventIndex, const FmcRecord& record) = 0;
+    /// Called once, before the file is closed.
+    virtual void Close(const FmcRunInfo& info) = 0;
+
+    /// Writer for a file name: .h5 / .hdf5 (HDF5), .root (ROOT), other (CSV).
+    /// format, if not empty, overrides the extension: hdf5, root or csv.
+    static std::unique_ptr<FmcVWriter> Create(const std::string& fileName,
+                                              const std::string& format);
+};
+
+/// The output of the library: weighted events to one file, from all threads
+/// (locked). The file is named by /fastmc/output/file, the format follows
+/// from the extension or from /fastmc/output/format.
 class FmcOutput
 {
   public:
     static FmcOutput& Instance();
 
-    /// Writes one event. mode: "kernel", "analog-gamma" or "analog-deposits".
-    void Write(int eventId, int nScatter, double energy, const G4ThreeVector& origin,
-               const FmcEvent& event, const char* siteLabel = nullptr);
+    void Write(const FmcRecord& record);
 
-    /// One primary processed (with or without event).
+    /// One primary processed (with or without event). mode: kernel,
+    /// analog-gamma or analog-deposits.
     void CountPrimary(const char* mode);
     /// One kernel call.
     void Count(bool eventMade);
@@ -41,12 +96,10 @@ class FmcOutput
     void Ensure();  // open the file named in FmcConfig; caller holds the lock
     void CloseLocked();
 
-    std::ofstream fFile;
+    std::unique_ptr<FmcVWriter> fWriter;
     G4String fName;
-    G4String fMode;
-    long fPrimaries = 0;
-    long fCalls = 0;
-    long fEvents = 0;
+    FmcRunInfo fInfo;
+    long fEventIndex = 0;
     std::chrono::steady_clock::time_point fStart;
 };
 

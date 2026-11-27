@@ -61,8 +61,17 @@ class FmcConfig
     /// one weighted event per entry from every start point.
     std::vector<int> nScatter = {1};
 
-    /// Output file of the weighted events (CSV in step 3). Empty = no output.
-    G4String outputFile = "fastmc_events.csv";
+    /// Output file of the weighted events. Empty = no output. The format
+    /// follows from the extension (.h5, .root, other = CSV) unless outputFormat
+    /// is set to hdf5, root or csv.
+    G4String outputFile = "fastmc_events.h5";
+    G4String outputFormat;
+
+    /// Shell binding and Doppler broadening in Compton scattering (step 5a).
+    bool doppler = false;
+
+    /// Kernel also started after scatters of the walker in passive materials (step 6).
+    bool passiveScatters = true;
 
   private:
     FmcConfig() = default;
