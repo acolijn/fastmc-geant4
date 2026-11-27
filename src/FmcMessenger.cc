@@ -119,6 +119,11 @@ FmcMessenger::FmcMessenger()
   fFvBoxCmd = LengthsCommand("/fastmc/fv/box", this,
                              "Box: full lengths in x y z, centre x y z, unit.",
                              {"dx", "dy", "dz", "x", "y", "z"});
+
+  fOutputDirectory = std::make_unique<G4UIdirectory>("/fastmc/output/");
+  fOutputDirectory->SetGuidance("Output of the weighted events.");
+  fOutputFileCmd = StringCommand("/fastmc/output/file", this,
+                                 "File for the weighted events.", "file");
 }
 
 FmcMessenger::~FmcMessenger() = default;
@@ -157,6 +162,9 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
     config.activeNames.clear();
     config.activePatterns.clear();
     config.activeMaterials.clear();
+  }
+  else if (command == fOutputFileCmd.get()) {
+    config.outputFile = value;
   }
   else if (command == fFvVolumeCmd.get()) {
     config.fvShape = FmcConfig::FvShape::Volume;

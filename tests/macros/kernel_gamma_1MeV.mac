@@ -1,0 +1,22 @@
+# Step 3 test: kernel for 1 MeV gammas in the paper geometry, one forced
+# interaction in the fiducial volume, physics tables as in the Python code.
+/control/execute presets/paper.mac
+
+/fastmc/enable true
+/fastmc/gamma/xsec xcom
+/fastmc/gamma/comptonGrid python
+/fastmc/active/add LXe
+/fastmc/fv/cylinder 57 134 0 0 0 cm
+/fastmc/output/file kernel_events.csv
+
+/run/numberOfThreads 1
+/run/initialize
+/random/setSeeds 3141 5926
+
+/control/execute presets/paper_source.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+
+/run/printProgress 500000
+/control/getEnv FASTMC_TEST_N
+/run/beamOn {FASTMC_TEST_N}

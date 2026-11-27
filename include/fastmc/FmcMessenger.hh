@@ -24,6 +24,7 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/fv/volume <volume name>       fiducial volume = an existing volume
 ///   /fastmc/fv/cylinder <radius> <height> <x> <y> <z> <unit>   axis along z
 ///   /fastmc/fv/box <dx> <dy> <dz> <x> <y> <z> <unit>           full lengths
+///   /fastmc/output/file <name>            file of the weighted events
 class FmcMessenger : public G4UImessenger
 {
   public:
@@ -49,6 +50,8 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithAString> fFvVolumeCmd;
     std::unique_ptr<G4UIcommand> fFvCylinderCmd;
     std::unique_ptr<G4UIcommand> fFvBoxCmd;
+    std::unique_ptr<G4UIdirectory> fOutputDirectory;
+    std::unique_ptr<G4UIcmdWithAString> fOutputFileCmd;
 };
 
 #endif

@@ -27,3 +27,14 @@ if(TARGET detector_common)
     add_test(NAME step2_raytracer_${mode} COMMAND test_raytracer ${mode})
   endforeach()
 endif()
+
+# Step 3: kernel for gammas with one forced interaction, against reference
+# histograms made with the original Python FastMC code (make_python_reference.py).
+if(TARGET detector)
+  add_test(NAME step3_kernel_python
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_kernel.py
+            --exe $<TARGET_FILE:detector>
+            --macro ${CMAKE_CURRENT_SOURCE_DIR}/macros/kernel_gamma_1MeV.mac
+            --data ${FASTMC_DATA}
+            --reference ${CMAKE_CURRENT_SOURCE_DIR}/reference/python_gamma_1MeV_fixphi.json)
+endif()

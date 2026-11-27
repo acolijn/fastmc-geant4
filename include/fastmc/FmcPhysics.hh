@@ -11,9 +11,9 @@ class FmcMessenger;
 ///
 ///   physicsList->RegisterPhysics(new FmcPhysics());
 ///
-/// It creates the /fastmc/ macro commands. From implementation step 6 on it
-/// also attaches the fastmc process to gammas and neutrons. It adds no
-/// particles and changes no physics.
+/// It creates the /fastmc/ macro commands and attaches the fastmc process
+/// (FmcProcess) to gammas; neutrons follow in step 7. It adds no particles and
+/// changes no physics: with /fastmc/enable false the process does nothing.
 class FmcPhysics : public G4VPhysicsConstructor
 {
   public:

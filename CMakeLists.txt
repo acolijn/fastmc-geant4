@@ -20,8 +20,11 @@ add_library(fastmc
   src/FmcConfig.cc
   src/FmcFiducial.cc
   src/FmcGammaPhysics.cc
+  src/FmcKernel.cc
   src/FmcMessenger.cc
+  src/FmcOutput.cc
   src/FmcPhysics.cc
+  src/FmcProcess.cc
   src/FmcRayTracer.cc
   src/FmcTables.cc
 )

@@ -43,6 +43,9 @@ class FmcConfig
     double fvSize[3] = {0., 0., 0.};
     G4ThreeVector fvPosition;
 
+    /// Output file of the weighted events (CSV in step 3). Empty = no output.
+    G4String outputFile = "fastmc_events.csv";
+
   private:
     FmcConfig() = default;
     FmcConfig(const FmcConfig&) = delete;

@@ -19,6 +19,7 @@ nav:
   - Installation: installation.md
   - Example geometries: geometries.md
   - Volumes and ray tracing: raytracer.md
+  - The kernel: kernel.md
   - Physics:
       - Gamma physics: physics_gamma.md
   - Development:
