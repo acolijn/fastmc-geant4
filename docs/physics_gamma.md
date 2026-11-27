@@ -123,3 +123,44 @@ confirms both the formula and the scattering function table.
 
 Run the tests with `ctest` in the build directory, or the scripts in `tests/`
 directly to see the tables.
+
+## Shell binding and Doppler broadening (study V3)
+
+The kernel fixes the deposit by the scattering angle. In reality the electron
+is bound and moves: a shell contributes only when the deposit exceeds its
+binding energy, and the deposit at a fixed angle is smeared by the electron
+momentum (Doppler broadening). To see how much this matters, single Compton
+scatters in liquid xenon were sampled from five Geant4 Compton models
+(2×10⁷ scatters per energy) and compared with the fastmc calculation.
+
+Probability of a deposit in a window, ratio of the Geant4 model to fastmc
+(Klein-Nishina × S, no Doppler), for 1 MeV gammas:
+
+| Window (keV) | Livermore | Monash | Penelope | KleinNishinaModel | Free Klein-Nishina |
+| --- | --- | --- | --- | --- | --- |
+| 0 to 1 | 0.99 | 1.01 | 0.99 | 1.00 | 1.93 |
+| 1 to 2 | 1.15 | 1.13 | 1.15 | 1.15 | 1.41 |
+| 2 to 5 | 1.02 | 1.01 | 1.03 | 1.02 | 1.23 |
+| 5 to 10 | 1.08 | 1.06 | 1.08 | 1.09 | 1.12 |
+| 10 to 20 | 1.02 | 1.03 | 1.03 | 1.03 | 1.06 |
+| 20 to 50 | 1.01 | 1.02 | 1.01 | 1.01 | 1.03 |
+| 0 to 50 | 1.02 | 1.02 | 1.02 | 1.02 | 1.07 |
+
+Statistical errors are below 1 %. The results at 0.2 and 2.6 MeV are the same
+within 1 to 4 %.
+
+![Deposit spectrum at 1 MeV](img/doppler_1p0MeV.png)
+
+Findings:
+
+- The four models with bound electrons agree with each other within a few
+  percent and show steps at the xenon shell binding energies: near 1 keV
+  (M shells), 5 keV (L shells) and 35 keV (K shell).
+- fastmc follows the average but smooths over these steps. It is low by 12 to
+  17 % between 1 and 2 keV and by 5 to 9 % between 5 and 10 keV, and within
+  3 % elsewhere and for windows wider than about 10 keV.
+- Without the scattering function (free Klein-Nishina) the rate below 1 keV is
+  too high by a factor 1.9. The scattering function is the dominant correction.
+- The selection of the paper (deposits below 250 keV) is not affected.
+
+Reproduce with `studies/doppler/` (program `compton_models`, script `analyse.py`).

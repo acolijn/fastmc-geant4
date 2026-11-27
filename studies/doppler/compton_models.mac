@@ -1,0 +1,12 @@
+# Doppler study: Geant4 initialised with the paper geometry; the sampling of the
+# Compton model happens in the stepping action of the first event.
+/control/execute presets/paper.mac
+/run/numberOfThreads 1
+# Keep Compton scattering as a separate process (some constructors merge the gamma processes).
+/process/em/UseGeneralProcess false
+/run/initialize
+/random/setSeeds 20201 707719
+/control/execute presets/paper_source.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+/run/beamOn 1

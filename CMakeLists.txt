@@ -41,6 +41,10 @@ if(FASTMC_BUILD_EXAMPLES AND FASTMC_BUILD_SPIKES)
   add_subdirectory(spikes)
 endif()
 
+if(FASTMC_BUILD_EXAMPLES)
+  add_subdirectory(studies)
+endif()
+
 option(FASTMC_BUILD_TESTS "Build the validation tests" ON)
 if(FASTMC_BUILD_TESTS)
   add_subdirectory(tests)
