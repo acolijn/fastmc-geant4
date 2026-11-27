@@ -29,7 +29,7 @@ void FmcOutput::Count(bool eventMade)
   if (eventMade) ++fEvents;
 }
 
-void FmcOutput::Write(int eventId, double energy, const G4ThreeVector& origin,
+void FmcOutput::Write(int eventId, int nScatter, double energy, const G4ThreeVector& origin,
                       const FmcEvent& event)
 {
   G4AutoLock lock(&gOutputMutex);
@@ -39,11 +39,12 @@ void FmcOutput::Write(int eventId, double energy, const G4ThreeVector& origin,
     if (fFile.is_open()) fFile.close();
     fFile.open(name);
     fFile.precision(9);
-    fFile << "event,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,edep_keV,process\n";
+    fFile << "event,nscatter,site,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,edep_keV,process\n";
     fName = name;
   }
+  int index = 0;
   for (const auto& site : event.sites) {
-    fFile << eventId << "," << event.weight << "," << event.p1 << "," << event.p2 << ","
+    fFile << eventId << "," << nScatter << "," << index++ << "," << event.weight << "," << event.p1 << "," << event.p2 << ","
           << event.p3 << "," << event.p4 << "," << energy / keV << "," << origin.x() / mm << ","
           << origin.y() / mm << "," << origin.z() / mm << "," << site.position.x() / mm << ","
           << site.position.y() / mm << "," << site.position.z() / mm << "," << site.deposit / keV

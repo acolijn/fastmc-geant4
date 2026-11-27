@@ -43,6 +43,14 @@ class FmcConfig
     double fvSize[3] = {0., 0., 0.};
     G4ThreeVector fvPosition;
 
+    /// Recoil window on the summed deposit in the fiducial volume (gammas).
+    double windowMin = 0.;
+    double windowMax = 1e99;  ///< no upper limit
+
+    /// Numbers of forced interactions in the fiducial volume. The kernel makes
+    /// one weighted event per entry from every start point.
+    std::vector<int> nScatter = {1};
+
     /// Output file of the weighted events (CSV in step 3). Empty = no output.
     G4String outputFile = "fastmc_events.csv";
 

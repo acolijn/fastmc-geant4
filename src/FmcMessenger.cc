@@ -42,7 +42,7 @@ std::unique_ptr<G4UIcommand> LengthsCommand(const char* path, G4UImessenger* mes
   return command;
 }
 
-// Reads n lengths and a unit; returns the lengths in internal units.
+// Reads n numbers and a unit; returns the numbers in internal units.
 std::vector<double> ReadLengths(const G4String& value, int n)
 {
   std::istringstream arguments(value);
@@ -124,6 +124,21 @@ FmcMessenger::FmcMessenger()
   fOutputDirectory->SetGuidance("Output of the weighted events.");
   fOutputFileCmd = StringCommand("/fastmc/output/file", this,
                                  "File for the weighted events.", "file");
+
+  fWindowCmd = std::make_unique<G4UIcommand>("/fastmc/window", this);
+  fWindowCmd->SetGuidance("Recoil window on the summed energy deposit in the fiducial volume.");
+  fWindowCmd->SetGuidance("Gammas are sampled inside the window only, with weight p3.");
+  fWindowCmd->SetParameter(new G4UIparameter("Emin", 'd', false));
+  fWindowCmd->SetParameter(new G4UIparameter("Emax", 'd', false));
+  auto* energyUnit = new G4UIparameter("unit", 's', true);
+  energyUnit->SetDefaultValue("keV");
+  fWindowCmd->SetParameter(energyUnit);
+  fWindowCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+  fNScatterCmd = StringCommand("/fastmc/nscatter", this,
+                               "Numbers of forced interactions in the fiducial volume, for "
+                               "example: 1 2 3. One weighted event per number and start point.",
+                               "list");
 }
 
 FmcMessenger::~FmcMessenger() = default;
@@ -162,6 +177,19 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
     config.activeNames.clear();
     config.activePatterns.clear();
     config.activeMaterials.clear();
+  }
+  else if (command == fWindowCmd.get()) {
+    const auto v = ReadLengths(value, 2);  // two numbers and a unit
+    config.windowMin = v[0];
+    config.windowMax = v[1];
+  }
+  else if (command == fNScatterCmd.get()) {
+    std::istringstream arguments(value);
+    std::vector<int> list;
+    for (int n = 0; arguments >> n;) {
+      if (n > 0) list.push_back(n);
+    }
+    if (!list.empty()) config.nScatter = list;
   }
   else if (command == fOutputFileCmd.get()) {
     config.outputFile = value;

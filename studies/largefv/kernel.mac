@@ -1,0 +1,9 @@
+# Kernel with the cross-sections of the Geant4 physics list. Environment: STUDY_N primaries.
+/fastmc/enable true
+/fastmc/gamma/xsec geant4
+/fastmc/gamma/comptonGrid accurate
+/fastmc/nscatter 1 2 3 4 5 6
+/control/execute ../../studies/largefv/common.mac
+/random/setSeeds 3003 4004
+/fastmc/output/file kernel.csv
+/run/beamOn {STUDY_N}

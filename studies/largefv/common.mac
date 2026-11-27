@@ -1,0 +1,14 @@
+# Study "large fiducial volume": paper geometry, FV with only 3 cm of LXe
+# around it, so that plain Geant4 has many events. 1 MeV gammas.
+/control/execute presets/paper.mac
+/fastmc/active/add LXe
+/fastmc/fv/cylinder 62 144 0 0 0 cm
+/run/numberOfThreads 1
+# Keep the gamma processes separate, so that they can be identified and switched.
+/process/em/UseGeneralProcess false
+/run/initialize
+/control/execute presets/paper_source.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+/run/printProgress 1000000
+/control/getEnv STUDY_N

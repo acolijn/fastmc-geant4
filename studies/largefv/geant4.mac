@@ -1,0 +1,8 @@
+# Plain Geant4. Environment: STUDY_N primaries, STUDY_RAYL = activate or inactivate.
+/fastmc/enable false
+/control/execute ../../studies/largefv/common.mac
+/control/getEnv STUDY_RAYL
+/process/{STUDY_RAYL} Rayl
+/random/setSeeds 1001 2002
+/fastmc/output/file geant4_{STUDY_RAYL}.csv
+/run/beamOn {STUDY_N}

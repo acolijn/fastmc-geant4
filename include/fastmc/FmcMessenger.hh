@@ -25,6 +25,8 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/fv/cylinder <radius> <height> <x> <y> <z> <unit>   axis along z
 ///   /fastmc/fv/box <dx> <dy> <dz> <x> <y> <z> <unit>           full lengths
 ///   /fastmc/output/file <name>            file of the weighted events
+///   /fastmc/window <Emin> <Emax> <unit>   recoil window on the summed deposit in the FV
+///   /fastmc/nscatter <n> [<n> ...]        numbers of forced interactions in the FV
 class FmcMessenger : public G4UImessenger
 {
   public:
@@ -52,6 +54,8 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcommand> fFvBoxCmd;
     std::unique_ptr<G4UIdirectory> fOutputDirectory;
     std::unique_ptr<G4UIcmdWithAString> fOutputFileCmd;
+    std::unique_ptr<G4UIcommand> fWindowCmd;
+    std::unique_ptr<G4UIcmdWithAString> fNScatterCmd;
 };
 
 #endif

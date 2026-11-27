@@ -20,6 +20,7 @@ nav:
   - Example geometries: geometries.md
   - Volumes and ray tracing: raytracer.md
   - The kernel: kernel.md
+  - Kernel against plain Geant4: geant4_comparison.md
   - Physics:
       - Gamma physics: physics_gamma.md
   - Development:

@@ -1,0 +1,39 @@
+# Step 4 test: recoil window and several forced interactions, 1 MeV gammas in
+# the paper geometry, physics tables as in the Python code. Four runs.
+/control/execute presets/paper.mac
+
+/fastmc/enable true
+/fastmc/gamma/xsec xcom
+/fastmc/gamma/comptonGrid python
+/fastmc/active/add LXe
+/fastmc/fv/cylinder 57 134 0 0 0 cm
+/fastmc/nscatter 1 2 3
+
+/run/numberOfThreads 1
+/run/initialize
+/random/setSeeds 2718 2818
+
+/control/execute presets/paper_source.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+/run/printProgress 1000000
+/control/getEnv FASTMC_TEST_N
+
+# no window: the reference for the consistency test
+/fastmc/output/file window_none.csv
+/run/beamOn {FASTMC_TEST_N}
+
+# window of the paper: summed deposit below 250 keV
+/fastmc/window 0 250 keV
+/fastmc/output/file window_0_250.csv
+/run/beamOn {FASTMC_TEST_N}
+
+# lower limit above zero
+/fastmc/window 50 250 keV
+/fastmc/output/file window_50_250.csv
+/run/beamOn {FASTMC_TEST_N}
+
+# window around the full energy: absorption allowed as last interaction
+/fastmc/window 900 1100 keV
+/fastmc/output/file window_900_1100.csv
+/run/beamOn {FASTMC_TEST_N}

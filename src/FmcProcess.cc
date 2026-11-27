@@ -86,15 +86,21 @@ G4VParticleChange* FmcProcess::PostStepDoIt(const G4Track& track, const G4Step&)
   fPending = false;
   if (!fKernel) Initialise();
 
+  const auto& config = FmcConfig::Instance();
   const G4double energy = track.GetKineticEnergy();
   const G4ThreeVector position = track.GetPosition();
-  const bool made =
-    fKernel->RunGamma(energy, position, track.GetMomentumDirection(), track.GetWeight(), fEvent);
+  const auto* event = G4EventManager::GetEventManager()->GetConstCurrentEvent();
+  const int eventId = event != nullptr ? event->GetEventID() : -1;
   auto& output = FmcOutput::Instance();
-  output.Count(made);
-  if (made) {
-    const auto* event = G4EventManager::GetEventManager()->GetConstCurrentEvent();
-    output.Write(event != nullptr ? event->GetEventID() : -1, energy, position, fEvent);
+
+  // One weighted event per requested number of interactions. The classes are
+  // independent estimates that add up.
+  fKernel->SetWindow(config.windowMin, config.windowMax);
+  for (int nScatter : config.nScatter) {
+    const bool made = fKernel->RunGamma(energy, position, track.GetMomentumDirection(),
+                                        track.GetWeight(), nScatter, fEvent);
+    output.Count(made);
+    if (made) output.Write(eventId, nScatter, energy, position, fEvent);
   }
 
   // Pure kernel mode: the Geant4 track is not followed.

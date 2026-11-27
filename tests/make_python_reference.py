@@ -29,6 +29,7 @@ import numpy as np
 EDEP_EDGES = np.linspace(0.0, 1000.0, 51)  # keV
 R2_EDGES = np.linspace(0.0, 57.0**2, 21)  # cm2
 Z_EDGES = np.linspace(-67.0, 67.0, 21)  # cm
+DISTANCE_EDGES = np.linspace(0.0, 60.0, 21)  # cm, between the two sites of a double scatter
 
 
 def main():
@@ -38,6 +39,9 @@ def main():
     parser.add_argument("--energy", type=float, default=1000.0, help="keV")
     parser.add_argument("--seed", type=int, default=20071977)
     parser.add_argument("--fix-phi", action="store_true")
+    parser.add_argument("--nscatter", type=int, default=1, help="forced interactions in the FV")
+    parser.add_argument("--edep-max", type=float, default=100000.0,
+                        help="upper limit of the summed deposit in keV (default: no limit)")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
     out = os.path.abspath(args.out)
@@ -63,14 +67,21 @@ def main():
     fiducial = cylinder(R=57.0, h=134.0)
 
     weights, deposits, r2, z, compton = [], [], [], [], []
+    r2_last, z_last, distance = [], [], []
     start = time.time()
     for _ in range(args.n):
         p = particle(type="gamma", energy=args.energy, geometry=cryostat, fiducial=fiducial,
-                     physics=physics, vrt="fiducial_scatter", nscatter_max=1, edep_max=100000.0)
+                     physics=physics, vrt="fiducial_scatter", nscatter_max=args.nscatter,
+                     edep_max=args.edep_max)
         p.propagate()
-        if len(p.xint) == 0:
+        # Events with fewer interactions than asked for (ray misses the FV) are no events.
+        if len(p.xint) != args.nscatter:
             continue
         position, _, process = p.xint[0]
+        last = p.xint[-1][0]
+        r2_last.append(last[0] ** 2 + last[1] ** 2)
+        z_last.append(last[2])
+        distance.append(np.linalg.norm(last - position))
         weights.append(p.weight)
         deposits.append(p.edep)
         r2.append(position[0] ** 2 + position[1] ** 2)
@@ -80,6 +91,9 @@ def main():
 
     w = np.array(weights)
     deposits, r2, z, compton = (np.array(a) for a in (deposits, r2, z, compton))
+    r2_last, z_last, distance = (np.array(a) for a in (r2_last, z_last, distance))
+    windowed = args.edep_max < args.energy
+    edep_edges = np.linspace(0.0, args.edep_max, 26) if windowed else EDEP_EDGES
 
     def histogram(values, edges, select=None):
         if select is None:
@@ -91,6 +105,8 @@ def main():
     result = {
         "source": "Python FastMC, unmodified" + (", azimuth drawn from 0 to 2 pi" if args.fix_phi else ""),
         "energy_keV": args.energy,
+        "nscatter": args.nscatter,
+        "edep_max_keV": args.edep_max,
         "primaries": args.n,
         "events": int(len(w)),
         "seed": args.seed,
@@ -101,10 +117,14 @@ def main():
         "sum_w2_compton": float((w[compton] ** 2).sum()),
         "sum_w_photo": float(w[~compton].sum()),
         "sum_w2_photo": float((w[~compton] ** 2).sum()),
-        "edep": histogram(deposits, EDEP_EDGES, compton),
+        "edep": histogram(deposits, edep_edges, None if windowed or args.nscatter > 1 else compton),
         "r2": histogram(r2, R2_EDGES),
         "z": histogram(z, Z_EDGES),
     }
+    if args.nscatter > 1:
+        result["r2_last"] = histogram(r2_last, R2_EDGES)
+        result["z_last"] = histogram(z_last, Z_EDGES)
+        result["distance"] = histogram(distance, DISTANCE_EDGES)
     with open(out, "w") as handle:
         json.dump(result, handle, indent=1)
     print(f"{args.n} primaries, {len(w)} events, {seconds:.0f} s, "

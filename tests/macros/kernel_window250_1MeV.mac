@@ -1,0 +1,24 @@
+# Kernel against Python with equal statistics: window 0 to 250 keV, 1 and 2
+# forced interactions, 1 MeV gammas in the paper geometry, physics tables as in
+# the Python code. Used with check_window.py --python-only.
+/control/execute presets/paper.mac
+
+/fastmc/enable true
+/fastmc/gamma/xsec xcom
+/fastmc/gamma/comptonGrid python
+/fastmc/active/add LXe
+/fastmc/fv/cylinder 57 134 0 0 0 cm
+/fastmc/nscatter 1 2
+/fastmc/window 0 250 keV
+/fastmc/output/file window_0_250.csv
+
+/run/numberOfThreads 1
+/run/initialize
+/random/setSeeds 1618 3398
+
+/control/execute presets/paper_source.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+/run/printProgress 2000000
+/control/getEnv FASTMC_TEST_N
+/run/beamOn {FASTMC_TEST_N}

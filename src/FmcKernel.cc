@@ -10,32 +10,19 @@
 #include "G4SystemOfUnits.hh"
 #include "Randomize.hh"
 
+#include <algorithm>
 #include <cmath>
 
 FmcKernel::FmcKernel(FmcRayTracer& tracer, const FmcGammaPhysics& physics)
   : fTracer(tracer), fPhysics(physics)
 {}
 
-bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
-                         const G4ThreeVector& direction, double walkerWeight, FmcEvent& event)
+double FmcKernel::ForceInteraction(double energy, double from, std::size_t& chosenSegment,
+                                   double& distance)
 {
-  event.Clear();
-
-  fTracer.Trace(position, direction, fRay);
-  if (fRay.fiducial.empty()) return false;
-
-  auto muTotal = [this, energy](const G4Material* material) {
-    return fPhysics.Attenuation(material, energy).Total();
-  };
-
-  // p1: no interaction before the first entry of the fiducial volume.
-  const double entry = fRay.fiducial.front().begin;
-  event.p1 = std::exp(-fRay.OpticalDepth(muTotal, 0., entry));
-
-  // p2: first interaction inside the fiducial volume, given arrival at the
-  // entry. Sum over the fiducial segments of
-  //   (survival up to the segment) * (1 - exp(-mu * length)).
-  // For one segment this is 1 - exp(-mu L), as in the Python code. For a
+  // Probability of the first interaction in each fiducial segment beyond
+  // from: (survival up to the segment) * (1 - exp(-mu * length)).
+  // For one segment the sum is 1 - exp(-mu L), as in the Python code. For a
   // fiducial volume crossed more than once, the material between the
   // crossings attenuates but gives no event.
   fPieces.clear();
@@ -43,9 +30,9 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
   double total = 0.;
   for (std::size_t i = 0; i < fRay.segments.size(); ++i) {
     const auto& segment = fRay.segments[i];
-    if (segment.end <= entry) continue;
-    const double mu = muTotal(segment.material);
-    const double tau = mu * segment.Length();
+    if (segment.end <= from) continue;
+    const double mu = fPhysics.Attenuation(segment.material, energy).Total();
+    const double tau = mu * (segment.end - std::max(segment.begin, from));
     if (segment.fiducial && tau > 0.) {
       const double probability = survival * -std::expm1(-tau);
       fPieces.push_back({i, probability, mu});
@@ -53,11 +40,10 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     }
     survival *= std::exp(-tau);
   }
-  if (total <= 0.) return false;
-  event.p2 = total;
+  if (total <= 0.) return 0.;
 
-  // Interaction point: a segment in proportion to its probability, then the
-  // distance inside it from the exponential distribution cut at its length.
+  // A segment in proportion to its probability, then the distance inside it
+  // from the exponential distribution cut at its length.
   double pick = G4UniformRand() * total;
   std::size_t chosen = 0;
   for (; chosen + 1 < fPieces.size(); ++chosen) {
@@ -66,50 +52,108 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
   }
   const auto& piece = fPieces[chosen];
   const auto& segment = fRay.segments[piece.segment];
-  const double cut = -std::expm1(-piece.mu * segment.Length());
-  const double depth = -std::log1p(-G4UniformRand() * cut) / piece.mu;
+  const double begin = std::max(segment.begin, from);
+  const double cut = -std::expm1(-piece.mu * (segment.end - begin));
+  chosenSegment = piece.segment;
+  distance = begin - std::log1p(-G4UniformRand() * cut) / piece.mu;
+  return total;
+}
 
-  FmcSite site;
-  site.position = fRay.PointAt(segment.begin + depth);
+bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
+                         const G4ThreeVector& direction, double walkerWeight, int nScatter,
+                         FmcEvent& event)
+{
+  event.Clear();
 
-  // Process: Compton scattering or absorption, by their attenuation coefficients.
-  const G4Material* material = segment.material;
-  const auto mu = fPhysics.Attenuation(material, energy);
-  if (G4UniformRand() * mu.Total() < mu.incoherent) {
-    if (material->GetNumberOfElements() != 1) {
-      G4ExceptionDescription message;
-      message << "Fiducial volume material " << material->GetName()
-              << " has more than one element; Compton sampling for compounds is not implemented.";
-      G4Exception("FmcKernel::RunGamma", "fastmc010", FatalException, message);
+  G4ThreeVector currentDirection = direction;
+  fTracer.Trace(position, currentDirection, fRay);
+  if (fRay.fiducial.empty()) return false;
+
+  // p1: no interaction before the first entry of the fiducial volume.
+  double from = fRay.fiducial.front().begin;
+  event.p1 = std::exp(-fRay.OpticalDepth(
+    [this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); }, 0.,
+    from));
+
+  double deposited = 0.;
+  for (int scatter = 1; scatter <= nScatter; ++scatter) {
+    const bool last = (scatter == nScatter);
+
+    // p2: the interaction takes place inside the fiducial volume.
+    std::size_t segmentIndex = 0;
+    double distance = 0.;
+    const double p2 = ForceInteraction(energy, from, segmentIndex, distance);
+    if (p2 <= 0.) return false;
+    event.p2 *= p2;
+
+    FmcSite site;
+    site.position = fRay.PointAt(distance);
+    const G4Material* material = fRay.segments[segmentIndex].material;
+
+    // p3: the interaction keeps the event inside the recoil window.
+    const auto mu = fPhysics.Attenuation(material, energy);
+    const double fInc = mu.incoherent / mu.Total();
+    const double low = last ? std::max(0., fEMin - deposited) : 0.;
+    const double high = std::min(energy, fEMax - deposited);
+
+    const FmcCompton* compton = nullptr;
+    double pCompton = 0.;
+    if (fInc > 0. && high > low) {
+      if (material->GetNumberOfElements() != 1) {
+        G4ExceptionDescription message;
+        message << "Fiducial volume material " << material->GetName()
+                << " has more than one element; Compton sampling for compounds is not implemented.";
+        G4Exception("FmcKernel::RunGamma", "fastmc010", FatalException, message);
+      }
+      compton = &fPhysics.Compton(material->GetElement(0)->GetZasInt());
+      // Unrestricted deposit: no factor, as in the Python code (do_compton
+      // restricts only if the limit is below the photon energy).
+      const bool restricted = low > 0. || high < energy;
+      pCompton = fInc * (restricted
+                           ? compton->WindowProbability(energy / MeV, low / MeV, high / MeV)
+                           : 1.);
     }
-    const auto& compton = fPhysics.Compton(material->GetElement(0)->GetZasInt());
+    const double total = deposited + energy;
+    const double pAbsorption = (last && total >= fEMin && total <= fEMax) ? 1. - fInc : 0.;
+    const double pAccept = pCompton + pAbsorption;
+    if (pAccept <= 0.) return false;
+    event.p3 *= pAccept;
+
+    if (G4UniformRand() * pAccept >= pCompton) {
+      // Absorption: the photon ends here.
+      site.process = FmcSite::Process::Absorption;
+      site.deposit = energy;
+      event.sites.push_back(site);
+      break;
+    }
+
     const double energyMeV = energy / MeV;
-    const double t = compton.SampleOneMinusCos(energyMeV, 0., energyMeV, G4UniformRand(),
-                                               G4UniformRand());
+    const double t = compton->SampleOneMinusCos(energyMeV, low / MeV, high / MeV, G4UniformRand(),
+                                                G4UniformRand());
     site.process = FmcSite::Process::Compton;
     site.deposit = FmcCompton::DepositOfOneMinusCos(energyMeV, t) * MeV;
+    event.sites.push_back(site);
+    deposited += site.deposit;
+    energy -= site.deposit;
 
-    // Direction of the scattered photon.
+    // Direction of the scattered photon, and its ray from the interaction point.
     const double cosTheta = 1. - t;
     const double sinTheta = std::sqrt(std::max(0., 1. - cosTheta * cosTheta));
     const double phi = twopi * G4UniformRand();
     G4ThreeVector scattered(sinTheta * std::cos(phi), sinTheta * std::sin(phi), cosTheta);
-    scattered.rotateUz(direction);
+    scattered.rotateUz(currentDirection);
+    currentDirection = scattered;
+    fTracer.Trace(site.position, currentDirection, fRay);
+    from = 0.;
 
-    // p4: the scattered photon leaves without an interaction in an active volume.
-    const double scatteredEnergy = energy - site.deposit;
-    fTracer.Trace(site.position, scattered, fRay);
-    auto muScattered = [this, scatteredEnergy](const G4Material* m) {
-      return fPhysics.Attenuation(m, scatteredEnergy).Total();
-    };
-    event.p4 = std::exp(-fRay.OpticalDepth(muScattered, 0., fRay.Length(), true));
-  }
-  else {
-    site.process = FmcSite::Process::Absorption;
-    site.deposit = energy;
+    if (last) {
+      // p4: the photon leaves without an interaction in an active volume.
+      event.p4 = std::exp(-fRay.OpticalDepth(
+        [this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); },
+        0., fRay.Length(), true));
+    }
   }
 
-  event.sites.push_back(site);
   event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4;
   return true;
 }

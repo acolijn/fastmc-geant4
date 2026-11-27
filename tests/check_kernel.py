@@ -65,7 +65,9 @@ def main():
     print(f"{n} primaries, {len(w)} weighted events (reference: {n_ref} primaries, {ref['events']} events)")
     print(f"largest deviation of weight from p1*p2*p3*p4: {factors:.1e}")
     ok &= factors < 1e-6
-    ok &= bool(np.all(events["p3"] == 1.0)) and bool(np.all(events["p4"][~compton] == 1.0))
+    p3 = np.max(np.abs(events["p3"] - 1.0))
+    print(f"largest deviation of p3 from 1 (no window): {p3:.1e}")
+    ok &= p3 < 1e-9 and bool(np.all(events["p4"][~compton] == 1.0))
 
     print("\n| Quantity per primary | kernel | Python FastMC | difference / error |")
     print("| --- | --- | --- | --- |")

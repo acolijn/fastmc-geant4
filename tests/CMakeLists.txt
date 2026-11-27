@@ -38,3 +38,14 @@ if(TARGET detector)
             --data ${FASTMC_DATA}
             --reference ${CMAKE_CURRENT_SOURCE_DIR}/reference/python_gamma_1MeV_fixphi.json)
 endif()
+
+# Step 4: recoil window and several forced interactions. Consistency of the
+# window sampling, and comparison with the original Python FastMC code.
+if(TARGET detector)
+  add_test(NAME step4_window
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_window.py
+            --exe $<TARGET_FILE:detector>
+            --macro ${CMAKE_CURRENT_SOURCE_DIR}/macros/kernel_window_1MeV.mac
+            --data ${FASTMC_DATA}
+            --reference-dir ${CMAKE_CURRENT_SOURCE_DIR}/reference)
+endif()
