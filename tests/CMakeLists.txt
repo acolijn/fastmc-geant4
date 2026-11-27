@@ -80,3 +80,10 @@ if(TARGET detector AND TARGET compton_models)
             --macro ${PROJECT_SOURCE_DIR}/studies/doppler/compton_models.mac
             --data ${FASTMC_DATA})
 endif()
+
+# Step 5b: web application (back end and pages).
+if(TARGET detector)
+  add_test(NAME step5b_webapp
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_webapp.py
+            --exe $<TARGET_FILE:detector>)
+endif()

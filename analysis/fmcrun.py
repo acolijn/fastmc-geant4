@@ -19,6 +19,7 @@ DEFAULTS = dict(
     source="presets/paper_source.mac",
     particle="gamma",
     energy_MeV=1.0,
+    lines=None,               # discrete energies: [(energy in MeV, relative intensity), ...]
     n=100000,
     seed=1,
     threads=1,
@@ -71,11 +72,14 @@ def macro(out, **settings):
     if not kernel and not s["rayleigh"] and s["em"] != "standard":
         lines.append("/process/inactivate Rayl")
     lines += list(s["extra_idle"])
-    lines += [f"/random/setSeeds {s['seed']} {s['seed'] + 7919}",
-              f"/control/execute {s['source']}",
-              f"/gps/particle {s['particle']}",
-              f"/gps/ene/mono {s['energy_MeV']:g} MeV",
-              f"/run/printProgress {max(1, s['n'] // 10)}",
+    lines.append(f"/random/setSeeds {s['seed']} {s['seed'] + 7919}")
+    # One source per energy; a single energy is one source of intensity 1.
+    for index, (energy, intensity) in enumerate(s["lines"] or [(s["energy_MeV"], 1.0)]):
+        lines += [f"/gps/source/{'intensity' if index == 0 else 'add'} {intensity:g}",
+                  f"/control/execute {s['source']}",
+                  f"/gps/particle {s['particle']}",
+                  f"/gps/ene/mono {energy:g} MeV"]
+    lines += [f"/run/printProgress {max(1, s['n'] // 10)}",
               f"/fastmc/output/file {out}",
               f"/run/beamOn {s['n']}"]
     return "\n".join(lines) + "\n", s["em"]

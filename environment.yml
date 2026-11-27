@@ -20,6 +20,7 @@ dependencies:
   - matplotlib
   - uproot
   - h5py
+  - streamlit
   - pytest
   # documentation
   - mkdocs-material
