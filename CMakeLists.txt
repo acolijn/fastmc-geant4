@@ -19,6 +19,7 @@ add_library(fastmc
   src/FmcAnalogScorer.cc
   src/FmcCompton.cc
   src/FmcConfig.cc
+  src/FmcDoppler.cc
   src/FmcFiducial.cc
   src/FmcGammaPhysics.cc
   src/FmcKernel.cc

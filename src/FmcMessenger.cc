@@ -147,6 +147,13 @@ FmcMessenger::FmcMessenger()
   fScatteringFunctionCmd->SetParameterName("use", false);
   fScatteringFunctionCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+  fDopplerCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/gamma/doppler", this);
+  fDopplerCmd->SetGuidance("Shell binding and Doppler broadening in Compton scattering.");
+  fDopplerCmd->SetGuidance("false (default): deposit fixed by the angle, the method of the paper.");
+  fDopplerCmd->SetParameterName("use", true);
+  fDopplerCmd->SetDefaultValue(true);
+  fDopplerCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
   fAnalogDirectory = std::make_unique<G4UIdirectory>("/fastmc/analog/");
   fAnalogDirectory->SetGuidance("Plain Geant4 reference mode, output in the format of the kernel.");
   fAnalogEnableCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/analog/enable", this);
@@ -212,6 +219,9 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fScatteringFunctionCmd.get()) {
     config.scatteringFunction = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fDopplerCmd.get()) {
+    config.doppler = G4UIcmdWithABool::GetNewBoolValue(value);
   }
   else if (command == fAnalogEnableCmd.get()) {
     config.analogEnabled = G4UIcmdWithABool::GetNewBoolValue(value);

@@ -52,6 +52,9 @@ void FmcGammaPhysics::Build(Source source)
     }
   }
 
+  if (FmcConfig::Instance().doppler && !fDoppler) fDoppler = std::make_unique<FmcDoppler>();
+  if (!FmcConfig::Instance().doppler) fDoppler.reset();
+
   G4EmCalculator calculator;
   const auto* gamma = G4Gamma::Definition();
   const auto* materials = G4Material::GetMaterialTable();

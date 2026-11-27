@@ -25,7 +25,8 @@ class FmcOutputCloser : public G4VStateDependent
 FmcPhysics::FmcPhysics() : G4VPhysicsConstructor("fastmc")
 {
   fMessenger = std::make_unique<FmcMessenger>();
-  fCloser = std::make_unique<FmcOutputCloser>();
+  // Registers itself with the G4StateManager, which also deletes it.
+  new FmcOutputCloser;
 }
 
 FmcPhysics::~FmcPhysics() = default;

@@ -164,3 +164,82 @@ Findings:
 - The selection of the paper (deposits below 250 keV) is not affected.
 
 Reproduce with `studies/doppler/` (program `compton_models`, script `analyse.py`).
+
+## Shell binding and Doppler broadening in the kernel (step 5a)
+
+Switch: `/fastmc/gamma/doppler true`. Default `false`: the deposit is fixed by
+the angle, exactly the method of the paper and of the Python code.
+
+With the option on, the scattering angle is drawn as before, from
+Klein-Nishina × S(x). The deposit then follows from the angle and from the
+state of the electron (class `FmcDoppler`):
+
+1. a shell is chosen in proportion to its number of electrons;
+2. the momentum $p_z$ of the electron along the scattering vector is drawn
+   from the Compton profile of that shell;
+3. the energy $E'$ of the scattered photon follows from the angle and $p_z$;
+4. if $E'$ is above $E$ minus the binding energy of the shell, the procedure
+   starts again: that shell cannot take so small a deposit.
+
+This is the impulse approximation as in `G4LivermoreComptonModel`, with the
+same data from the Geant4 data set G4EMLOW: shell occupancies, binding
+energies, and the Compton profiles of Biggs et al. The deposit $E - E'$
+includes the binding energy.
+
+### With a recoil window
+
+The deposit is no longer a function of the angle, so a deposit limit cannot be
+turned into an angle limit exactly. The kernel draws the angle in a range that
+is widened on both sides by the largest Doppler shift it takes into account,
+
+$$
+\Delta T = \frac{\sqrt{2\, m_e c^2\, T}}{m_e c^2}\; p_{max} c ,\qquad p_{max} = 30\ \text{atomic units}
+$$
+
+(at least 2 keV), with $T$ the limit. The weight $p_3$ is the probability of
+the widened range. An event whose deposit ends outside the true limits is
+dropped. The estimate stays correct; only events with an electron momentum
+above $p_{max}$ that cross the limit from outside the widened range are
+missed. In xenon only the two K-shell electrons reach such momenta.
+
+The price is that some kernel calls give no event: for a window of 0 to
+250 keV the widened range is 0 to 360 keV.
+
+### Validation
+
+Test `step5a_doppler`. Probability of a deposit in a window for one Compton
+scatter in liquid xenon, fastmc with the option on divided by Geant4
+Livermore, 10⁷ scatters each:
+
+| Window (keV) | 0.2 MeV | 1 MeV | 2.6 MeV | option off, 1 MeV (study V3) |
+| --- | --- | --- | --- | --- |
+| 0 to 1 | 0.998 ± 0.005 | 1.027 ± 0.018 | 0.96 ± 0.04 | 1.01 |
+| 1 to 2 | 0.995 ± 0.004 | 0.999 ± 0.014 | 0.96 ± 0.03 | 0.87 |
+| 2 to 5 | 0.999 ± 0.002 | 0.995 ± 0.008 | 1.019 ± 0.017 | 0.98 |
+| 5 to 10 | 1.003 ± 0.002 | 1.005 ± 0.006 | 1.000 ± 0.012 | 0.93 |
+| 10 to 20 | 1.005 ± 0.001 | 1.004 ± 0.004 | 1.006 ± 0.008 | 0.98 |
+| 20 to 50 | 1.000 ± 0.001 | 0.995 ± 0.002 | 1.008 ± 0.005 | 0.99 |
+| 0 to 50 | 1.001 ± 0.001 | 0.998 ± 0.002 | 1.006 ± 0.004 | 0.98 |
+
+The steps at the shell edges are reproduced. At 0.2 MeV, where the statistics
+are best, the agreement is 0.5 % or better in every window. The remaining
+differences at that level come from the scattering function: Hubbell's table
+here, the EPDL parametrisation in the Livermore model.
+
+![Deposit spectra with shell binding and Doppler broadening](img/doppler_step5a.png)
+
+Kernel with the option on, 1 MeV, large fiducial volume: sampling in a window
+against selection afterwards.
+
+| Window (keV) | interactions | sampled in window | no window, selected | difference / error |
+| --- | --- | --- | --- | --- |
+| 0 to 250 | 1 | (3.721 ± 0.038)×10⁻⁴ | (3.774 ± 0.037)×10⁻⁴ | −0.99 |
+| 0 to 250 | 2 | (5.62 ± 0.07)×10⁻⁵ | (5.71 ± 0.13)×10⁻⁵ | −0.58 |
+| 1 to 10 | 1 | (1.269 ± 0.021)×10⁻⁵ | (1.285 ± 0.068)×10⁻⁵ | −0.22 |
+| 1 to 10 | 2 | (5.4 ± 0.2)×10⁻⁸ | (1.4 ± 0.6)×10⁻⁷ | −1.26 |
+
+With the option off no Compton deposit exceeds the Compton edge (796.5 keV at
+1 MeV); with the option on deposits up to 949 keV occur.
+
+Not followed: fluorescence photons and Auger electrons after the ionisation
+of an inner shell. Their energy is part of the local deposit.

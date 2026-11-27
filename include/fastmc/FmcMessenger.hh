@@ -27,6 +27,7 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/output/file <name>            file of the weighted events (.h5, .root or .csv)
 ///   /fastmc/output/format hdf5|root|csv   overrides the file extension
 ///   /fastmc/gamma/scatteringFunction <bool>   false = free Klein-Nishina (comparison only)
+///   /fastmc/gamma/doppler <bool>          shell binding and Doppler broadening (default false)
 ///   /fastmc/analog/enable <bool>          plain Geant4 reference mode (kernel off)
 ///   /fastmc/analog/mode gamma|deposits    sites = gamma interactions, or clustered real deposits
 ///   /fastmc/analog/clusterRadius <r> <unit>
@@ -62,6 +63,7 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithAString> fOutputFormatCmd;
     std::unique_ptr<G4UIcommand> fWindowCmd;
     std::unique_ptr<G4UIcmdWithABool> fScatteringFunctionCmd;
+    std::unique_ptr<G4UIcmdWithABool> fDopplerCmd;
     std::unique_ptr<G4UIdirectory> fAnalogDirectory;
     std::unique_ptr<G4UIcmdWithABool> fAnalogEnableCmd;
     std::unique_ptr<G4UIcmdWithAString> fAnalogModeCmd;

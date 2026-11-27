@@ -2,6 +2,7 @@
 #define FASTMC_FMCGAMMAPHYSICS_HH
 
 #include "fastmc/FmcCompton.hh"
+#include "fastmc/FmcDoppler.hh"
 #include "fastmc/FmcTables.hh"
 
 #include "globals.hh"
@@ -57,6 +58,9 @@ class FmcGammaPhysics
     /// function table for this element.
     const FmcCompton& Compton(G4int Z) const;
 
+    /// Shell binding and Doppler broadening; nullptr unless /fastmc/gamma/doppler is true.
+    const FmcDoppler* Doppler() const { return fDoppler.get(); }
+
     /// Write the attenuation coefficients of a material to a CSV file:
     /// Geant4 per process and, if available, XCOM. For checks and plots.
     void Dump(const G4String& materialName, const G4String& fileName) const;
@@ -79,6 +83,7 @@ class FmcGammaPhysics
     std::vector<MaterialTable> fTables;  ///< by material index
     std::map<G4int, std::unique_ptr<FmcXcomTable>> fXcom;
     mutable std::map<G4int, std::unique_ptr<FmcCompton>> fCompton;
+    std::unique_ptr<FmcDoppler> fDoppler;
 };
 
 #endif

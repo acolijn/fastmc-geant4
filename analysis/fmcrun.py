@@ -27,6 +27,7 @@ DEFAULTS = dict(
     xsec="geant4",            # geant4 | xcom
     grid="accurate",          # accurate | python
     scattering_function=True,
+    doppler=False,            # shell binding and Doppler broadening in the kernel
     window_keV=None,          # (Emin, Emax) or None
     nscatter=(1,),
     rayleigh=True,            # plain Geant4 only; ignored if the physics list has no Rayleigh
@@ -55,6 +56,7 @@ def macro(out, **settings):
         lines += [f"/fastmc/gamma/xsec {s['xsec']}",
                   f"/fastmc/gamma/comptonGrid {s['grid']}",
                   f"/fastmc/gamma/scatteringFunction {'true' if s['scattering_function'] else 'false'}",
+                  f"/fastmc/gamma/doppler {'true' if s['doppler'] else 'false'}",
                   "/fastmc/nscatter " + " ".join(str(k) for k in s["nscatter"])]
     else:
         lines += ["/fastmc/analog/enable true",

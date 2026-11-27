@@ -71,3 +71,12 @@ if(TARGET detector)
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_output.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA} --formats ${FMC_TEST_FORMATS})
 endif()
+
+# Step 5a: shell binding and Doppler broadening against G4LivermoreComptonModel.
+if(TARGET detector AND TARGET compton_models)
+  add_test(NAME step5a_doppler
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_doppler.py
+            --exe $<TARGET_FILE:detector> --study $<TARGET_FILE:compton_models>
+            --macro ${PROJECT_SOURCE_DIR}/studies/doppler/compton_models.mac
+            --data ${FASTMC_DATA})
+endif()

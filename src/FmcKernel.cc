@@ -96,6 +96,14 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     const double low = last ? std::max(0., fEMin - deposited) : 0.;
     const double high = std::min(energy, fEMax - deposited);
 
+    // With shell binding and Doppler broadening the deposit is not fixed by
+    // the angle. The angle is then drawn in a range widened by the largest
+    // Doppler shift, and an event whose deposit ends outside the limits is
+    // dropped; the weight stays that of the range that was sampled.
+    const FmcDoppler* doppler = fPhysics.Doppler();
+    const double lowSampled = doppler ? std::max(0., low - FmcDoppler::Margin(low)) : low;
+    const double highSampled = doppler ? std::min(energy, high + FmcDoppler::Margin(high)) : high;
+
     const FmcCompton* compton = nullptr;
     double pCompton = 0.;
     if (fInc > 0. && high > low) {
@@ -108,9 +116,10 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
       compton = &fPhysics.Compton(material->GetElement(0)->GetZasInt());
       // Unrestricted deposit: no factor, as in the Python code (do_compton
       // restricts only if the limit is below the photon energy).
-      const bool restricted = low > 0. || high < energy;
+      const bool restricted = lowSampled > 0. || highSampled < energy;
       pCompton = fInc * (restricted
-                           ? compton->WindowProbability(energy / MeV, low / MeV, high / MeV)
+                           ? compton->WindowProbability(energy / MeV, lowSampled / MeV,
+                                                        highSampled / MeV)
                            : 1.);
     }
     const double total = deposited + energy;
@@ -128,13 +137,20 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     }
 
     const double energyMeV = energy / MeV;
-    const double t = compton->SampleOneMinusCos(energyMeV, low / MeV, high / MeV, G4UniformRand(),
-                                                G4UniformRand());
+    const double t = compton->SampleOneMinusCos(energyMeV, lowSampled / MeV, highSampled / MeV,
+                                                G4UniformRand(), G4UniformRand());
     site.process = FmcSite::Process::Compton;
-    site.deposit = FmcCompton::DepositOfOneMinusCos(energyMeV, t) * MeV;
+    if (doppler) {
+      site.deposit = doppler->Deposit(material->GetElement(0)->GetZasInt(), energy, t);
+      if (site.deposit < low || site.deposit > high) return false;
+    }
+    else {
+      site.deposit = FmcCompton::DepositOfOneMinusCos(energyMeV, t) * MeV;
+    }
     event.sites.push_back(site);
     deposited += site.deposit;
     energy -= site.deposit;
+    if (energy <= 0.) break;  // all energy transferred: no photon left
 
     // Direction of the scattered photon, and its ray from the interaction point.
     const double cosTheta = 1. - t;

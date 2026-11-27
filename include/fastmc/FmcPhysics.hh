@@ -6,7 +6,6 @@
 #include <memory>
 
 class FmcMessenger;
-class FmcOutputCloser;
 
 /// The single entry point of the library for a user application:
 ///
@@ -26,7 +25,6 @@ class FmcPhysics : public G4VPhysicsConstructor
 
   private:
     std::unique_ptr<FmcMessenger> fMessenger;
-    std::unique_ptr<FmcOutputCloser> fCloser;
 };
 
 #endif

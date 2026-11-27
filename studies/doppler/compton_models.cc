@@ -12,6 +12,9 @@
 //
 // Number of scatters per energy: environment variable N_SAMPLES (default 2e7).
 
+#include "fastmc/FmcConfig.hh"
+#include "fastmc/FmcGammaPhysics.hh"
+
 #include "Actions.hh"
 #include "Application.hh"
 
@@ -29,6 +32,7 @@
 #include "G4TransportationManager.hh"
 #include "G4VEmModel.hh"
 #include "G4VEmProcess.hh"
+#include "Randomize.hh"
 
 #include <chrono>
 #include <cstdlib>
@@ -72,6 +76,16 @@ void SampleModel()
 
   const int nBins = 500;
   const double binWidth = 0.1 * keV;
+
+  // The same spectra from the fastmc sampler with shell binding and Doppler broadening.
+  FmcConfig::Instance().doppler = true;
+  auto& physics = FmcGammaPhysics::Instance();
+  physics.Build(FmcGammaPhysics::Source::Geant4);
+  const int Z = couple->GetMaterial()->GetElement(0)->GetZasInt();
+  std::ofstream outFastmc("compton_fastmc_doppler.csv");
+  outFastmc << "# fastmc: Klein-Nishina x S(x), then shell binding and Doppler broadening\n"
+            << "# deposit of one Compton scatter; n = scatters sampled\n"
+            << "energy_MeV,model,n,bin_low_keV,bin_high_keV,count\n";
 
   std::ofstream out("compton_" + gEm + ".csv");
   out << "# em " << gEm << ", material " << couple->GetMaterial()->GetName() << "\n"
@@ -117,6 +131,18 @@ void SampleModel()
     }
     const double seconds =
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+
+    std::vector<long> countsFastmc(nBins, 0);
+    for (long i = 0; i < nSamples; ++i) {
+      const double t = physics.Compton(Z).SampleOneMinusCos(energy / MeV, 0., energy / MeV,
+                                                            G4UniformRand(), G4UniformRand());
+      const int bin = static_cast<int>(physics.Doppler()->Deposit(Z, energy, t) / binWidth);
+      if (bin >= 0 && bin < nBins) ++countsFastmc[bin];
+    }
+    for (int bin = 0; bin < nBins; ++bin) {
+      outFastmc << energy / MeV << ",fastmc-doppler," << nSamples << "," << bin * 0.1 << ","
+                << (bin + 1) * 0.1 << "," << countsFastmc[bin] << "\n";
+    }
 
     for (int bin = 0; bin < nBins; ++bin) {
       out << energy / MeV << "," << model << "," << nSamples << "," << bin * 0.1 << ","
