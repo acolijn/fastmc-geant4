@@ -72,5 +72,9 @@ target_link_libraries(myApp PRIVATE fastmc ${Geant4_LIBRARIES})
 physicsList->RegisterPhysics(new FmcPhysics());
 ```
 
-This makes the `/fastmc/` macro commands available. At this stage only
-`/fastmc/enable` exists and it has no effect yet.
+This makes the `/fastmc/` macro commands available. The accelerated simulation
+itself is not implemented yet; see [Status](status.md).
+
+The library reads its data tables from the `data/` directory of the source
+tree it was built from. Set the environment variable `FASTMC_DATA` to use
+another location.

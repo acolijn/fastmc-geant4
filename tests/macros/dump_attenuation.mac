@@ -1,0 +1,5 @@
+# Step 1 test: write the gamma attenuation coefficients of liquid xenon.
+/control/execute presets/paper.mac
+/run/numberOfThreads 1
+/run/initialize
+/fastmc/gamma/dump LXe attenuation_LXe.csv

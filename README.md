@@ -8,9 +8,10 @@ The method follows S. Bruenner, A.P. Colijn, M.P. Decowski, O.V. Kesber,
 liquid xenon detectors*, JCAP 03 (2021) 071, arXiv:2007.07719, and extends it
 to arbitrary detector geometries, to scatters in passive materials and to neutrons.
 
-**Status: under development.** Step 0 of the implementation plan is done:
-build system, example detector, plain Geant4 run. The accelerated simulation
-itself is not implemented yet.
+**Status: under development.** Steps 0 and 1 of the implementation plan are
+done: build system, example detector, and the gamma physics (attenuation,
+Compton scattering with the scattering function, recoil window). The
+accelerated simulation itself is not implemented yet.
 
 ## Quick start
 

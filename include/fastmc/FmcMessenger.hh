@@ -6,9 +6,16 @@
 #include <memory>
 
 class G4UIdirectory;
+class G4UIcommand;
 class G4UIcmdWithABool;
+class G4UIcmdWithAString;
 
 /// Macro commands under /fastmc/. They write into FmcConfig.
+///
+///   /fastmc/enable <bool>                 master switch
+///   /fastmc/gamma/xsec geant4|xcom        source of the attenuation coefficients
+///   /fastmc/gamma/comptonGrid accurate|python
+///   /fastmc/gamma/dump <material> <file>  write attenuation coefficients to CSV
 class FmcMessenger : public G4UImessenger
 {
   public:
@@ -20,7 +27,11 @@ class FmcMessenger : public G4UImessenger
 
   private:
     std::unique_ptr<G4UIdirectory> fDirectory;
+    std::unique_ptr<G4UIdirectory> fGammaDirectory;
     std::unique_ptr<G4UIcmdWithABool> fEnableCmd;
+    std::unique_ptr<G4UIcmdWithAString> fXsecCmd;
+    std::unique_ptr<G4UIcmdWithAString> fComptonGridCmd;
+    std::unique_ptr<G4UIcommand> fDumpCmd;
 };
 
 #endif

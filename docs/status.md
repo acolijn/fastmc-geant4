@@ -3,7 +3,7 @@
 | Step | Content | Status |
 | --- | --- | --- |
 | 0 | Build system, example detector with preset `paper`, plain Geant4 run, technical spikes | done |
-| 1 | Gamma physics: attenuation, scattering function, Compton sampling, recoil window | open |
+| 1 | Gamma physics: attenuation, scattering function, Compton sampling, recoil window | done |
 | 2 | Ray tracer through the geometry | open |
 | 3 | Kernel for gammas, single scatter, direct term | open |
 | 4 | Recoil window and multiple scatters | open |
@@ -22,3 +22,5 @@ Each step is closed by an automated test.
 | Test | Step | What it checks |
 | --- | --- | --- |
 | `step0_paper_gamma_runs` | 0 | the example builds and runs 1000 gammas of 1 MeV in the paper geometry |
+| `step1_compton` | 1 | Compton window probabilities, sampling and integrated cross-section against independent calculations |
+| `step1_attenuation` | 1 | attenuation in liquid xenon, Geant4 against NIST XCOM |

@@ -1,0 +1,125 @@
+# Gamma physics
+
+Inside the fiducial volume the kernel uses the physics of the Python FastMC
+code and of the paper: photoelectric absorption, and Compton scattering on
+bound electrons. This page describes what is implemented (step 1) and how it
+was checked.
+
+## Compton scattering with the scattering function
+
+The differential cross-section per atom is the Klein-Nishina cross-section
+times the incoherent scattering function $S(x, Z)$ of Hubbell et al.
+(J. Phys. Chem. Ref. Data 4 (1975) 471):
+
+$$
+\frac{d\sigma}{d\Omega} = \frac{r_e^2}{2}\,P^2\left(P + \frac{1}{P} - \sin^2\theta\right) S(x,Z),
+\qquad P = \frac{E'}{E} = \frac{1}{1 + k\,(1-\cos\theta)},\quad k = \frac{E}{m_e c^2}
+$$
+
+$$
+x = \frac{\sin(\theta/2)}{\lambda} = 20.60774 \cdot 2k\,\sqrt{\frac{1-\cos\theta}{2}}\ \ [\text{Å}^{-1}],
+\qquad T = E - E' = E\,(1-P)
+$$
+
+$T$ is the energy deposit. $S$ goes to zero at small $x$: small scattering
+angles, and so small deposits, are suppressed because the electrons are bound.
+
+Class `FmcCompton` tabulates the cumulative distribution of this cross-section
+and provides, for a photon energy $E$ and a deposit window $[T_{lo}, T_{hi}]$:
+
+- `WindowProbability`: the probability that one scatter deposits an energy in
+  the window. This is the weight $p_3$ of the paper for the Compton part.
+- `SampleOneMinusCos`: a scattering angle drawn only from the window.
+
+The relation between deposit and angle is
+$1-\cos\theta = m_e c^2\,(1/(E-T) - 1/E)$.
+
+Tables are built once for 1 keV to 20 MeV (50 per decade) and interpolated in
+energy. The class has no Geant4 dependence and is read-only after construction.
+
+### Angular grid
+
+| Grid | Definition | Use |
+| --- | --- | --- |
+| `accurate` (default) | 3000 points logarithmic in $1-\cos\theta$ from $10^{-12}$ to 2, trapezoidal integral | all physics results |
+| `python` | 10001 points uniform in $\cos\theta$, cumulative sum, as in `physics.py` `do_compton` | one-to-one comparison with the Python code |
+
+Select with `/fastmc/gamma/comptonGrid accurate|python`.
+
+The uniform grid of the Python code is too coarse for small deposits of
+high-energy gammas, because the whole window then lies within a few grid
+points next to $\cos\theta = 1$. Probability of a deposit below $T$ on the
+Python grid, relative to the accurate result:
+
+| Gamma energy | T < 1 keV | T < 5 keV | T < 10 keV | T < 50 keV | T < 250 keV |
+| --- | --- | --- | --- | --- | --- |
+| 0.2 MeV | 0.990 | 0.998 | 0.999 | 1.000 | 1.000 |
+| 0.5 MeV | 0.925 | 0.987 | 0.994 | 0.999 | 1.000 |
+| 1.0 MeV | 0.655 | 0.940 | 0.972 | 0.995 | 0.999 |
+| 2.6 MeV | 0 | 0.505 | 0.766 | 0.958 | 0.993 |
+
+For the selection of the paper (deposit below 250 keV, gammas of 1 to 1.5 MeV)
+the two grids agree to better than 0.1 %. For keV windows the accurate grid is
+needed. The physics formula is the same in both.
+
+### Effect of the scattering function
+
+Probability of a deposit below $T$ with $S(x)$, relative to free
+Klein-Nishina, for xenon and gamma energies from 0.2 to 2.6 MeV:
+
+| T < 1 keV | T < 5 keV | T < 10 keV | T < 50 keV |
+| --- | --- | --- | --- |
+| 0.51 to 0.54 | 0.73 to 0.76 | 0.81 to 0.84 | 0.93 to 0.97 |
+
+Not included, as in the paper: Doppler broadening, the smearing of $T$ at a
+fixed angle by the momentum of the bound electron.
+
+## Attenuation
+
+Class `FmcGammaPhysics` gives the attenuation coefficients per material, split
+as in the Python code:
+
+| Part | Processes |
+| --- | --- |
+| incoherent | Compton scattering |
+| absorption | photoelectric effect plus pair production, both treated as full absorption |
+
+Rayleigh (coherent) scattering is left out, as in the Python code.
+
+| Source | Command | Definition |
+| --- | --- | --- |
+| Geant4 (default) | `/fastmc/gamma/xsec geant4` | `G4EmCalculator`, processes `phot`, `compt`, `conv` of the physics list in use, tabulated at 200 points per decade |
+| XCOM | `/fastmc/gamma/xsec xcom` | NIST XCOM table with linear interpolation, as in the Python code; for materials of one element with a table (xenon) |
+
+`/fastmc/gamma/dump <material> <file>` writes the coefficients to a CSV file.
+
+The XCOM table has few energies (for example 0.1, 0.15, 0.2 MeV). Linear
+interpolation between them, as in the Python code, overestimates the
+attenuation where it falls steeply:
+
+| Energy (MeV) | 0.07 | 0.09 | 0.125 | 0.175 | 0.25 | 0.35 | 0.7 | 0.9 | 1.75 | 2.6 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| XCOM linear / Geant4 | 1.11 | 1.07 | 1.22 | 1.09 | 1.14 | 1.05 | 1.02 | 1.01 | 1.01 | 1.02 |
+
+At the energies of the XCOM table itself, Geant4 and XCOM agree within 0.4 %.
+The XCOM option therefore reproduces the Python code, including this
+interpolation effect, and is meant for comparison only. Physics results use
+the Geant4 coefficients.
+
+## Validation (step 1)
+
+| Test | Check | Result |
+| --- | --- | --- |
+| `step1_compton` | window probabilities, accurate grid, against an independent fine-grid numpy calculation | agree within 0.02 % (tolerance 1 %) |
+| | window probabilities, Python grid, against the Python procedure in numpy | agree within 0.02 % |
+| | interpolation between energy tables against tables built at the exact energy | largest deviation 0.01 % |
+| | integrated cross-section against the NIST XCOM incoherent cross-section, 20 keV to 10 MeV | within 1 % (tolerance 2 %) |
+| | 10 sampled deposit spectra of 10^6 scatters each, against the expected spectra | chi-square per degree of freedom 0.7 to 1.4 |
+| `step1_attenuation` | Geant4 against XCOM in liquid xenon at the XCOM energies, 40 keV to 10 MeV | largest deviation 0.39 % (tolerance 1 %) |
+
+The integrated cross-section test is independent of the Python code: XCOM
+computes its incoherent cross-section from the same formula, so agreement
+confirms both the formula and the scattering function table.
+
+Run the tests with `ctest` in the build directory, or the scripts in `tests/`
+directly to see the tables.

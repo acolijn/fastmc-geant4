@@ -18,6 +18,8 @@ nav:
   - Home: index.md
   - Installation: installation.md
   - Example geometries: geometries.md
+  - Physics:
+      - Gamma physics: physics_gamma.md
   - Development:
       - Status: status.md
       - Technical spikes (step 0): spikes.md

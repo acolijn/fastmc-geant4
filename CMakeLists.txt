@@ -16,10 +16,15 @@ option(FASTMC_BUILD_SPIKES "Build the throw-away technical spikes" ON)
 
 # --- the library -------------------------------------------------------------
 add_library(fastmc
+  src/FmcCompton.cc
   src/FmcConfig.cc
+  src/FmcGammaPhysics.cc
   src/FmcMessenger.cc
   src/FmcPhysics.cc
+  src/FmcTables.cc
 )
+# Default location of the data tables; the environment variable FASTMC_DATA overrides it.
+target_compile_definitions(fastmc PRIVATE FASTMC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_include_directories(fastmc PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
@@ -34,4 +39,9 @@ endif()
 
 if(FASTMC_BUILD_EXAMPLES AND FASTMC_BUILD_SPIKES)
   add_subdirectory(spikes)
+endif()
+
+option(FASTMC_BUILD_TESTS "Build the validation tests" ON)
+if(FASTMC_BUILD_TESTS)
+  add_subdirectory(tests)
 endif()
