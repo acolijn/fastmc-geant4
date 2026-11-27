@@ -44,7 +44,15 @@ DEFAULT_CONFIG = dict(
     name="", preset="paper", mode="kernel", em="livermore", particle="gamma",
     source="surface of the LXe cylinder", energy_MeV=1.0, spectrum="single energy",
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
-    nscatter=[1, 2], doppler=False, scattering_function=True, n=200000, threads=1, seed=1)
+    nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
+    track_electrons=False, n=200000, threads=1, seed=1)
+
+# Geometry presets: macro of the geometry, macro of the source, description of the source.
+PRESETS = {
+    "paper": ("presets/paper.mac", "presets/paper_source.mac", "surface of the LXe cylinder"),
+    "shielded": ("presets/shielded.mac", "presets/shielded_source.mac", "uniform in the steel vessel"),
+}
+SHIELDED_LAYERS = [("PTFE", 0.5, "#e8e8e8"), ("steel", 2.0, "#8c8c8c"), ("water", 50.0, "#d9f0f7")]
 
 
 def executable():
@@ -65,7 +73,11 @@ def settings_of(config):
         threads=int(config["threads"]),
         fv=("cylinder", float(config["fv_radius"]), float(config["fv_height"]), 0.0, 0.0, 0.0),
         nscatter=tuple(int(k) for k in config["nscatter"]),
-        doppler=bool(config["doppler"]), scattering_function=bool(config["scattering_function"]))
+        doppler=bool(config["doppler"]), scattering_function=bool(config["scattering_function"]),
+        passive_scatters=bool(config.get("passive_scatters", True)),
+        track_electrons=bool(config.get("track_electrons", False)),
+        preset=PRESETS[config.get("preset", "paper")][0],
+        source=PRESETS[config.get("preset", "paper")][1])
     if config["spectrum"] != "single energy":
         settings["lines"] = SPECTRA[config["spectrum"]]
     if config["window"]:
@@ -172,13 +184,26 @@ def default_edges(run, bins=50):
 def draw_geometry(config, axis):
     """Cross-section of the geometry, the fiducial volume and the source (r-z plane)."""
     radius, half = PAPER["lxe_radius"], PAPER["lxe_height"] / 2
+    shielded = config.get("preset", "paper") == "shielded"
+    outer_radius, outer_half = radius, half
+    if shielded:
+        sizes = []
+        for name, thickness, colour in SHIELDED_LAYERS:
+            outer_radius += thickness
+            outer_half += thickness
+            sizes.append((name, outer_radius, outer_half, colour))
+        for name, r, h, colour in reversed(sizes):
+            axis.add_patch(_box(r, h, facecolor=colour, edgecolor="#555555", lw=0.5, label=name))
     axis.add_patch(_box(radius, half, facecolor="#cfe3f5", edgecolor="#2b6ca3", label="LXe"))
     axis.add_patch(_box(config["fv_radius"], config["fv_height"] / 2, facecolor="#fbe3c0",
                         edgecolor="#c97a12", label="fiducial volume"))
-    axis.plot([-radius, radius, radius, -radius, -radius], [half, half, -half, -half, half],
-              color="#b3261e", lw=2.5, label="source (surface)")
-    axis.set_xlim(-radius * 1.25, radius * 1.25)
-    axis.set_ylim(-half * 1.2, half * 1.2)
+    if shielded:
+        axis.plot([], [], color="#8c8c8c", lw=4, label="source (in the steel)")
+    else:
+        axis.plot([-radius, radius, radius, -radius, -radius], [half, half, -half, -half, half],
+                  color="#b3261e", lw=2.5, label="source (surface)")
+    axis.set_xlim(-outer_radius * 1.25, outer_radius * 1.25)
+    axis.set_ylim(-outer_half * 1.2, outer_half * 1.2)
     axis.set_aspect("equal")
     axis.set_xlabel("x (cm)")
     axis.set_ylabel("z (cm)")

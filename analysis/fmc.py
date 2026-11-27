@@ -110,7 +110,9 @@ def _rows(path):
         "p4": merged.p4.values, "e0_keV": merged.e0.values, "x0_mm": merged.x0.values,
         "y0_mm": merged.y0.values, "z0_mm": merged.z0.values, "x_mm": merged.x.values,
         "y_mm": merged.y.values, "z_mm": merged.z.values, "edep_keV": merged.edep.values,
-        "process": merged.process.values, "npassive": merged.npassive.values})
+        "process": merged.process.values, "npassive": merged.npassive.values,
+        "tracked": merged.tracked.values, "edep_kernel_keV": merged.edep_kernel.values,
+        "index": merged.event.values})
     return rows, meta
 
 
@@ -122,15 +124,25 @@ def load(paths, columns=None):
     for index, path in enumerate(paths):
         path = Path(path)
         rows, meta = _rows(path)
+        # Files written before these columns existed.
+        for column, default in (("npassive", 0), ("tracked", 0), ("edep_kernel_keV", np.nan)):
+            if column not in rows.columns:
+                rows[column] = default
+        # One weighted event = one value of index. Files without this column
+        # have at most one event per primary and number of interactions.
+        if "index" not in rows.columns:
+            rows["index"] = rows.groupby(["nscatter", "event"], sort=False).ngroup()
         rows["r2"] = (rows.x_mm**2 + rows.y_mm**2) / 100.0  # cm2
         rows["z"] = rows.z_mm / 10.0  # cm
-        group = rows.groupby(["nscatter", "event"], sort=False)
-        events = group.agg(weight=("weight", "first"), p1=("p1", "first"), p2=("p2", "first"),
+        group = rows.groupby("index", sort=False)
+        events = group.agg(nscatter=("nscatter", "first"), event=("event", "first"),
+                           weight=("weight", "first"), p1=("p1", "first"), p2=("p2", "first"),
                            p3=("p3", "first"), p4=("p4", "first"), edep=("edep_keV", "sum"),
                            nsites=("site", "size"), r2=("r2", "first"), z=("z", "first"),
                            r2_last=("r2", "last"), z_last=("z", "last"),
                            last=("process", "last"),
-                           npassive=("npassive", "first")).reset_index()
+                           npassive=("npassive", "first"), tracked=("tracked", "first"),
+                           edep_kernel=("edep_kernel_keV", "first")).reset_index()
         # Unique primary index over all files.
         events["primary"] = events.event.astype(np.int64) + index * (1 << 40)
         frames.append(events)

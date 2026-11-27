@@ -14,6 +14,7 @@
 #include "TFile.h"
 #include "TNamed.h"
 #include "TParameter.h"
+#include "TROOT.h"
 #include "TTree.h"
 #endif
 
@@ -22,7 +23,15 @@ namespace
 const char* ProcessName(const FmcRecord& record, const FmcSite& site)
 {
   if (record.siteLabel != nullptr) return record.siteLabel;
-  return site.process == FmcSite::Process::Compton ? "compt" : "phot";
+  switch (site.process) {
+    case FmcSite::Process::Compton:
+      return "compt";
+    case FmcSite::Process::Pair:
+      return "conv";
+    case FmcSite::Process::Absorption:
+      break;
+  }
+  return "phot";
 }
 
 // ---------------------------------------------------------------------------
@@ -35,10 +44,10 @@ class CsvWriter : public FmcVWriter
     {
       fFile.precision(9);
       fFile << "event,nscatter,site,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,"
-               "edep_keV,process,npassive\n";
+               "edep_keV,process,npassive,tracked,edep_kernel_keV,index\n";
     }
 
-    void Write(long, const FmcRecord& record) override
+    void Write(long eventIndex, const FmcRecord& record) override
     {
       const auto& event = *record.event;
       const std::size_t nPassive = record.path != nullptr ? record.path->size() : 0;
@@ -50,7 +59,8 @@ class CsvWriter : public FmcVWriter
               << record.origin.y() / mm << "," << record.origin.z() / mm << ","
               << site.position.x() / mm << "," << site.position.y() / mm << ","
               << site.position.z() / mm << "," << site.deposit / keV << ","
-              << ProcessName(record, site) << "," << nPassive << "\n";
+              << ProcessName(record, site) << "," << nPassive << "," << (record.tracked ? 1 : 0)
+              << "," << record.depositKernel / keV << "," << eventIndex << "\n";
       }
     }
 
@@ -116,7 +126,7 @@ class Hdf5Writer : public FmcVWriter
                       {"p1", false}, {"p2", false}, {"p3", false}, {"p4", false},
                       {"particle", true}, {"e0", false}, {"x0", false}, {"y0", false},
                       {"z0", false}, {"volume0", true}, {"material0", true}, {"npassive", true},
-                      {"nsites", true}});
+                      {"nsites", true}, {"tracked", true}, {"edep_kernel", false}});
       fSites.Create(fFile, "sites",
                     {{"event", true}, {"site", true}, {"x", false}, {"y", false}, {"z", false},
                      {"edep", false}, {"process", true}});
@@ -136,7 +146,8 @@ class Hdf5Writer : public FmcVWriter
                    record.origin.x() / mm, record.origin.y() / mm, record.origin.z() / mm,
                    double(fVolumes.Index(record.volume0)),
                    double(fMaterials.Index(record.material0)), double(nPassive),
-                   double(event.sites.size())});
+                   double(event.sites.size()), record.tracked ? 1. : 0.,
+                   record.depositKernel / keV});
       int index = 0;
       for (const auto& site : event.sites) {
         fSites.Row({double(eventIndex), double(index++), site.position.x() / mm,
@@ -347,6 +358,8 @@ class RootWriter : public FmcVWriter
       fEvents->Branch("material0", &fMaterial);
       fEvents->Branch("npassive", &fNPassive);
       fEvents->Branch("nsites", &fNSites);
+      fEvents->Branch("tracked", &fTracked);
+      fEvents->Branch("edep_kernel", &fEOut);
       fSites = new TTree("sites", "energy deposits in the fiducial volume");
       fSites->Branch("event", &fEvent);
       fSites->Branch("site", &fIndex);
@@ -389,6 +402,8 @@ class RootWriter : public FmcVWriter
       fMaterial = record.material0;
       fNPassive = record.path != nullptr ? static_cast<int>(record.path->size()) : 0;
       fNSites = static_cast<int>(event.sites.size());
+      fTracked = record.tracked ? 1 : 0;
+      fEOut = record.depositKernel / keV;
       fEvents->Fill();
       fIndex = 0;
       for (const auto& site : event.sites) {
@@ -448,7 +463,7 @@ class RootWriter : public FmcVWriter
     TTree* fSites = nullptr;
     TTree* fPath = nullptr;
     Long64_t fEvent = 0;
-    int fPrimary = 0, fNScatter = 0, fNPassive = 0, fNSites = 0, fIndex = 0;
+    int fPrimary = 0, fNScatter = 0, fNPassive = 0, fNSites = 0, fIndex = 0, fTracked = 0;
     double fWeight = 0., fP[4] = {0., 0., 0., 0.}, fE0 = 0., fEOut = 0., fX = 0., fY = 0., fZ = 0.;
     std::string fParticle, fVolume, fMaterial, fProcess;
 };
@@ -460,6 +475,13 @@ bool EndsWith(const std::string& text, const std::string& ending)
          && text.compare(text.size() - ending.size(), ending.size(), ending) == 0;
 }
 }  // namespace
+
+void FmcVWriter::InitialiseLibraries()
+{
+#ifdef FMC_WITH_ROOT
+  ROOT::GetROOT();
+#endif
+}
 
 std::unique_ptr<FmcVWriter> FmcVWriter::Create(const std::string& fileName,
                                                const std::string& format)

@@ -105,11 +105,8 @@ void FmcAnalogScorer::Step(const G4Step* step)
   }
 }
 
-void FmcAnalogScorer::Cluster(double radius)
+void FmcAnalogScorer::Cluster(std::vector<FmcSite>& deposits, double radius)
 {
-  // Deposits in order of energy; each joins the first site within the radius
-  // (energy-weighted position), or starts a new site.
-  auto& deposits = fEvent.sites;
   std::sort(deposits.begin(), deposits.end(),
             [](const FmcSite& a, const FmcSite& b) { return a.deposit > b.deposit; });
   std::vector<FmcSite> sites;
@@ -134,7 +131,7 @@ void FmcAnalogScorer::EndOfEvent(const G4Event* event)
   if (fOutside || fEvent.sites.empty()) return;
   const auto& config = FmcConfig::Instance();
   if (fDeposit < config.windowMin || fDeposit > config.windowMax) return;
-  if (!config.analogGammaMode) Cluster(config.analogClusterRadius);
+  if (!config.analogGammaMode) Cluster(fEvent.sites, config.analogClusterRadius);
 
   const auto* vertex = event->GetPrimaryVertex();
   const double energy = vertex->GetPrimary()->GetKineticEnergy();

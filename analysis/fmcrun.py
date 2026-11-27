@@ -28,6 +28,11 @@ DEFAULTS = dict(
     xsec="geant4",            # geant4 | xcom
     grid="accurate",          # accurate | python
     scattering_function=True,
+    track_electrons=False,    # electrons above the threshold followed by Geant4
+    electron_threshold_keV=200.0,
+    window_margin_keV=0.0,
+    passive_scatters=True,    # kernel also after scatters in passive materials
+    passive_secondaries=True, # and for gammas made by secondaries there
     doppler=False,            # shell binding and Doppler broadening in the kernel
     window_keV=None,          # (Emin, Emax) or None
     nscatter=(1,),
@@ -58,6 +63,11 @@ def macro(out, **settings):
                   f"/fastmc/gamma/comptonGrid {s['grid']}",
                   f"/fastmc/gamma/scatteringFunction {'true' if s['scattering_function'] else 'false'}",
                   f"/fastmc/gamma/doppler {'true' if s['doppler'] else 'false'}",
+                  f"/fastmc/gamma/trackElectrons {'true' if s['track_electrons'] else 'false'}",
+                  f"/fastmc/gamma/electronThreshold {s['electron_threshold_keV']:g} keV",
+                  f"/fastmc/windowMargin {s['window_margin_keV']:g} keV",
+                  f"/fastmc/passiveScatters {'true' if s['passive_scatters'] else 'false'}",
+                  f"/fastmc/passiveSecondaries {'true' if s['passive_secondaries'] else 'false'}",
                   "/fastmc/nscatter " + " ".join(str(k) for k in s["nscatter"])]
     else:
         lines += ["/fastmc/analog/enable true",

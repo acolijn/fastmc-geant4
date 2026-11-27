@@ -28,6 +28,11 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/output/format hdf5|root|csv   overrides the file extension
 ///   /fastmc/gamma/scatteringFunction <bool>   false = free Klein-Nishina (comparison only)
 ///   /fastmc/gamma/doppler <bool>          shell binding and Doppler broadening (default false)
+///   /fastmc/gamma/trackElectrons <bool>   electrons above the threshold followed by Geant4
+///   /fastmc/gamma/electronThreshold <E> <unit>   default 200 keV
+///   /fastmc/windowMargin <E> <unit>       extra sampling range above Emax with trackElectrons
+///   /fastmc/passiveScatters <bool>        kernel also after scatters in passive materials (default true)
+///   /fastmc/passiveSecondaries <bool>     also for gammas made by secondaries there (default true)
 ///   /fastmc/analog/enable <bool>          plain Geant4 reference mode (kernel off)
 ///   /fastmc/analog/mode gamma|deposits    sites = gamma interactions, or clustered real deposits
 ///   /fastmc/analog/clusterRadius <r> <unit>
@@ -64,6 +69,11 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcommand> fWindowCmd;
     std::unique_ptr<G4UIcmdWithABool> fScatteringFunctionCmd;
     std::unique_ptr<G4UIcmdWithABool> fDopplerCmd;
+    std::unique_ptr<G4UIcmdWithABool> fPassiveScattersCmd;
+    std::unique_ptr<G4UIcmdWithABool> fPassiveSecondariesCmd;
+    std::unique_ptr<G4UIcmdWithABool> fTrackElectronsCmd;
+    std::unique_ptr<G4UIcommand> fElectronThresholdCmd;
+    std::unique_ptr<G4UIcommand> fWindowMarginCmd;
     std::unique_ptr<G4UIdirectory> fAnalogDirectory;
     std::unique_ptr<G4UIcmdWithABool> fAnalogEnableCmd;
     std::unique_ptr<G4UIcmdWithAString> fAnalogModeCmd;

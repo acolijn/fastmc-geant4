@@ -3,6 +3,7 @@
 #include "fastmc/FmcGammaPhysics.hh"
 #include "fastmc/FmcRayTracer.hh"
 
+#include "G4AtomicShells.hh"
 #include "G4Element.hh"
 #include "G4Exception.hh"
 #include "G4Material.hh"
@@ -129,9 +130,30 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     event.p3 *= pAccept;
 
     if (G4UniformRand() * pAccept >= pCompton) {
-      // Absorption: the photon ends here.
-      site.process = FmcSite::Process::Absorption;
+      // Absorption: the photon ends here. All its energy is deposited.
       site.deposit = energy;
+      if (G4UniformRand() * mu.absorption < mu.pair && energy > 2. * electron_mass_c2) {
+        // Pair production: the kinetic energy is shared between electron and
+        // positron (uniformly), both along the photon.
+        site.process = FmcSite::Process::Pair;
+        const double kinetic = energy - 2. * electron_mass_c2;
+        site.electronEnergy = kinetic * G4UniformRand();
+        site.positronEnergy = kinetic - site.electronEnergy;
+        site.electronDirection = site.positronDirection = currentDirection;
+      }
+      else {
+        // Photoelectric absorption by the innermost shell that the photon can
+        // ionise; the binding energy stays local. Electron along the photon.
+        site.process = FmcSite::Process::Absorption;
+        const int Z = material->GetElement(0)->GetZasInt();
+        double binding = 0.;
+        for (int shell = 0; shell < G4AtomicShells::GetNumberOfShells(Z); ++shell) {
+          binding = G4AtomicShells::GetBindingEnergy(Z, shell);
+          if (binding < energy) break;
+        }
+        site.electronEnergy = std::max(0., energy - binding);
+        site.electronDirection = currentDirection;
+      }
       event.sites.push_back(site);
       break;
     }
@@ -140,24 +162,31 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     const double t = compton->SampleOneMinusCos(energyMeV, lowSampled / MeV, highSampled / MeV,
                                                 G4UniformRand(), G4UniformRand());
     site.process = FmcSite::Process::Compton;
+    double binding = 0.;
     if (doppler) {
-      site.deposit = doppler->Deposit(material->GetElement(0)->GetZasInt(), energy, t);
+      site.deposit = doppler->Deposit(material->GetElement(0)->GetZasInt(), energy, t, &binding);
       if (site.deposit < low || site.deposit > high) return false;
     }
     else {
       site.deposit = FmcCompton::DepositOfOneMinusCos(energyMeV, t) * MeV;
     }
-    event.sites.push_back(site);
-    deposited += site.deposit;
-    energy -= site.deposit;
-    if (energy <= 0.) break;  // all energy transferred: no photon left
 
-    // Direction of the scattered photon, and its ray from the interaction point.
+    // Direction of the scattered photon.
     const double cosTheta = 1. - t;
     const double sinTheta = std::sqrt(std::max(0., 1. - cosTheta * cosTheta));
     const double phi = twopi * G4UniformRand();
     G4ThreeVector scattered(sinTheta * std::cos(phi), sinTheta * std::sin(phi), cosTheta);
     scattered.rotateUz(currentDirection);
+
+    // The electron takes the momentum difference of the two photons.
+    site.electronEnergy = std::max(0., site.deposit - binding);
+    const G4ThreeVector recoil = energy * currentDirection - (energy - site.deposit) * scattered;
+    site.electronDirection = recoil.mag2() > 0. ? recoil.unit() : currentDirection;
+
+    event.sites.push_back(site);
+    deposited += site.deposit;
+    energy -= site.deposit;
+    if (energy <= 0.) break;  // all energy transferred: no photon left
     currentDirection = scattered;
     fTracer.Trace(site.position, currentDirection, fRay);
     from = 0.;

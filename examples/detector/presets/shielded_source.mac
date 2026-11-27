@@ -1,0 +1,11 @@
+# Source for the preset "shielded": uniform in the steel vessel, isotropic.
+# (A cylinder that contains the vessel, confined to the volume InnerVessel.)
+# Particle and energy are set by the calling macro.
+
+/gps/pos/type      Volume
+/gps/pos/shape     Cylinder
+/gps/pos/centre    0 0 0 cm
+/gps/pos/radius    80 cm
+/gps/pos/halfz     90 cm
+/gps/pos/confine   InnerVessel
+/gps/ang/type      iso

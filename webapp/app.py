@@ -55,7 +55,11 @@ if page == "Setup":
         config = dict(default)
         config["name"] = st.text_input("Name of the run (free text)", default["name"])
         a, b, c = st.columns(3)
-        config["preset"] = a.selectbox("Geometry", ["paper"], help="Bare LXe cylinder R = 65 cm, h = 150 cm")
+        presets = list(backend.PRESETS)
+        config["preset"] = a.selectbox(
+            "Geometry", presets, index=presets.index(default.get("preset", "paper")),
+            help="paper: bare LXe cylinder R = 65 cm, h = 150 cm, source on its surface. "
+                 "shielded: the same with 5 mm PTFE, 2 cm steel and 50 cm water, source in the steel.")
         config["particle"] = b.selectbox("Particle", ["gamma"], help="Neutrons follow in step 7")
         modes = ["kernel", "analog-gamma", "analog-deposits"]
         config["mode"] = c.selectbox(
@@ -89,6 +93,12 @@ if page == "Setup":
         config["doppler"] = a.checkbox("Shell binding and Doppler broadening (kernel)", default["doppler"])
         config["scattering_function"] = b.checkbox("Scattering function S(x) (kernel)",
                                                    default["scattering_function"])
+        a, b = st.columns(2)
+        config["passive_scatters"] = a.checkbox(
+            "Scatters in passive materials (kernel)", default.get("passive_scatters", True),
+            help="Off: kernel at the emission point only.")
+        config["track_electrons"] = b.checkbox(
+            "Electrons above 200 keV followed by Geant4 (kernel)", default.get("track_electrons", False))
         st.subheader("Run")
         a, b, c = st.columns(3)
         config["n"] = a.number_input("Primaries", 1000, 2000000000, int(default["n"]), step=100000)

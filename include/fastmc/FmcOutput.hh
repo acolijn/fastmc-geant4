@@ -37,6 +37,8 @@ struct FmcRecord
   const FmcEvent* event = nullptr;  ///< weight, weight factors, sites
   const char* siteLabel = nullptr;  ///< overrides the process name of the sites
   const std::vector<FmcPathStep>* path = nullptr;  ///< scatters before the kernel start
+  bool tracked = false;  ///< sites from Geant4 tracking of the electrons (step 5c)
+  double depositKernel = 0.;  ///< summed deposit as made by the kernel, before tracking
 };
 
 /// Settings and counters of a run, stored with the events.
@@ -54,7 +56,7 @@ struct FmcRunInfo
 /// of the weighted event:
 ///
 ///   events : event, primary, nscatter, weight, p1, p2, p3, p4, particle, e0,
-///            x0, y0, z0, volume0, material0, npassive, nsites
+///            x0, y0, z0, volume0, material0, npassive, nsites, tracked, edep_kernel
 ///   sites  : event, site, x, y, z, edep, process
 ///   path   : event, step, x, y, z, volume, material, process, particle, e_in, e_out
 ///
@@ -71,6 +73,11 @@ class FmcVWriter
     /// format, if not empty, overrides the extension: hdf5, root or csv.
     static std::unique_ptr<FmcVWriter> Create(const std::string& fileName,
                                               const std::string& format);
+
+    /// Called once at the start of the application. Initialises ROOT if the
+    /// library was built with it: otherwise ROOT initialises itself while the
+    /// program exits, which can abort.
+    static void InitialiseLibraries();
 };
 
 /// The output of the library: weighted events to one file, from all threads
@@ -82,6 +89,16 @@ class FmcOutput
     static FmcOutput& Instance();
 
     void Write(const FmcRecord& record);
+
+    /// Step 5c. An event whose electrons are followed by Geant4 is kept until
+    /// they are done: Defer() stores it and returns its handle; AddDeposit()
+    /// adds a real energy deposit (veto: energy in an active volume outside
+    /// the fiducial volume); FlushThread() writes the events of a thread, at
+    /// the start of its next primary. Close() writes all.
+    long Defer(const FmcRecord& record, const std::vector<FmcSite>& localSites, int thread);
+    void SetDeferredPath(long handle, const std::vector<FmcPathStep>& path);
+    void AddDeposit(long handle, const G4ThreeVector& position, double deposit, bool veto);
+    void FlushThread(int thread);
 
     /// One primary processed (with or without event). mode: kernel,
     /// analog-gamma or analog-deposits.
@@ -95,6 +112,19 @@ class FmcOutput
     ~FmcOutput();
     void Ensure();  // open the file named in FmcConfig; caller holds the lock
     void CloseLocked();
+    void WriteLocked(const FmcRecord& record);
+
+    struct Deferred
+    {
+      int thread;
+      FmcRecord record;  // its event pointer is set when the event is written
+      FmcEvent event;
+      std::vector<FmcSite> sites;  // local deposits, then the deposits from Geant4
+      std::vector<FmcPathStep> path;
+      bool veto = false;
+    };
+    std::map<long, Deferred> fDeferred;
+    long fNextHandle = 0;
 
     std::unique_ptr<FmcVWriter> fWriter;
     G4String fName;

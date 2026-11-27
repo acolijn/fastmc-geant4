@@ -54,9 +54,12 @@ class FmcAnalogScorer
     void Step(const G4Step* step);
     void EndOfEvent(const G4Event* event);
 
+    /// Groups deposits into sites: in order of energy, each deposit joins the
+    /// first site within the radius (energy-weighted position) or starts one.
+    static void Cluster(std::vector<FmcSite>& deposits, double radius);
+
   private:
     void Initialise();
-    void Cluster(double radius);
 
     std::unique_ptr<FmcFiducial> fFiducial;
     FmcVolumeRules fRules;

@@ -11,7 +11,8 @@
 | 5o | Output file formats: HDF5, ROOT, CSV | done |
 | 5a | Shell binding and Doppler broadening in the Compton sampler (switchable) | done |
 | 5b | Web application, first version | done |
-| 6 | Scatters in passive materials | open |
+| 5c | Electrons and positrons of the forced interactions followed by Geant4 (switchable) | done |
+| 6 | Scatters in passive materials | done |
 | 7 | Neutrons | open |
 | 8 | Importance splitting and combined mode | open |
 | 9 | Large detector preset and an independent geometry | open |
@@ -33,3 +34,5 @@ Each step is closed by an automated test.
 | `step5o_output` | 5o | same run written as CSV, HDF5 and ROOT gives identical tables; run information stored |
 | `step5a_doppler` | 5a | deposit spectrum of single Compton scatters with shell binding and Doppler broadening against Geant4 Livermore; window sampling with the option on |
 | `step5b_webapp` | 5b | run from the web application equals the macro run by hand; stored configuration reproduces the run; pages render |
+| `step5c_electrons` | 5c | kernel with electrons followed against plain Geant4 with real deposits at 2.6 MeV; identity with the option off |
+| `step6_passive` | 6 | shielded geometry: kernel with passive scatters against plain Geant4; pure kernel lower; no double counting with thick PTFE |

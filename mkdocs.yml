@@ -20,6 +20,7 @@ nav:
   - Example geometries: geometries.md
   - Volumes and ray tracing: raytracer.md
   - The kernel: kernel.md
+  - Passive scatters and electron tracking: passive.md
   - Output files: output.md
   - Plain Geant4 reference and analysis: analysis.md
   - Paper analysis: paper_analysis.md

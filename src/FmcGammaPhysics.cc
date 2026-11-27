@@ -119,10 +119,12 @@ FmcGammaPhysics::Mu FmcGammaPhysics::Attenuation(const G4Material* material,
     const G4double incoherent = table.xcom->Incoherent(energyMeV);
     mu.incoherent = incoherent * perMassToPerLength;
     mu.absorption = (table.xcom->TotalNoCoherent(energyMeV) - incoherent) * perMassToPerLength;
+    mu.pair = table.xcom->Pair(energyMeV) * perMassToPerLength;
   }
   else {
     mu.incoherent = TableValue(table.compt, energy);
-    mu.absorption = TableValue(table.phot, energy) + TableValue(table.conv, energy);
+    mu.pair = TableValue(table.conv, energy);
+    mu.absorption = TableValue(table.phot, energy) + mu.pair;
   }
   return mu;
 }

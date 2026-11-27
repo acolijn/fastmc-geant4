@@ -1,0 +1,154 @@
+# Scatters in passive materials and electron tracking
+
+Two parts of the simulation are left to plain Geant4, each behind a switch:
+the path of the particle through the passive materials (step 6), and the fate
+of energetic electrons and positrons made in the fiducial volume (step 5c).
+
+## Scatters in passive materials (edge effects)
+
+In the first paper every gamma started at the surface of the xenon. In a real
+detector it starts in a passive material and may scatter there, once or more,
+before it reaches the fiducial volume (FV). These contributions are included
+by a **walker**:
+
+1. The primary gamma is the walker. At its start point the kernel is called:
+   it gives the weighted events of the gamma going straight from there.
+2. The walker is then followed by plain Geant4, with the physics list of the
+   application, through the passive materials.
+3. After every real interaction of the walker in a passive material the
+   kernel is called again, with the new position, direction and energy.
+4. The walker is stopped when it enters an active volume. What can happen
+   from there is already in the kernel events made before.
+
+Each kernel call estimates the probability that the particle, in the state it
+has at that moment, goes on to the FV and makes an event there. Summed over
+the start point and all scatter points this gives every path to the FV once,
+without double counting: a path with k scatters in passive material is
+produced only by the kernel call after the k-th scatter.
+
+Gammas made in passive materials by secondary particles (fluorescence,
+bremsstrahlung, annihilation after pair production) are walkers too.
+
+| Command | Meaning |
+| --- | --- |
+| `/fastmc/passiveScatters true` (default) | as described above |
+| `/fastmc/passiveScatters false` | pure kernel mode: kernel at the emission point only, walker stopped at once |
+| `/fastmc/passiveSecondaries false` | gammas from secondary particles in passive materials are not followed |
+
+Every event carries the number of passive scatters before its kernel call
+(`npassive`), and the table `path` has every one of them: position, volume,
+material, process, energy before and after ([Output files](output.md)). The
+contribution of each material can be read from it.
+
+Not included: a particle that enters an active volume, leaves it without
+interaction, scatters in a passive material and comes back; and the veto of an
+event by another particle of the same decay or of the same interaction in a
+passive material.
+
+### Preset `shielded`
+
+`presets/shielded.mac`: the LXe cylinder of the paper, 5 mm PTFE, 2 cm
+stainless steel, 50 cm water. `presets/shielded_source.mac`: source uniform in
+the steel.
+
+### Validation (step 6)
+
+Test `step6_passive`: 1 MeV gammas from the steel, FV R = 60 cm, h = 140 cm,
+matched physics (Geant4 standard; kernel without S(x)), sites = interactions
+of the gamma. 6×10⁵ Geant4 primaries, 10⁵ kernel primaries.
+
+With 5 mm PTFE:
+
+| interactions in FV | plain Geant4 | kernel with passive scatters | ratio | difference / error | pure kernel / Geant4 | share of events with a passive scatter |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | (5.85 ± 0.10)×10⁻³ | (5.95 ± 0.10)×10⁻³ | 1.017 ± 0.024 | +0.74 | 0.50 | 0.49 |
+| 2 | (1.330 ± 0.015)×10⁻² | (1.310 ± 0.014)×10⁻² | 0.985 ± 0.015 | −0.98 | 0.68 | 0.34 |
+| 3 | (1.346 ± 0.015)×10⁻² | (1.362 ± 0.013)×10⁻² | 1.012 ± 0.015 | +0.83 | 0.73 | 0.27 |
+
+With 10 cm PTFE (test against double counting):
+
+| interactions in FV | plain Geant4 | kernel with passive scatters | ratio | difference / error | pure kernel / Geant4 | share of events with a passive scatter |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | (1.878 ± 0.056)×10⁻³ | (1.831 ± 0.038)×10⁻³ | 0.975 ± 0.035 | −0.69 | 0.24 | 0.76 |
+| 2 | (3.565 ± 0.077)×10⁻³ | (3.670 ± 0.054)×10⁻³ | 1.029 ± 0.027 | +1.12 | 0.38 | 0.64 |
+| 3 | (3.287 ± 0.074)×10⁻³ | (3.442 ± 0.045)×10⁻³ | 1.047 ± 0.027 | +1.79 | 0.45 | 0.57 |
+
+- With the passive scatters the kernel agrees with plain Geant4.
+- The pure kernel, the method of the first paper, sees only 24 to 73 % of the
+  rate in this geometry. The passive scatters are not a correction; they are
+  half of the result.
+- The part of the full result without passive scatter equals the pure kernel
+  (checked in the test).
+- The kernel is called 6.8 times per primary and class with 5 mm PTFE, and 8.9
+  times with 10 cm.
+
+## Electrons and positrons followed by Geant4
+
+In the kernel every deposit is local. An energetic electron can radiate a
+bremsstrahlung photon that travels centimetres, and a positron ends in two
+photons of 511 keV. One site then becomes several, or energy leaves the FV.
+Negligible for deposits up to about 100 keV, not for MeV deposits.
+
+| Command | Meaning |
+| --- | --- |
+| `/fastmc/gamma/trackElectrons true` | electrons above the threshold, and all positrons, are handed to Geant4 |
+| `/fastmc/gamma/electronThreshold 200 keV` | the threshold (default) |
+| `/fastmc/windowMargin E unit` | the kernel samples the window up to Emax + margin (default 0) |
+
+Default: off, every deposit local, the method of the paper.
+
+With the option on, after the kernel has made an event:
+
+1. For every site with an electron above the threshold, or with a pair, a
+   real Geant4 track is created at the site: the electron of a Compton scatter
+   along the momentum difference of the two photons; the electron of a
+   photoelectric absorption along the photon, with the photon energy minus
+   the binding energy of the innermost shell it can ionise; electron and
+   positron of a pair production share the kinetic energy.
+2. Geant4 follows these particles and everything they make with the physics
+   list of the application.
+3. Their real energy deposits are collected. Deposits in the FV, together
+   with the local deposits of the other sites, are grouped into sites (3 mm,
+   as in the plain Geant4 mode) and replace the sites of the kernel event.
+   The weight is that of the kernel event.
+4. Energy in an active volume outside the FV removes the event, as in plain
+   Geant4. With a recoil window the event must still be inside it.
+
+The kernel is never started on these particles or on the photons they make;
+their energy would be counted twice.
+
+Output: column `tracked` = 1 for such events, `edep_kernel` = the deposit the
+kernel gave the event before tracking.
+
+A deposit can only go down by the tracking. Events that the kernel would have
+made above the window and that come down into it are missing unless the
+margin is set; events that drop out of the window are removed correctly.
+
+### Validation (step 5c)
+
+Test `step5c_electrons`, large FV (R = 62 cm, h = 144 cm), kernel with shell
+binding and Doppler broadening on.
+
+2.6 MeV gammas, plain Geant4 with real deposits (Livermore, Rayleigh off,
+4×10⁵ primaries) against the kernel (6×10⁴ primaries, up to 10 interactions),
+all numbers of sites together:
+
+| Summed deposit | plain Geant4 | kernel, electrons followed | ratio | kernel, deposits local | ratio |
+| --- | --- | --- | --- | --- | --- |
+| full energy | (1.482 ± 0.006)×10⁻¹ | (1.497 ± 0.012)×10⁻¹ | 1.010 ± 0.009 | (1.614 ± 0.013)×10⁻¹ | 1.089 ± 0.010 |
+| 1 to 2 MeV | (2.92 ± 0.09)×10⁻³ | (2.99 ± 0.08)×10⁻³ | 1.03 ± 0.04 | (2.69 ± 0.06)×10⁻³ | 0.92 ± 0.03 |
+| all | (1.574 ± 0.006)×10⁻¹ | (1.589 ± 0.013)×10⁻¹ | 1.009 ± 0.009 | (1.676 ± 0.013)×10⁻¹ | 1.065 ± 0.009 |
+
+- With local deposits the kernel has 9 % too many full-energy events at
+  2.6 MeV: in reality part of them lose an annihilation or bremsstrahlung
+  photon. With the electrons followed the kernel agrees with plain Geant4
+  within 1 %.
+- Threshold above the source energy: output identical to the option off.
+- 1 MeV, window 0 to 250 keV, same seed: the option changes the rate by
+  0.01 %. For the selection of the paper it is not needed.
+- No followed event has more energy than the kernel gave it.
+
+Open: single-site events at full energy, 2.6 MeV: plain Geant4
+(4.59 ± 0.11)×10⁻³, kernel with electrons followed (5.27 ± 0.21)×10⁻³, a
+difference of 15 % at 3 standard deviations. Fluorescence photons are not
+followed in the kernel; to be studied.

@@ -42,7 +42,8 @@ class FmcGammaPhysics
     struct Mu
     {
       G4double incoherent = 0.;
-      G4double absorption = 0.;
+      G4double absorption = 0.;  ///< photoelectric effect plus pair production
+      G4double pair = 0.;  ///< the pair production part of absorption
       G4double Total() const { return incoherent + absorption; }
     };
 

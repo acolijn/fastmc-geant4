@@ -58,7 +58,31 @@ def jobs(args):
                                dict(mode=config["analog"], em=config["em"], energy_MeV=energy,
                                     n=args.geant4 // GEANT4_JOBS, seed=5000 + i,
                                     window_keV=WINDOW)))
+    # Kernel with shell binding and Doppler broadening, compared with the realistic Geant4 runs.
+    if args.doppler:
+        for energy in args.energies:
+            tag = f"{energy:g}MeV"
+            for i in range(KERNEL_JOBS):
+                result.append((args.out / f"kernel_doppler_{tag}_{i}.h5",
+                               dict(mode="kernel", em="livermore", energy_MeV=energy,
+                                    n=args.kernel // KERNEL_JOBS, seed=3000 + i, doppler=True,
+                                    nscatter=CLASSES, window_keV=WINDOW)))
     return result
+
+
+def done(out):
+    """A finished run: CSV has a meta file; HDF5 is complete if it can be opened with its attributes."""
+    if out.suffix == ".csv":
+        return Path(str(out) + ".meta.json").exists()
+    if not out.exists():
+        return False
+    try:
+        import h5py
+
+        with h5py.File(out, "r") as handle:
+            return "primaries" in handle.attrs
+    except OSError:
+        return False
 
 
 def main():
@@ -70,18 +94,21 @@ def main():
     parser.add_argument("--kernel", type=int, default=20000000)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--energies", type=float, nargs="+", default=[1.0, 1.5])
+    parser.add_argument("--doppler", action="store_true",
+                        help="only the kernel runs with shell binding and Doppler broadening")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
     def one(job):
         out, settings = job
-        if Path(str(out) + ".meta.json").exists():
+        if done(out):
             return f"skip {out.name}"
         seconds = fmcrun.run(args.exe, out, data=args.data, **settings)
         return f"done {out.name} {seconds:.0f} s"
 
     with ThreadPoolExecutor(args.workers) as pool:
-        for message in pool.map(one, jobs(args)):
+        selected = [job for job in jobs(args) if not args.doppler or "doppler" in job[0].name]
+        for message in pool.map(one, selected):
             print(message, flush=True)
 
 

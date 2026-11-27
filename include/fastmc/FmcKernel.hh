@@ -14,11 +14,19 @@ class FmcRayTracer;
 /// One energy deposit in the fiducial volume.
 struct FmcSite
 {
-  enum class Process { Compton, Absorption };
+  enum class Process { Compton, Absorption, Pair };
 
   G4ThreeVector position;
   double deposit = 0.;
   Process process = Process::Compton;
+
+  /// The charged particles made at the site, for the option that hands them
+  /// to Geant4 (step 5c). Kinetic energies; 0 = none. deposit - electronEnergy
+  /// - positronEnergy (- 2 m_e c^2 for pair production) stays local (binding energy).
+  double electronEnergy = 0.;
+  double positronEnergy = 0.;
+  G4ThreeVector electronDirection;
+  G4ThreeVector positronDirection;
 };
 
 /// One weighted event made by the kernel. Each weight factor is kept

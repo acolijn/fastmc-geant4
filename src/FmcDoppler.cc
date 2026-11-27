@@ -26,7 +26,7 @@ double FmcDoppler::Margin(double deposit)
   return std::max(2. * keV, std::sqrt(2. * electron_mass_c2 * deposit) * pMax);
 }
 
-double FmcDoppler::Deposit(int Z, double energy, double t) const
+double FmcDoppler::Deposit(int Z, double energy, double t, double* binding) const
 {
   const double e0m = energy / electron_mass_c2;
   const double cosTheta = 1. - t;
@@ -34,11 +34,13 @@ double FmcDoppler::Deposit(int Z, double energy, double t) const
 
   double photonEnergy = 0.;
   double eMax = 0.;
+  double shellBinding = 0.;
   int iteration = 0;
   do {
     ++iteration;
     const int shell = fShells->SelectRandomShell(Z);
-    eMax = energy - fShells->BindingEnergy(Z, shell);
+    shellBinding = fShells->BindingEnergy(Z, shell);
+    eMax = energy - shellBinding;
 
     // Momentum of the electron along the scattering vector, in units of m_e c.
     const double pDoppler = fProfiles->RandomSelectMomentum(Z, shell) * fine_structure_const;
@@ -60,7 +62,9 @@ double FmcDoppler::Deposit(int Z, double energy, double t) const
 
   if (iteration >= maxIterations) {
     // No shell can take the deposit: free electron at rest.
+    if (binding != nullptr) *binding = 0.;
     return energy * e0m * t / (1. + e0m * t);
   }
+  if (binding != nullptr) *binding = shellBinding;
   return energy - std::max(photonEnergy, 0.);
 }

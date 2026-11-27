@@ -70,8 +70,19 @@ class FmcConfig
     /// Shell binding and Doppler broadening in Compton scattering (step 5a).
     bool doppler = false;
 
+    /// Electrons above electronThreshold (and all positrons) made at the forced
+    /// interactions are handed to Geant4 as real tracks (step 5c). With the
+    /// option on, the kernel samples up to windowMax + windowMargin.
+    bool trackElectrons = false;
+    double electronThreshold = 0.2;  ///< MeV
+    double windowMargin = 0.;
+
     /// Kernel also started after scatters of the walker in passive materials (step 6).
     bool passiveScatters = true;
+    /// With passiveScatters: gammas made by secondary particles of the walker
+    /// in passive materials (fluorescence, bremsstrahlung, annihilation) also
+    /// start the kernel.
+    bool passiveSecondaries = true;
 
   private:
     FmcConfig() = default;

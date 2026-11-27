@@ -154,6 +154,42 @@ FmcMessenger::FmcMessenger()
   fDopplerCmd->SetDefaultValue(true);
   fDopplerCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+  fTrackElectronsCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/gamma/trackElectrons", this);
+  fTrackElectronsCmd->SetGuidance("Hand electrons above the threshold, and all positrons, made at");
+  fTrackElectronsCmd->SetGuidance("the forced interactions to Geant4 (bremsstrahlung, annihilation).");
+  fTrackElectronsCmd->SetGuidance("false (default): every deposit local, the method of the paper.");
+  fTrackElectronsCmd->SetParameterName("use", true);
+  fTrackElectronsCmd->SetDefaultValue(true);
+  fTrackElectronsCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+  auto energyCommand = [this](const char* path, const char* guidance) {
+    auto command = std::make_unique<G4UIcommand>(path, this);
+    command->SetGuidance(guidance);
+    command->SetParameter(new G4UIparameter("energy", 'd', false));
+    auto* unit = new G4UIparameter("unit", 's', true);
+    unit->SetDefaultValue("keV");
+    command->SetParameter(unit);
+    command->AvailableForStates(G4State_PreInit, G4State_Idle);
+    return command;
+  };
+  fElectronThresholdCmd = energyCommand("/fastmc/gamma/electronThreshold",
+                                        "Kinetic energy above which an electron is followed.");
+  fWindowMarginCmd = energyCommand("/fastmc/windowMargin",
+                                   "With trackElectrons: the kernel samples up to Emax + margin.");
+
+  fPassiveScattersCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/passiveScatters", this);
+  fPassiveScattersCmd->SetGuidance("true (default): the particle is followed by Geant4 through the");
+  fPassiveScattersCmd->SetGuidance("passive materials and the kernel is started after every scatter there.");
+  fPassiveScattersCmd->SetGuidance("false: kernel at the emission point only (pure kernel mode).");
+  fPassiveScattersCmd->SetParameterName("use", true);
+  fPassiveScattersCmd->SetDefaultValue(true);
+  fPassiveScattersCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+  fPassiveSecondariesCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/passiveSecondaries", this);
+  fPassiveSecondariesCmd->SetGuidance("true (default): gammas made in passive materials by secondary");
+  fPassiveSecondariesCmd->SetGuidance("particles (fluorescence, bremsstrahlung, annihilation) start the kernel too.");
+  fPassiveSecondariesCmd->SetParameterName("use", true);
+  fPassiveSecondariesCmd->SetDefaultValue(true);
+  fPassiveSecondariesCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
   fAnalogDirectory = std::make_unique<G4UIdirectory>("/fastmc/analog/");
   fAnalogDirectory->SetGuidance("Plain Geant4 reference mode, output in the format of the kernel.");
   fAnalogEnableCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/analog/enable", this);
@@ -222,6 +258,21 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fDopplerCmd.get()) {
     config.doppler = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fTrackElectronsCmd.get()) {
+    config.trackElectrons = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fElectronThresholdCmd.get()) {
+    config.electronThreshold = ReadLengths(value, 1)[0];
+  }
+  else if (command == fWindowMarginCmd.get()) {
+    config.windowMargin = ReadLengths(value, 1)[0];
+  }
+  else if (command == fPassiveScattersCmd.get()) {
+    config.passiveScatters = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fPassiveSecondariesCmd.get()) {
+    config.passiveSecondaries = G4UIcmdWithABool::GetNewBoolValue(value);
   }
   else if (command == fAnalogEnableCmd.get()) {
     config.analogEnabled = G4UIcmdWithABool::GetNewBoolValue(value);

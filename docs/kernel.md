@@ -79,11 +79,12 @@ Python code with its `edep_max` budget. The lower limit is new.
 
 ## How it is called
 
-`FmcPhysics` attaches the process `FmcProcess` to gammas. With
-`/fastmc/enable true` it calls the kernel once at the start of every primary
-gamma and stops the Geant4 track (pure kernel mode). With
-`/fastmc/enable false` it does nothing. Scatters in passive materials follow
-in step 6.
+`FmcPhysics` attaches the process `FmcProcess` to gammas, electrons and
+positrons. With `/fastmc/enable false` it does nothing. With
+`/fastmc/enable true` it calls the kernel at the start of every primary gamma
+and after every scatter of that gamma in a passive material, and stops the
+gamma when it enters an active volume
+([Passive scatters and electron tracking](passive.md)).
 
 Minimal macro for the geometry of the paper:
 
@@ -246,4 +247,4 @@ the comparison is with the code that made that figure. A per-site threshold
 ## Limits at this step
 
 - FV material must be a single element with a scattering function table (xenon).
-- Primaries only; scatters in passive materials follow in step 6.
+- Gammas only; neutrons follow in step 7.

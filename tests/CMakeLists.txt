@@ -87,3 +87,14 @@ if(TARGET detector)
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_webapp.py
             --exe $<TARGET_FILE:detector>)
 endif()
+
+# Step 5c: electrons of the forced interactions followed by Geant4.
+# Step 6: scatters in passive materials, preset "shielded".
+if(TARGET detector)
+  add_test(NAME step5c_electrons
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_electrons.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step6_passive
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_passive.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+endif()

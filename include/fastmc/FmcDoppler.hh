@@ -32,7 +32,8 @@ class FmcDoppler
     ~FmcDoppler();
 
     /// Deposit for a photon of the given energy scattered by 1 - cos(theta) = t.
-    double Deposit(int Z, double energy, double t) const;
+    /// binding, if given, receives the binding energy of the shell that was hit.
+    double Deposit(int Z, double energy, double t, double* binding = nullptr) const;
 
     /// Largest shift of the deposit by the electron momentum that is taken
     /// into account when a deposit limit is turned into an angle limit:

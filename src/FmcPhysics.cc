@@ -5,7 +5,9 @@
 
 #include "fastmc/FmcOutput.hh"
 
+#include "G4Electron.hh"
 #include "G4Gamma.hh"
+#include "G4Positron.hh"
 #include "G4StateManager.hh"
 #include "G4VStateDependent.hh"
 #include "G4ProcessManager.hh"
@@ -25,6 +27,7 @@ class FmcOutputCloser : public G4VStateDependent
 FmcPhysics::FmcPhysics() : G4VPhysicsConstructor("fastmc")
 {
   fMessenger = std::make_unique<FmcMessenger>();
+  FmcVWriter::InitialiseLibraries();
   // Registers itself with the G4StateManager, which also deletes it.
   new FmcOutputCloser;
 }
@@ -36,5 +39,14 @@ void FmcPhysics::ConstructParticle() {}
 void FmcPhysics::ConstructProcess()
 {
   // One process object per thread. It is inactive unless /fastmc/enable is true.
-  G4Gamma::Definition()->GetProcessManager()->AddDiscreteProcess(new FmcProcess);
+  // It is placed last, so that it sees the complete step of every other process.
+  for (auto* particle : {static_cast<G4ParticleDefinition*>(G4Gamma::Definition()),
+                         static_cast<G4ParticleDefinition*>(G4Electron::Definition()),
+                         static_cast<G4ParticleDefinition*>(G4Positron::Definition())}) {
+    auto* process = new FmcProcess;
+    auto* manager = particle->GetProcessManager();
+    manager->AddProcess(process, ordDefault, ordInActive, ordDefault);
+    manager->SetProcessOrderingToLast(process, idxAtRest);
+    manager->SetProcessOrderingToLast(process, idxPostStep);
+  }
 }
