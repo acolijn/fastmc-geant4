@@ -5,6 +5,11 @@
 ///
 /// The values are set on the master thread through the macro commands of
 /// FmcMessenger before the run starts, and are read-only during the run.
+#include "G4String.hh"
+#include "G4ThreeVector.hh"
+
+#include <vector>
+
 class FmcConfig
 {
   public:
@@ -21,6 +26,22 @@ class FmcConfig
     /// (10001 points uniform in cos theta) instead of the accurate grid.
     /// For comparison with the Python code only.
     bool comptonPythonGrid = false;
+
+    /// Active volumes: by logical volume name, by name pattern (wildcards
+    /// * and ?), by material name. Everything else is passive.
+    std::vector<G4String> activeNames;
+    std::vector<G4String> activePatterns;
+    std::vector<G4String> activeMaterials;
+
+    /// Fiducial volume. Volume: solid and placement of an existing volume.
+    /// Cylinder (axis along z): fvSize = radius, full height.
+    /// Box: fvSize = full lengths in x, y, z. fvPosition = centre, world frame.
+    /// Any other solid: build an FmcFiducial in code.
+    enum class FvShape { None, Volume, Cylinder, Box };
+    FvShape fvShape = FvShape::None;
+    G4String fvVolume;
+    double fvSize[3] = {0., 0., 0.};
+    G4ThreeVector fvPosition;
 
   private:
     FmcConfig() = default;

@@ -9,6 +9,7 @@ class G4UIdirectory;
 class G4UIcommand;
 class G4UIcmdWithABool;
 class G4UIcmdWithAString;
+class G4UIcmdWithoutParameter;
 
 /// Macro commands under /fastmc/. They write into FmcConfig.
 ///
@@ -16,6 +17,13 @@ class G4UIcmdWithAString;
 ///   /fastmc/gamma/xsec geant4|xcom        source of the attenuation coefficients
 ///   /fastmc/gamma/comptonGrid accurate|python
 ///   /fastmc/gamma/dump <material> <file>  write attenuation coefficients to CSV
+///   /fastmc/active/add <logical volume>   active volume by name
+///   /fastmc/active/addPattern <pattern>   active volumes by name pattern (* and ?)
+///   /fastmc/active/addMaterial <material> active volumes by material
+///   /fastmc/active/clear
+///   /fastmc/fv/volume <volume name>       fiducial volume = an existing volume
+///   /fastmc/fv/cylinder <radius> <height> <x> <y> <z> <unit>   axis along z
+///   /fastmc/fv/box <dx> <dy> <dz> <x> <y> <z> <unit>           full lengths
 class FmcMessenger : public G4UImessenger
 {
   public:
@@ -32,6 +40,15 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithAString> fXsecCmd;
     std::unique_ptr<G4UIcmdWithAString> fComptonGridCmd;
     std::unique_ptr<G4UIcommand> fDumpCmd;
+    std::unique_ptr<G4UIdirectory> fActiveDirectory;
+    std::unique_ptr<G4UIcmdWithAString> fActiveAddCmd;
+    std::unique_ptr<G4UIcmdWithAString> fActivePatternCmd;
+    std::unique_ptr<G4UIcmdWithAString> fActiveMaterialCmd;
+    std::unique_ptr<G4UIcmdWithoutParameter> fActiveClearCmd;
+    std::unique_ptr<G4UIdirectory> fFvDirectory;
+    std::unique_ptr<G4UIcmdWithAString> fFvVolumeCmd;
+    std::unique_ptr<G4UIcommand> fFvCylinderCmd;
+    std::unique_ptr<G4UIcommand> fFvBoxCmd;
 };
 
 #endif

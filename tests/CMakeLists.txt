@@ -18,3 +18,12 @@ if(TARGET detector)
             --macro ${CMAKE_CURRENT_SOURCE_DIR}/macros/dump_attenuation.mac
             --data ${FASTMC_DATA})
 endif()
+
+# Step 2: ray tracer and fiducial volume. No run manager needed.
+if(TARGET detector_common)
+  add_executable(test_raytracer test_raytracer.cc)
+  target_link_libraries(test_raytracer PRIVATE detector_common)
+  foreach(mode paper layers asymmetric)
+    add_test(NAME step2_raytracer_${mode} COMMAND test_raytracer ${mode})
+  endforeach()
+endif()

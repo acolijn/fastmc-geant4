@@ -5,11 +5,56 @@
 
 #include "G4UIcmdWithABool.hh"
 #include "G4UIcmdWithAString.hh"
+#include "G4UIcmdWithoutParameter.hh"
 #include "G4UIcommand.hh"
 #include "G4UIdirectory.hh"
 #include "G4UIparameter.hh"
 
+#include <initializer_list>
+#include <memory>
 #include <sstream>
+#include <vector>
+
+namespace
+{
+std::unique_ptr<G4UIcmdWithAString> StringCommand(const char* path, G4UImessenger* messenger,
+                                                  const char* guidance, const char* parameter)
+{
+  auto command = std::make_unique<G4UIcmdWithAString>(path, messenger);
+  command->SetGuidance(guidance);
+  command->SetParameterName(parameter, false);
+  command->AvailableForStates(G4State_PreInit, G4State_Idle);
+  return command;
+}
+
+// Command with n lengths followed by a unit.
+std::unique_ptr<G4UIcommand> LengthsCommand(const char* path, G4UImessenger* messenger,
+                                            const char* guidance,
+                                            std::initializer_list<const char*> names)
+{
+  auto command = std::make_unique<G4UIcommand>(path, messenger);
+  command->SetGuidance(guidance);
+  for (const char* name : names) command->SetParameter(new G4UIparameter(name, 'd', false));
+  auto* unit = new G4UIparameter("unit", 's', true);
+  unit->SetDefaultValue("mm");
+  command->SetParameter(unit);
+  command->AvailableForStates(G4State_PreInit, G4State_Idle);
+  return command;
+}
+
+// Reads n lengths and a unit; returns the lengths in internal units.
+std::vector<double> ReadLengths(const G4String& value, int n)
+{
+  std::istringstream arguments(value);
+  std::vector<double> lengths(n, 0.);
+  for (auto& length : lengths) arguments >> length;
+  G4String unit = "mm";
+  arguments >> unit;
+  const double scale = G4UIcommand::ValueOf(unit);
+  for (auto& length : lengths) length *= scale;
+  return lengths;
+}
+}  // namespace
 
 FmcMessenger::FmcMessenger()
 {
@@ -47,6 +92,33 @@ FmcMessenger::FmcMessenger()
   fDumpCmd->SetParameter(new G4UIparameter("material", 's', false));
   fDumpCmd->SetParameter(new G4UIparameter("file", 's', false));
   fDumpCmd->AvailableForStates(G4State_Idle);
+
+  fActiveDirectory = std::make_unique<G4UIdirectory>("/fastmc/active/");
+  fActiveDirectory->SetGuidance("Active volumes. All other volumes are passive.");
+  fActiveAddCmd = StringCommand("/fastmc/active/add", this,
+                                "Class a logical volume as active, by name.", "volume");
+  fActivePatternCmd =
+    StringCommand("/fastmc/active/addPattern", this,
+                  "Class logical volumes as active by name pattern (wildcards * and ?).",
+                  "pattern");
+  fActiveMaterialCmd = StringCommand("/fastmc/active/addMaterial", this,
+                                     "Class all volumes of a material as active.", "material");
+  fActiveClearCmd = std::make_unique<G4UIcmdWithoutParameter>("/fastmc/active/clear", this);
+  fActiveClearCmd->SetGuidance("Remove all active volume rules.");
+  fActiveClearCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+  fFvDirectory = std::make_unique<G4UIdirectory>("/fastmc/fv/");
+  fFvDirectory->SetGuidance("Fiducial volume. For any other solid, build an FmcFiducial in code.");
+  fFvVolumeCmd =
+    StringCommand("/fastmc/fv/volume", this,
+                  "Fiducial volume = solid and placement of an existing volume (placed once).",
+                  "volume");
+  fFvCylinderCmd = LengthsCommand("/fastmc/fv/cylinder", this,
+                                  "Cylinder along z: radius, full height, centre x y z, unit.",
+                                  {"radius", "height", "x", "y", "z"});
+  fFvBoxCmd = LengthsCommand("/fastmc/fv/box", this,
+                             "Box: full lengths in x y z, centre x y z, unit.",
+                             {"dx", "dy", "dz", "x", "y", "z"});
 }
 
 FmcMessenger::~FmcMessenger() = default;
@@ -71,6 +143,40 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
     physics.Build(config.gammaXcom ? FmcGammaPhysics::Source::Xcom
                                    : FmcGammaPhysics::Source::Geant4);
     physics.Dump(material, file);
+  }
+  else if (command == fActiveAddCmd.get()) {
+    config.activeNames.push_back(value);
+  }
+  else if (command == fActivePatternCmd.get()) {
+    config.activePatterns.push_back(value);
+  }
+  else if (command == fActiveMaterialCmd.get()) {
+    config.activeMaterials.push_back(value);
+  }
+  else if (command == fActiveClearCmd.get()) {
+    config.activeNames.clear();
+    config.activePatterns.clear();
+    config.activeMaterials.clear();
+  }
+  else if (command == fFvVolumeCmd.get()) {
+    config.fvShape = FmcConfig::FvShape::Volume;
+    config.fvVolume = value;
+  }
+  else if (command == fFvCylinderCmd.get()) {
+    const auto v = ReadLengths(value, 5);
+    config.fvShape = FmcConfig::FvShape::Cylinder;
+    config.fvSize[0] = v[0];
+    config.fvSize[1] = v[1];
+    config.fvSize[2] = 0.;
+    config.fvPosition = G4ThreeVector(v[2], v[3], v[4]);
+  }
+  else if (command == fFvBoxCmd.get()) {
+    const auto v = ReadLengths(value, 6);
+    config.fvShape = FmcConfig::FvShape::Box;
+    config.fvSize[0] = v[0];
+    config.fvSize[1] = v[1];
+    config.fvSize[2] = v[2];
+    config.fvPosition = G4ThreeVector(v[3], v[4], v[5]);
   }
 }
 

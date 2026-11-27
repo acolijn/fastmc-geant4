@@ -18,9 +18,11 @@ option(FASTMC_BUILD_SPIKES "Build the throw-away technical spikes" ON)
 add_library(fastmc
   src/FmcCompton.cc
   src/FmcConfig.cc
+  src/FmcFiducial.cc
   src/FmcGammaPhysics.cc
   src/FmcMessenger.cc
   src/FmcPhysics.cc
+  src/FmcRayTracer.cc
   src/FmcTables.cc
 )
 # Default location of the data tables; the environment variable FASTMC_DATA overrides it.

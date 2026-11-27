@@ -4,10 +4,11 @@
 | --- | --- | --- |
 | 0 | Build system, example detector with preset `paper`, plain Geant4 run, technical spikes | done |
 | 1 | Gamma physics: attenuation, scattering function, Compton sampling, recoil window | done |
-| 2 | Ray tracer through the geometry | open |
+| 2 | Ray tracer through the geometry, volume classes, fiducial volume | done |
 | 3 | Kernel for gammas, single scatter, direct term | open |
 | 4 | Recoil window and multiple scatters | open |
 | 5 | Output file, plain Geant4 reference mode, uncertainties | open |
+| 5a | Shell binding and Doppler broadening in the Compton sampler (switchable) | open |
 | 5b | Web application, first version | open |
 | 6 | Scatters in passive materials | open |
 | 7 | Neutrons | open |
@@ -24,3 +25,4 @@ Each step is closed by an automated test.
 | `step0_paper_gamma_runs` | 0 | the example builds and runs 1000 gammas of 1 MeV in the paper geometry |
 | `step1_compton` | 1 | Compton window probabilities, sampling and integrated cross-section against independent calculations |
 | `step1_attenuation` | 1 | attenuation in liquid xenon, Geant4 against NIST XCOM |
+| `step2_raytracer_paper`, `_layers`, `_asymmetric` | 2 | segments and fiducial volume intervals along rays, in the paper geometry, the layered detector and a geometry without symmetry |
