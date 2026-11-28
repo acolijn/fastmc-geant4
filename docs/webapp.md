@@ -28,12 +28,37 @@ environment variable `FASTMC_TOKEN` is set.
 | Page | Content |
 | --- | --- |
 | **Runs** | table of all runs: number, name, date, mode, source, primaries, state or progress, events per primary with error, acceleration factor, CPU time per primary. Filter, sort by a click on a column title, select runs for a comparison. A click on a run opens its page |
-| **New run** | one form: name, comment, tags, store; geometry and source; physics; fiducial volume; selection; kernel switches; primaries, threads, seed. The macro that will be executed and a drawing of the geometry are shown beside the form and follow the form. "New run with these settings" on a run page fills the form from that run |
+| **New run** | one form: name, comment, tags, store; geometry and source; physics; fiducial volume; selection; kernel switches; neutrons; event as a whole; primaries, threads, seed. The macro that will be executed and a drawing of the geometry are shown beside the form and follow the form. "New run with these settings" on a run page fills the form from that run |
 | **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures (spectrum, position of the first site, weights p1 to p4, c² against the number of primaries), each with PDF and CSV; all settings in groups; software version; macro; jobs; files with download |
 | **Compare** | a reference run and others, in one selection (number of sites, range of the summed deposit): events per primary, ratio to the reference, difference / error, c², acceleration factor, CPU time per primary; overlaid spectra and their ratio |
 | **Setup** | the stores, with Save and a Check per store |
 
 JSON interface: `/api/runs`, `/api/run/<store>:<number>`, `/api/compare?run=...&run=...`.
+
+### Form of a new run: sources, neutrons, event as a whole
+
+Added 29 November 2026, with the settings of steps 7 and 9. Meaning of the
+settings: [Neutrons](neutrons.md), [Sources](sources.md),
+[Companions](companions.md).
+
+| Part of the form | Settings |
+| --- | --- |
+| Geometry | presets `paper`, `shielded`, and `cryostat-innervessel`, `cryostat-outervessel`, `cryostat-ptfe`: the preset `cryostat` (active volumes LXe and LXeSkin) with the source uniform in that volume |
+| Particle | gamma or neutron |
+| Energy | single energy; built-in gamma lines; isotope (radioactive ion at rest, Z and A; rates are then per decay); spectrum from a file (two columns, energy in MeV and intensity; the path is that on the machine where the run is made) |
+| Run mode | also `analog-neutron`: plain Geant4, sites = interactions of the primary neutron |
+| Neutrons (shown for neutrons and isotopes) | no kernel call below an energy (10 keV); particles of forced interactions followed by Geant4 (on); forced interactions elastic (off) |
+| Event as a whole | particle after the last site followed by Geant4: none, neutron (default), all; companions (off) and their time window (1 ms); veto threshold outside the fiducial volume, one value and per volume (`LXeSkin=100, Water=200`); kernel sites clustered like plain Geant4 deposits (off) |
+
+Settings that do not go together are refused with a message: gamma lines for
+neutrons, `analog-neutron` without neutrons, `analog-gamma` with neutrons, a
+spectrum file that does not exist. A run document of an earlier version has
+none of these settings; it gets the default values and gives the same macro.
+
+The numbers of the Run and Compare pages are the same for all runs: events per
+primary by number of sites and summed deposit. Selections on the nuclear
+recoil (`edep_nr`, single nuclear recoil) are made with `analysis/fmc.py` on
+the event file; they are not yet in the summary file.
 
 ## Runs, stores and run folders
 
@@ -183,7 +208,7 @@ runner for HTCondor; pages and `fmc` commands stay as they are.
 
 ## Validation (step 5d)
 
-Test `step5d_dashboard` (`tests/check_dashboard.py`), 28 checks:
+Test `step5d_dashboard` (`tests/check_dashboard.py`), 33 checks:
 
 | Check | Result |
 | --- | --- |
@@ -200,11 +225,16 @@ Test `step5d_dashboard` (`tests/check_dashboard.py`), 28 checks:
 | no settings file | default store only |
 | Setup check | reports a folder that does not exist and one that is not writable |
 | conversion of a run folder of the first web application | number and run document; content kept |
+| form with neutron, event and cryostat settings; isotope; spectrum file | every setting is in the macro |
+| settings that do not go together (eight cases) | refused |
+| form of a run document of an earlier version | same macro |
+| neutron run in the preset cryostat started from the form | finishes, is listed, run page and figures answer |
 
 ## Not yet in this version
 
 - Runs on STBC, more than one job per run, merge of jobs (step 5e).
-- Fiducial volumes other than a centred cylinder; a spectrum from a file.
-- Neutrons (step 7), importance splitting (step 8), preset `xlzd` (step 9).
+- Fiducial volumes other than a centred cylinder.
+- Selections on the nuclear recoil in the summary file and on the pages.
+- Importance splitting (step 8), preset `xlzd`.
 - Selections in Compare on more than one number of sites at a time (the
   summary keeps "all" and each number of sites separately).

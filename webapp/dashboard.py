@@ -24,11 +24,15 @@ RUN_FIGURES = [("spectrum", "Spectrum of the summed deposit"), ("positions", "Po
                ("weights", "Weights: event weight and the factors p1 to p4"),
                ("c2", "c² against the number of primaries (must be flat)")]
 SETTING_GROUPS = [
-    ("Geometry and source", ["preset", "source", "particle", "spectrum", "energy_MeV"]),
+    ("Geometry and source", ["preset", "source", "particle", "spectrum", "energy_MeV", "ion_z", "ion_a",
+                             "spectrum_file"]),
     ("Physics", ["mode", "em", "rayleigh"]),
     ("Fiducial volume", ["fv_radius", "fv_height"]),
     ("Selection", ["window", "window_min", "window_max", "nscatter"]),
     ("Kernel", ["scattering_function", "doppler", "kernel_rayleigh", "passive_scatters", "track_electrons"]),
+    ("Neutrons", ["neutron_min_energy_keV", "neutron_secondaries", "neutron_force_elastic"]),
+    ("Event as a whole", ["follow_out", "companions", "companion_window_ms", "veto_threshold_keV",
+                          "veto_thresholds", "cluster_sites"]),
     ("Run", ["n", "threads", "seed"]),
 ]
 LABELS = dict(
@@ -41,6 +45,16 @@ LABELS = dict(
     kernel_rayleigh="Rayleigh scattering on the photon path of the kernel",
     passive_scatters="Kernel also after scatters in passive materials",
     track_electrons="Electrons above 200 keV followed by Geant4",
+    ion_z="Isotope: Z", ion_a="Isotope: A", spectrum_file="Spectrum file (energy in MeV, intensity)",
+    neutron_min_energy_keV="No kernel call for neutrons below (keV)",
+    neutron_secondaries="Gammas and other particles of forced neutron interactions followed by Geant4",
+    neutron_force_elastic="Forced neutron interactions elastic, with weight",
+    follow_out="Particle after the last site followed by Geant4",
+    companions="Other particles of the event veto the event or add sites",
+    companion_window_ms="Time window for companions and followed particles (ms)",
+    veto_threshold_keV="Veto threshold outside the fiducial volume (keV)",
+    veto_thresholds="Veto threshold per volume (volume=keV, ...)",
+    cluster_sites="Kernel sites clustered like plain Geant4 deposits",
     n="Primaries", threads="Threads", seed="Random seed")
 
 

@@ -25,23 +25,70 @@ SPECTRA = {
 # Geometry of the preset "paper" in cm, for the drawing.
 PAPER = dict(lxe_radius=65.0, lxe_height=150.0)
 
+# Other choices of the field "spectrum" (energy of the source).
+ISOTOPE = "isotope (radioactive ion at rest)"
+SPECTRUM_FILE = "spectrum from a file"
+
 DEFAULT_CONFIG = dict(
     name="", preset="paper", mode="kernel", em="livermore", particle="gamma",
     source="surface of the LXe cylinder", energy_MeV=1.0, spectrum="single energy",
+    ion_z=27, ion_a=60, spectrum_file="",
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
-    track_electrons=False, kernel_rayleigh=False, rayleigh=True, n=200000, threads=1, seed=1)
+    track_electrons=False, kernel_rayleigh=False, rayleigh=True,
+    neutron_min_energy_keV=10.0, neutron_secondaries=True, neutron_force_elastic=False,
+    follow_out="neutron", companions=False, companion_window_ms=1.0, veto_threshold_keV=0.0,
+    veto_thresholds="", cluster_sites=False, n=200000, threads=1, seed=1)
 
-MODES = ["kernel", "analog-gamma", "analog-deposits"]
+MODES = ["kernel", "analog-gamma", "analog-deposits", "analog-neutron"]
 PHYSICS = ["livermore", "option4", "penelope", "standard"]
+PARTICLES = ["gamma", "neutron"]
+FOLLOW_OUT = ["none", "neutron", "all"]
 NSCATTER = [1, 2, 3, 4, 5, 6]
 
-# Geometry presets: macro of the geometry, macro of the source, description of the source.
-PRESETS = {
-    "paper": ("presets/paper.mac", "presets/paper_source.mac", "surface of the LXe cylinder"),
-    "shielded": ("presets/shielded.mac", "presets/shielded_source.mac", "uniform in the steel vessel"),
-}
+# Layers around the LXe cylinder from the inside out, for the drawing: name, thickness in cm, colour.
 SHIELDED_LAYERS = [("PTFE", 0.5, "#e8e8e8"), ("steel", 2.0, "#8c8c8c"), ("water", 50.0, "#d9f0f7")]
+CRYOSTAT_LAYERS = [("PTFE", 1.5, "#e8e8e8"), ("LXe skin", 4.0, "#a9cdea"),
+                   ("inner vessel (Ti)", 0.7, "#8c8c8c"), ("vacuum", 5.0, "#ffffff"),
+                   ("outer vessel (Ti)", 0.7, "#6f6f6f"), ("water", 50.0, "#d9f0f7")]
+
+
+def _preset(geometry, source, text, active=("LXe",), layers=(), drawn=None):
+    return dict(geometry=f"presets/{geometry}.mac", source=f"presets/{source}.mac", text=text,
+                active=active, layers=list(layers), drawn=drawn)
+
+
+# Geometry presets: macro of the geometry, macro of the source, description of the source, the
+# active volumes, the layers for the drawing and the layer that holds the source.
+PRESETS = {
+    "paper": _preset("paper", "paper_source", "surface of the LXe cylinder"),
+    "shielded": _preset("shielded", "shielded_source", "uniform in the steel vessel",
+                        layers=SHIELDED_LAYERS, drawn="steel"),
+    "cryostat-innervessel": _preset("cryostat", "cryostat_source_innervessel",
+                                    "uniform in the titanium inner vessel", ("LXe", "LXeSkin"),
+                                    CRYOSTAT_LAYERS, "inner vessel (Ti)"),
+    "cryostat-outervessel": _preset("cryostat", "cryostat_source_outervessel",
+                                    "uniform in the titanium outer vessel", ("LXe", "LXeSkin"),
+                                    CRYOSTAT_LAYERS, "outer vessel (Ti)"),
+    "cryostat-ptfe": _preset("cryostat", "cryostat_source_ptfe", "uniform in the PTFE",
+                             ("LXe", "LXeSkin"), CRYOSTAT_LAYERS, "PTFE"),
+}
+
+
+def veto_thresholds(text):
+    """'LXeSkin=100, Water=200' -> {volume name: threshold in keV}. Raises ValueError."""
+    result = {}
+    for item in text.replace(";", ",").split(","):
+        if not item.strip():
+            continue
+        name, mark, value = item.partition("=")
+        try:
+            result[name.strip()] = float(value)
+        except ValueError:
+            mark = ""
+        if not mark or not name.strip() or " " in name.strip() or result[name.strip()] < 0:
+            raise ValueError(f"veto thresholds per volume: {item.strip()!r} is not 'volume=keV'")
+    return result
 
 
 def settings_of(config):
@@ -56,10 +103,26 @@ def settings_of(config):
         passive_scatters=bool(config.get("passive_scatters", True)),
         track_electrons=bool(config.get("track_electrons", False)),
         kernel_rayleigh=bool(config.get("kernel_rayleigh", False)),
-        rayleigh=bool(config.get("rayleigh", True)),
-        preset=PRESETS[config.get("preset", "paper")][0],
-        source=PRESETS[config.get("preset", "paper")][1])
-    if config["spectrum"] != "single energy":
+        rayleigh=bool(config.get("rayleigh", True)))
+    preset = PRESETS[config.get("preset", "paper")]
+    settings.update(preset=preset["geometry"], source=preset["source"], active=tuple(preset["active"]))
+    # Settings of later versions: a form of an older run does not have them.
+    defaults = DEFAULT_CONFIG
+    get = lambda key: config.get(key, defaults[key])  # noqa: E731
+    settings.update(
+        neutron_min_energy_keV=float(get("neutron_min_energy_keV")),
+        neutron_secondaries=bool(get("neutron_secondaries")),
+        neutron_force_elastic=bool(get("neutron_force_elastic")),
+        follow_out=get("follow_out"), companions=bool(get("companions")),
+        companion_window_ms=float(get("companion_window_ms")),
+        veto_threshold_keV=float(get("veto_threshold_keV")),
+        veto_thresholds_keV=veto_thresholds(get("veto_thresholds")) or None,
+        cluster_sites=bool(get("cluster_sites")))
+    if config["spectrum"] == ISOTOPE:
+        settings["ion"] = (int(get("ion_z")), int(get("ion_a")))
+    elif config["spectrum"] == SPECTRUM_FILE:
+        settings["spectrum"] = str(Path(get("spectrum_file")).expanduser())
+    elif config["spectrum"] != "single energy":
         settings["lines"] = SPECTRA[config["spectrum"]]
     if config["window"]:
         settings["window_keV"] = (float(config["window_min"]), float(config["window_max"]))
@@ -68,9 +131,14 @@ def settings_of(config):
 
 def choices():
     """What the form of a new run offers, and its default values."""
-    return dict(presets={name: preset[2] for name, preset in PRESETS.items()}, modes=MODES,
-                physics=PHYSICS, particles=["gamma"], spectra=["single energy"] + list(SPECTRA),
+    return dict(presets={name: preset["text"] for name, preset in PRESETS.items()}, modes=MODES,
+                physics=PHYSICS, particles=PARTICLES, spectra=energies(), follow_out=FOLLOW_OUT,
                 nscatter=NSCATTER, defaults=validate({}))
+
+
+def energies():
+    """The choices of the field "spectrum": how the energy of the source is given."""
+    return ["single energy"] + list(SPECTRA) + [ISOTOPE, SPECTRUM_FILE]
 
 
 def validate(config):
@@ -102,12 +170,34 @@ def validate(config):
             raise ValueError(f"setting {key}: {value!r} is not a valid value") from None
         result[key] = value
     for key, allowed in (("preset", PRESETS), ("mode", MODES), ("em", PHYSICS),
-                         ("particle", ["gamma"]), ("spectrum", ["single energy"] + list(SPECTRA))):
+                         ("particle", PARTICLES), ("spectrum", energies()),
+                         ("follow_out", FOLLOW_OUT)):
         if result[key] not in allowed:
             raise ValueError(f"setting {key}: {result[key]!r} is not one of {list(allowed)}")
-    result["source"] = PRESETS[result["preset"]][2]
-    if not 0.01 <= result["energy_MeV"] <= 20.0:
-        raise ValueError("energy must be between 0.01 and 20 MeV")
+    result["source"] = PRESETS[result["preset"]]["text"]
+    neutron = result["particle"] == "neutron"
+    lowest = 1e-6 if neutron else 0.01
+    if not lowest <= result["energy_MeV"] <= 20.0:
+        raise ValueError(f"energy must be between {lowest:g} and 20 MeV")
+    if result["spectrum"] == ISOTOPE:
+        if not (1 <= result["ion_z"] <= 118 and result["ion_z"] <= result["ion_a"] <= 300):
+            raise ValueError("isotope: Z must be 1 to 118 and A at least Z")
+    elif result["spectrum"] == SPECTRUM_FILE:
+        if not result["spectrum_file"].strip():
+            raise ValueError("spectrum from a file: give the path of the file")
+        if not Path(result["spectrum_file"]).expanduser().is_file():
+            raise ValueError(f"spectrum file {result['spectrum_file']!r} not found where the run is made")
+    elif result["spectrum"] != "single energy" and neutron:
+        raise ValueError(f"{result['spectrum']} is a set of gamma lines: not for neutrons")
+    if result["mode"] == "analog-neutron" and (not neutron or result["spectrum"] == ISOTOPE):
+        raise ValueError("run mode analog-neutron needs neutrons as primary particle")
+    if result["mode"] == "analog-gamma" and neutron and result["spectrum"] != ISOTOPE:
+        raise ValueError("run mode analog-gamma needs gammas as primary particle")
+    if result["neutron_min_energy_keV"] < 0 or result["veto_threshold_keV"] < 0:
+        raise ValueError("neutron energy threshold and veto threshold cannot be negative")
+    if result["companion_window_ms"] <= 0:
+        raise ValueError("the time window for companions must be above 0")
+    veto_thresholds(result["veto_thresholds"])
     if not (0 < result["fv_radius"] <= PAPER["lxe_radius"] and 0 < result["fv_height"] <= PAPER["lxe_height"]):
         raise ValueError("the fiducial volume must fit in the LXe cylinder "
                          f"(radius {PAPER['lxe_radius']:g} cm, height {PAPER['lxe_height']:g} cm)")
@@ -123,20 +213,28 @@ def validate(config):
 
 
 def source_label(config):
-    """Short text for the source of a run: energy or name of the spectrum."""
-    if config.get("spectrum", "single energy") != "single energy":
-        return config["spectrum"]
-    return f"{config['energy_MeV']:g} MeV"
+    """Short text for the source of a run: particle with energy, name of the spectrum, isotope."""
+    spectrum = config.get("spectrum", "single energy")
+    if spectrum == ISOTOPE:
+        return f"isotope Z={config.get('ion_z')} A={config.get('ion_a')}"
+    particle = "neutron, " if config.get("particle") == "neutron" else ""
+    if spectrum == SPECTRUM_FILE:
+        return f"{particle}spectrum {Path(config.get('spectrum_file', '')).name}"
+    if spectrum != "single energy":
+        return spectrum
+    return f"{particle}{config['energy_MeV']:g} MeV"
 
 
 def draw_geometry(config, axis):
     """Cross-section of the geometry, the fiducial volume and the source (r-z plane)."""
     radius, half = PAPER["lxe_radius"], PAPER["lxe_height"] / 2
-    shielded = config.get("preset", "paper") == "shielded"
+    preset = PRESETS[config.get("preset", "paper")]
+    layers = preset["layers"]
+    shielded = bool(layers)
     outer_radius, outer_half = radius, half
     if shielded:
         sizes = []
-        for name, thickness, colour in SHIELDED_LAYERS:
+        for name, thickness, colour in layers:
             outer_radius += thickness
             outer_half += thickness
             sizes.append((name, outer_radius, outer_half, colour))
@@ -146,7 +244,7 @@ def draw_geometry(config, axis):
     axis.add_patch(_box(config["fv_radius"], config["fv_height"] / 2, facecolor="#fbe3c0",
                         edgecolor="#c97a12", label="fiducial volume"))
     if shielded:
-        axis.plot([], [], color="#8c8c8c", lw=4, label="source (in the steel)")
+        axis.plot([], [], color="#b3261e", lw=4, label=f"source (in: {preset['drawn']})")
     else:
         axis.plot([-radius, radius, radius, -radius, -radius], [half, half, -half, -half, half],
                   color="#b3261e", lw=2.5, label="source (surface)")
@@ -158,16 +256,19 @@ def draw_geometry(config, axis):
     axis.legend(fontsize=7, loc="upper right")
     if shielded:
         # The thin layers (5 mm PTFE) are below one pixel at full scale: enlarged view of the wall.
-        inset = axis.inset_axes([0.03, 0.03, 0.34, 0.30])
+        inset = axis.inset_axes([0.03, 0.03, 0.34 if len(layers) <= 3 else 0.55, 0.30])
         edge = radius
         inset.axvspan(radius - 2.0, radius, color="#cfe3f5")
         inset.text(radius - 1.0, 0.5, "LXe", rotation=90, ha="center", va="center", fontsize=6)
-        for name, thickness, colour in SHIELDED_LAYERS:
-            shown = min(thickness, 2.5)  # water cut off
-            inset.axvspan(edge, edge + shown, facecolor=colour, edgecolor="#555555", lw=0.5)
+        for name, thickness, colour in layers:
+            last = name == layers[-1][0]
+            shown = min(thickness, 2.5) if last else thickness  # water cut off
+            source = name == preset["drawn"]
+            inset.axvspan(edge, edge + shown, facecolor=colour, edgecolor="#b3261e" if source else "#555555",
+                          lw=1.5 if source else 0.5, zorder=3 if source else 2)
             inset.text(edge + shown / 2, 0.5, f"{name} {thickness:g} cm", rotation=90, ha="center",
-                       va="center", fontsize=6)
-            edge += thickness if thickness <= 2.5 else shown
+                       va="center", fontsize=5 if len(layers) > 3 else 6, zorder=4)
+            edge += shown
         inset.set_xlim(radius - 2.0, edge)
         inset.set_ylim(0, 1)
         inset.set_yticks([])

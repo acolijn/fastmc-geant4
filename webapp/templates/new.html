@@ -3,6 +3,8 @@
 {% macro check(key) %}<label class="check"><input type="checkbox" name="{{ key }}" {{ 'checked' if form[key] }}> {{ labels[key] }}</label>{% endmacro %}
 {% macro select(key, options) %}<label>{{ labels[key] }}
   <select name="{{ key }}">{% for option in options %}<option {{ 'selected' if form[key] == option }}>{{ option }}</option>{% endfor %}</select></label>{% endmacro %}
+{% macro text(key, hint='') %}<label class="wide">{{ labels[key] }}
+  <input type="text" name="{{ key }}" value="{{ form[key] }}" placeholder="{{ hint }}"></label>{% endmacro %}
 {% macro number(key, step='any', min='') %}<label>{{ labels[key] }}
   <input type="number" name="{{ key }}" value="{{ form[key] }}" step="{{ step }}" {% if min != '' %}min="{{ min }}"{% endif %}></label>{% endmacro %}
 {% block content %}
@@ -24,14 +26,20 @@
       <select name="preset">{% for name, source in choices.presets.items() %}<option value="{{ name }}" {{ 'selected' if form.preset == name }}>{{ name }} (source: {{ source }})</option>{% endfor %}</select></label>
     {{ select('particle', choices.particles) }}
     {{ select('spectrum', choices.spectra) }}
-    {{ number('energy_MeV', min=0.01) }}
+    {{ number('energy_MeV', min=0) }}
+    {{ number('ion_z', step=1, min=1) }}
+    {{ number('ion_a', step=1, min=1) }}
+    {{ text('spectrum_file', 'path on the machine of the run') }}
+    <p class="hint">Isotope: rates are per decay; particle and energy are not used.
+      Spectrum file: two columns, interpolated linearly.</p>
   </fieldset>
   <fieldset><legend>Physics</legend>
     {{ select('mode', choices.modes) }}
     {{ select('em', choices.physics) }}
     {{ check('rayleigh') }}
     <p class="hint">kernel: accelerated. analog-gamma: plain Geant4, sites from the gamma interactions.
-      analog-deposits: plain Geant4, real deposits clustered.</p>
+      analog-deposits: plain Geant4, real deposits clustered. analog-neutron: plain Geant4, sites from
+      the interactions of the primary neutron.</p>
   </fieldset>
   <fieldset><legend>Fiducial volume (cylinder, centred)</legend>
     {{ number('fv_radius', min=0) }}
@@ -50,6 +58,21 @@
     {{ check('kernel_rayleigh') }}
     {{ check('passive_scatters') }}
     {{ check('track_electrons') }}
+  </fieldset>
+  <fieldset id="neutrons"><legend>Neutrons</legend>
+    {{ number('neutron_min_energy_keV', min=0) }}
+    {{ check('neutron_secondaries') }}
+    {{ check('neutron_force_elastic') }}
+    <p class="hint">No recoil window for neutrons: the recoil energy is selected in the analysis.</p>
+  </fieldset>
+  <fieldset><legend>Event as a whole</legend>
+    {{ select('follow_out', choices.follow_out) }}
+    {{ check('companions') }}
+    {{ number('companion_window_ms', min=0) }}
+    {{ number('veto_threshold_keV', min=0) }}
+    {{ text('veto_thresholds', 'LXeSkin=100, Water=200') }}
+    {{ check('cluster_sites') }}
+    <p class="hint">Clustered sites: use for comparisons with analog-deposits.</p>
   </fieldset>
   <fieldset><legend>Statistics</legend>
     {{ number('n', step=1, min=1) }}

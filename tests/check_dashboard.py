@@ -353,6 +353,76 @@ def main():
             and (target / "000001" / "config.json").exists()
             and fmc_json(target, "convert", "--from", old.parent) == [])
 
+        # 9. settings of the later steps: neutrons, event as a whole, sources, preset cryostat
+        import backend
+        reader = FormReader()
+        reader.feed(client.get("/new").get_data(as_text=True))
+
+        def form_macro(**changes):
+            fields = post_data(reader.fields)
+            for key, value in changes.items():
+                if value is False:
+                    fields.pop(key, None)
+                else:
+                    fields[key] = value if isinstance(value, list) else [str(value)]
+            return client.post("/api/macro", data=fields)
+        text = form_macro(preset="cryostat-ptfe", particle="neutron", energy_MeV=2, window=False,
+                          neutron_min_energy_keV=25, neutron_secondaries=False, neutron_force_elastic="on",
+                          follow_out="all", companions="on", companion_window_ms=0.5, veto_threshold_keV=3,
+                          veto_thresholds="LXeSkin=100, Water=200", cluster_sites="on").get_json()["macro"]
+        expected = ["/control/execute presets/cryostat.mac", "/fastmc/active/add LXeSkin",
+                    "/control/execute presets/cryostat_source_ptfe.mac", "/gps/particle neutron",
+                    "/fastmc/neutron/minEnergy 25 keV", "/fastmc/neutron/secondaries false",
+                    "/fastmc/neutron/forceElastic true", "/fastmc/followOut all", "/fastmc/companions true",
+                    "/fastmc/companionWindow 0.5 ms", "/fastmc/vetoThreshold 3 keV",
+                    "/fastmc/vetoThreshold 100 keV LXeSkin", "/fastmc/vetoThreshold 200 keV Water",
+                    "/fastmc/clusterSites true"]
+        missing = [line for line in expected if line not in text.splitlines()]
+        results["form: neutron, event and cryostat settings reach the macro"] = not missing
+        if missing:
+            print("lines not in the macro:", missing)
+        spectrum_file = directory / "spectrum.txt"
+        spectrum_file.write_text("0.1 0\n1 1\n5 0.2\n")
+        isotope = form_macro(spectrum=backend.ISOTOPE, ion_z=27, ion_a=60).get_json()["macro"]
+        from_file = form_macro(spectrum=backend.SPECTRUM_FILE, particle="neutron",
+                               spectrum_file=spectrum_file).get_json()["macro"]
+        results["form: isotope and spectrum file as source"] = (
+            "/gps/ion 27 60 0 0" in isotope and "thresholdForVeryLongDecayTime" in isotope
+            and "/gps/ene/mono 1 MeV" not in isotope
+            and f"/gps/hist/file {spectrum_file}" in from_file and "/gps/particle neutron" in from_file)
+        results["form: settings that do not go together are refused"] = all(
+            form_macro(**changes).status_code == 400 for changes in (
+                dict(particle="neutron", spectrum="Co-60"), dict(mode="analog-neutron"),
+                dict(mode="analog-gamma", particle="neutron"), dict(follow_out="gamma"),
+                dict(veto_thresholds="LXeSkin"), dict(spectrum=backend.SPECTRUM_FILE, spectrum_file="nothing.txt"),
+                dict(spectrum=backend.ISOTOPE, ion_z=60, ion_a=27), dict(companion_window_ms=0)))
+        older = {key: value for key, value in stored["settings"]["form"].items()
+                 if key in ("preset", "mode", "em", "particle", "energy_MeV", "spectrum", "fv_radius",
+                            "fv_height", "window", "window_min", "window_max", "nscatter", "doppler",
+                            "scattering_function", "n", "threads", "seed")}
+        results["form of a run of an earlier version: same macro"] = (
+            fmc_json(runs, "macro", "--config", "-", stdin=json.dumps(older))["macro"]
+            == stored["settings"]["macro"])
+        fields = post_data(reader.fields)
+        fields.pop("window", None)
+        fields.update(name=["neutrons"], preset=["cryostat-innervessel"], particle=["neutron"],
+                      energy_MeV=["2"], n=["1500"], seed=["11"], companions=["on"])
+        response = client.post("/new", data=fields)
+        neutron_id = response.headers.get("Location", "").rsplit("/", 1)[-1]
+        neutron = wait_for(client, neutron_id) if response.status_code == 302 else None
+        row = [r for r in client.get("/api/runs").get_json()["runs"] if r["id"] == neutron_id]
+        html = client.get(f"/run/{neutron_id}").get_data(as_text=True) if neutron else ""
+        results["neutron run in the cryostat from the form: finishes, listed, run page"] = bool(
+            neutron and neutron["execution"]["state"] == "done"
+            and neutron["results"]["selections"]["all"]["rate"] > 0
+            and neutron["settings"]["form"]["companions"] is True
+            and neutron["settings"]["form"]["follow_out"] == "neutron"
+            and row and row[0]["source"] == "neutron, 2 MeV"
+            and "Event as a whole" in html and "Neutrons" in html
+            and all(client.get(f"/figure/{neutron_id}/{kind}.png").status_code == 200
+                    for kind in ("spectrum", "positions", "weights", "c2"))
+            and client.get("/figure/geometry.png?preset=cryostat-outervessel").status_code == 200)
+
         # delete from the run page
         results["delete of a run"] = (
             client.post(f"/run/{copy['identity']['id']}/delete").status_code == 302

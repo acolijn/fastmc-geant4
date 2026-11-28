@@ -101,15 +101,23 @@
     window.clearTimeout(timer);
     timer = window.setTimeout(refresh, 400);
   });
+  // Fields that do not apply are hidden or shown grey, but always sent.
+  const row = (name) => form.elements[name].closest("label");
   const adapt = function () {
-    form.elements.energy_MeV.disabled = form.elements.spectrum.value !== "single energy";
-    form.elements.window_min.disabled = form.elements.window_max.disabled = !form.elements.window.checked;
+    const energy = form.elements.spectrum.value;
+    const isotope = energy.startsWith("isotope"), file = energy.startsWith("spectrum from");
+    form.elements.energy_MeV.readOnly = energy !== "single energy";
+    row("energy_MeV").classList.toggle("off", energy !== "single energy");
+    row("ion_z").hidden = row("ion_a").hidden = !isotope;
+    row("spectrum_file").hidden = !file;
+    row("particle").classList.toggle("off", isotope);
+    for (const name of ["window_min", "window_max"]) {
+      form.elements[name].readOnly = !form.elements.window.checked;
+      row(name).classList.toggle("off", !form.elements.window.checked);
+    }
+    document.getElementById("neutrons").hidden = form.elements.particle.value !== "neutron" && !isotope;
   };
   form.addEventListener("input", adapt);
-  // Disabled fields are not sent; switch them on again for the request.
-  form.addEventListener("submit", function () {
-    form.elements.energy_MeV.disabled = form.elements.window_min.disabled = form.elements.window_max.disabled = false;
-  });
   adapt();
 })();
 
