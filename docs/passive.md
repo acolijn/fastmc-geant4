@@ -177,7 +177,28 @@ A first run of this comparison with 3×10⁵ primaries gave 1.09 ± 0.03 for the
 second row against the first; with seven times more primaries it is
 0.990 ± 0.011. The error of the small sample was too small.
 
-Open: single-site events at full energy, 2.6 MeV: plain Geant4
-(4.59 ± 0.11)×10⁻³, kernel with electrons followed (5.27 ± 0.21)×10⁻³, a
-difference of 15 % at 3 standard deviations. Fluorescence photons are not
-followed in the kernel; to be studied.
+Single-site events at full energy, 2.6 MeV. The step 5c test showed the
+kernel 15 % above plain Geant4 at 3 standard deviations, with few events.
+Repeated on 28 November 2026 with 8×10⁶ plain Geant4 and 8×10⁵ kernel
+primaries (FV R = 62 cm, h = 144 cm, Livermore, electrons followed, up to ten
+interactions), once with and once without bremsstrahlung
+(`/process/inactivate eBrem`). Kernel / plain Geant4 by number of sites:
+
+| sites | full energy, bremsstrahlung on | all deposits, on | full energy, bremsstrahlung off | all deposits, off |
+| --- | --- | --- | --- | --- |
+| 1 | 1.017 ± 0.013 | 1.009 ± 0.008 | 1.023 ± 0.011 | 1.016 ± 0.007 |
+| 2 | 1.009 ± 0.005 | 1.008 ± 0.005 | 1.005 ± 0.005 | 1.004 ± 0.005 |
+| 3 | 1.004 ± 0.004 | 1.005 ± 0.004 | 0.996 ± 0.004 | 0.996 ± 0.004 |
+| 4 and more | 0.999 ± 0.003 | 0.999 ± 0.003 | 0.996 ± 0.003 | 0.996 ± 0.003 |
+| all | 1.002 ± 0.003 | 1.002 ± 0.003 | 0.999 ± 0.003 | 0.999 ± 0.003 |
+
+- The 15 % was a fluctuation: the ratio is 1.017 ± 0.013.
+- Bremsstrahlung is handled correctly. Without it the single-site full-energy
+  rate rises by 46 % in the kernel and by 45 % in plain Geant4.
+- A small trend remains: one site 1 to 2 % high (2 standard deviations),
+  four and more sites 0.1 to 0.4 % low, total 1.000. It does not depend on
+  bremsstrahlung. Possible cause: the start direction of the photoelectron
+  (along the photon in the kernel) or the energy sharing in pair production,
+  which change how often a track splits into two clusters. Not followed up.
+- Lesson: with 6×10⁴ kernel primaries the quoted error of the single-site
+  rate was too small.
