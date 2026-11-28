@@ -9,7 +9,8 @@ of energetic electrons and positrons made in the fiducial volume (step 5c).
 In the first paper every gamma started at the surface of the xenon. In a real
 detector it starts in a passive material and may scatter there, once or more,
 before it reaches the fiducial volume (FV). These contributions are included
-by a **walker**:
+by a **walker** (a Rayleigh scatter of the walker is not a start point for
+the kernel; see [Rayleigh scattering](rayleigh.md)):
 
 1. The primary gamma is the walker. At its start point the kernel is called:
    it gives the weighted events of the gamma going straight from there.

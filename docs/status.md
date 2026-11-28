@@ -36,3 +36,4 @@ Each step is closed by an automated test.
 | `step5b_webapp` | 5b | run from the web application equals the macro run by hand; stored configuration reproduces the run; pages render |
 | `step5c_electrons` | 5c | kernel with electrons followed against plain Geant4 with real deposits at 2.6 MeV; identity with the option off |
 | `step6_passive` | 6 | shielded geometry: kernel with passive scatters against plain Geant4; pure kernel lower; no double counting with thick PTFE |
+| `step6r_rayleigh` | Rayleigh option | kernel with Rayleigh scattering against plain Geant4 with Rayleigh scattering: chord close to the surface, large fiducial volume, shielded geometry |

@@ -39,6 +39,7 @@ Energies in keV, lengths in mm.
 | `x0`, `y0`, `z0` | start point of the primary |
 | `volume0`, `material0` | volume and material where the primary started |
 | `npassive` | number of scatters in passive material before the kernel start |
+| `nrayleigh` | number of Rayleigh scatters on the photon path of the kernel (option `/fastmc/gamma/rayleigh`) |
 | `nsites` | number of deposits in the FV |
 
 `sites` — one row per energy deposit in the FV

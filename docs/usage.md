@@ -64,6 +64,7 @@ low-energy electromagnetic physics (Livermore or `option4`).
 | `/fastmc/passiveScatters <bool>` | true | kernel also after scatters in passive materials |
 | `/fastmc/passiveSecondaries <bool>` | true | also for gammas made by secondaries there |
 | `/fastmc/gamma/doppler <bool>` | false | shell binding and Doppler broadening |
+| `/fastmc/gamma/rayleigh <bool>` | false | Rayleigh scattering followed on the photon path ([Rayleigh scattering](rayleigh.md)) |
 | `/fastmc/gamma/trackElectrons <bool>` | false | electrons above the threshold, and positrons, followed by Geant4 |
 | `/fastmc/gamma/electronThreshold E unit` | 200 keV | |
 | `/fastmc/windowMargin E unit` | 0 | extra sampling range above Emax with electron tracking |

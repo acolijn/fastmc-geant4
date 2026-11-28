@@ -3,6 +3,14 @@
 Production of 27 to 28 November 2026 (`studies/paper/produce.py`, `analyse.py`).
 Numbers per configuration are also in `studies/paper/paper_summary.json`.
 
+!!! note
+    Found on 28 November 2026: the Geant4 standard list of the "matched"
+    comparison has Rayleigh scattering, the kernel had none. The matched
+    comparison was repeated with Rayleigh scattering off, and the kernel has
+    an option for it now: [Rayleigh scattering](rayleigh.md). Single site,
+    matched, both samples: 0.998 ± 0.005 at 1 MeV, 0.990 ± 0.004 at 1.5 MeV.
+    The numbers below are those of the first production.
+
 ## Set-up
 
 Geometry and selection of JCAP 03 (2021) 071: bare LXe cylinder R = 65 cm,

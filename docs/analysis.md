@@ -86,7 +86,7 @@ To test the method, both sides must have the same physics:
 
 | | Plain Geant4 | Kernel |
 | --- | --- | --- |
-| Physics list | `G4EmStandardPhysics`: Compton scattering with the free Klein-Nishina cross-section, no Rayleigh scattering | cross-sections of that list |
+| Physics list | `G4EmStandardPhysics`: Compton scattering with the free Klein-Nishina cross-section; Rayleigh scattering switched off (`/process/inactivate Rayl`; the list has it, see [Rayleigh scattering](rayleigh.md)) | cross-sections of that list |
 | Compton angle | Klein-Nishina | `/fastmc/gamma/scatteringFunction false`: Klein-Nishina without S(x) |
 | Deposits | scorer mode `gamma` | local by construction |
 
