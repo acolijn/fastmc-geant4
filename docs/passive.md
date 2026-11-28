@@ -148,6 +148,24 @@ all numbers of sites together:
   0.01 %. For the selection of the paper it is not needed.
 - No followed event has more energy than the kernel gave it.
 
+Effect of the sampling margin, large FV, electrons followed (6×10⁴ and 3×10⁵
+kernel primaries; ratio to the run without window, selected afterwards):
+
+| Energy, window | margin 0 | margin 100 keV | margin 300 keV | margin up to the full energy |
+| --- | --- | --- | --- | --- |
+| 2.6 MeV, 1 to 2 MeV | 0.86 ± 0.03 | 0.88 ± 0.03 | 0.88 ± 0.03 | 1.03 ± 0.04 |
+| 1 MeV, 0 to 250 keV | 0.97 ± 0.02 | | | 1.09 ± 0.03 |
+
+- For a window that events can fall into from far above (here: full-energy
+  events that lose one or two annihilation photons) the margin must reach
+  the full energy; a small margin does not help. Without it the rate between
+  1 and 2 MeV is 14 % low.
+- For the selection of the paper the effect without margin is 3 % or less and
+  not significant here. The value 1.09 with the full margin is 3 standard
+  deviations from 1 with the quoted errors; errors of such runs with few
+  primaries have been seen to be too small (see the logbook), so this is not
+  taken as a deviation. To be repeated with more primaries.
+
 Open: single-site events at full energy, 2.6 MeV: plain Geant4
 (4.59 ± 0.11)×10⁻³, kernel with electrons followed (5.27 ± 0.21)×10⁻³, a
 difference of 15 % at 3 standard deviations. Fluorescence photons are not

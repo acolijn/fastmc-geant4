@@ -17,6 +17,7 @@ extra_javascript:
 nav:
   - Home: index.md
   - Installation: installation.md
+  - Use in your own application: usage.md
   - Example geometries: geometries.md
   - Volumes and ray tracing: raytracer.md
   - The kernel: kernel.md

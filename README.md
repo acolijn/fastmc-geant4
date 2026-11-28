@@ -8,10 +8,12 @@ The method follows S. Bruenner, A.P. Colijn, M.P. Decowski, O.V. Kesber,
 liquid xenon detectors*, JCAP 03 (2021) 071, arXiv:2007.07719, and extends it
 to arbitrary detector geometries, to scatters in passive materials and to neutrons.
 
-**Status: under development.** Steps 0 and 1 of the implementation plan are
-done: build system, example detector, and the gamma physics (attenuation,
-Compton scattering with the scattering function, recoil window). The
-accelerated simulation itself is not implemented yet.
+**Status, 28 November 2026.** The accelerated simulation works for gammas:
+transport kernel with recoil window and several interactions, scatters in
+passive materials, shell binding and Doppler broadening, electron tracking,
+output as HDF5, ROOT or CSV, a plain Geant4 reference mode, an analysis module
+and a web application. 14 automated tests. Neutrons, importance splitting and
+the XLZD-like geometry are not built yet. Documentation: `docs/` (MkDocs).
 
 ## Quick start
 
@@ -22,6 +24,9 @@ cmake -S . -B build -G Ninja
 cmake --build build
 cd build && ctest --output-on-failure
 ```
+
+Documentation as a web site: `mkdocs serve`. Web application:
+`streamlit run webapp/app.py`.
 
 Run the example (1000 gammas of 1 MeV in the geometry of the paper):
 
