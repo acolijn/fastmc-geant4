@@ -105,13 +105,20 @@ def run(exe, out, data=None, log=None, **settings):
     text, em = macro(out.name, **settings)
     macro_path = out.with_suffix(".mac")
     macro_path.write_text(text)
+    return execute(exe, macro_path, em, data=data, log=log)
+
+
+def execute(exe, macro_path, em, data=None, log=None):
+    """Run the application on an existing macro, in the folder of the macro; returns the wall
+    time in seconds. The log goes to <macro>.log unless a path is given."""
+    macro_path = Path(macro_path).resolve()
     env = dict(os.environ)
     if data is not None:
         env["FASTMC_DATA"] = str(Path(data).resolve())
-    log_path = Path(log) if log else out.with_suffix(".log")
+    log_path = Path(log) if log else macro_path.with_suffix(".log")
     start = time.time()
     with open(log_path, "w") as handle:
-        status = subprocess.run([str(Path(exe).resolve()), str(macro_path), em], cwd=out.parent,
+        status = subprocess.run([str(Path(exe).resolve()), str(macro_path), em], cwd=macro_path.parent,
                                 stdout=handle, stderr=subprocess.STDOUT, env=env)
     if status.returncode != 0:
         tail = "".join(open(log_path, errors="replace").readlines()[-25:])

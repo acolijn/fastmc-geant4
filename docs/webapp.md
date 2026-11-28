@@ -1,85 +1,210 @@
-# Web application
+# Dashboard and the program `fmc`
 
-A small local web application to steer runs and look at the results
-(step 5b, first version). It is a front end only: it writes a macro, starts
-the example application, and shows the output. Everything it does can also be
-done by hand with the macro it shows.
+A dashboard to start runs of the example application and to look at the
+results (step 5d). It replaces the Streamlit application of step 5b.
 
-```
+- All logic sits in one command-line program, `bin/fmc`. It runs where the
+  data are and prints JSON; figures are PNG, PDF or CSV files.
+- The dashboard (Flask, HTML templates, a little plain JavaScript) calls
+  `fmc` and shows what it gives, nothing else.
+- Everything the dashboard does can be done by hand with `fmc`, and a run can
+  be repeated by hand with the macro stored in its run document.
+
+## Start
+
+```bash
 conda activate fastmc
-streamlit run webapp/app.py
+webapp/start_dashboard.sh          # port 8050; other port: webapp/start_dashboard.sh 8060
 ```
 
-The browser opens at `http://localhost:8501`. The application looks for the
-executable in `build/examples/detector/detector` (environment variable
-`FASTMC_EXE` to change it) and keeps the runs in `webapp/runs/`
-(`FASTMC_RUNS`).
+The script prints the address to open, for example
+`http://127.0.0.1:8050/?token=...`. The server listens on this machine only
+(127.0.0.1) and every request needs the token; after the first request the
+token is kept in a cookie. The token is new at every start, unless the
+environment variable `FASTMC_TOKEN` is set.
 
 ## Pages
 
 | Page | Content |
 | --- | --- |
-| **Setup** | the input form, a drawn cross-section of the geometry with fiducial volume and source, and the macro that will be run |
-| **Runs** | table of all runs: mode, energy, primaries, state or progress, rate with error, acceleration factor, time. Open a run, reuse its settings, delete it |
-| **Run detail**, Summary | events per primary with error, acceleration factor, primaries, weighted events; the same per number of sites, with c², variance of the variance, weight efficiency, largest share; the settings |
-| **Run detail**, Spectra | weighted spectrum of the summed deposit, total and per number of sites |
-| **Run detail**, Positions | r²–z map of the first site |
-| **Run detail**, Weights | distributions of the weight and of p1 to p4; share of the largest weights |
-| **Run detail**, Files | configuration, macro, log, event file, with download |
-| **Compare** | two or more runs, the first as reference: table of rates, ratios and differences / errors in a deposit range; overlaid spectra and their ratio |
+| **Runs** | table of all runs: number, name, date, mode, source, primaries, state or progress, events per primary with error, acceleration factor, CPU time per primary. Filter, sort by a click on a column title, select runs for a comparison. A click on a run opens its page |
+| **New run** | one form: name, comment, tags, store; geometry and source; physics; fiducial volume; selection; kernel switches; primaries, threads, seed. The macro that will be executed and a drawing of the geometry are shown beside the form and follow the form. "New run with these settings" on a run page fills the form from that run |
+| **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures (spectrum, position of the first site, weights p1 to p4, c² against the number of primaries), each with PDF and CSV; all settings in groups; software version; macro; jobs; files with download |
+| **Compare** | a reference run and others, in one selection (number of sites, range of the summed deposit): events per primary, ratio to the reference, difference / error, c², acceleration factor, CPU time per primary; overlaid spectra and their ratio |
+| **Setup** | the stores, with Save and a Check per store |
 
-Every plot can be saved as PDF, and its numbers as CSV.
+JSON interface: `/api/runs`, `/api/run/<store>:<number>`, `/api/compare?run=...&run=...`.
 
-## Inputs
+## Runs, stores and run folders
 
-| Input | Choices in this version |
+A **store** is a folder with run folders, and the software that goes with it.
+The identity of a run is store and number, for example `local:000003`.
+Numbers have six digits and are sequential per store; a run also has a free
+name. Two runs started at the same moment never get the same number (the
+number is taken by creating the run folder).
+
+| File in `<runs>/<number>/` | Content |
 | --- | --- |
-| Geometry | preset `paper` |
-| Particle | gamma |
-| Run mode | `kernel`; `analog-gamma` and `analog-deposits` (plain Geant4, see [Plain Geant4 reference](analysis.md)) |
-| Energy | one energy, or a built-in set of lines: Co-60, K-40, Tl-208, main lines of the Th-232 and U-238 chains |
-| Geant4 electromagnetic physics | livermore, option4, penelope, standard |
-| Fiducial volume | centred cylinder: radius and height |
-| Selection | recoil window on the summed deposit; numbers of interactions |
-| Kernel physics | scattering function on or off; shell binding and Doppler broadening on or off |
-| Run | primaries, threads, random seed |
-
-## Run folders
-
-Each run has a folder `webapp/runs/<date-time>/`:
-
-| File | Content |
-| --- | --- |
-| `config.json` | the settings of the form |
+| `run.json` | the run document, see below |
+| `summary.npz` | standard histograms and per-primary sums |
 | `events.mac` | the macro that was executed |
 | `events.log` | output of the application |
 | `events.h5` | the weighted events ([Output files](output.md)) |
-| `status.json` | state, start time, duration |
+| `figures/` | figures made by `fmc figure` |
 
-Runs are started in the background; the page Runs shows the progress.
+There is no database: the list of runs is a scan of the run folders.
+
+### Run document `run.json`
+
+Written by `fmc` only.
+
+| Block | Content |
+| --- | --- |
+| `identity` | store, number, `id` (`local:000003`), name, comment, tags, user, date |
+| `provenance` | git hash of fastmc, uncommitted changes yes or no, version of the `fmc` interface, Geant4 version, host, software folder, path of the application |
+| `settings` | `form`: the settings of the form; `macro`: the macro text that was executed; `em`: the physics list |
+| `execution` | where it ran, state, and per job: seed, primaries, batch id (process id for local runs), host, state, start, end, CPU time, error text |
+| `results` | the numbers of the Run page, filled when the run is finished |
+| `files` | the files of the run folder with their sizes |
+
+The job executes the macro stored in `run.json`, so the document alone
+defines the run: `detector events.mac <em>` with that macro gives the same
+event file.
+
+### Summary file `summary.npz`
+
+Made once when the run finishes. The pages Run and Compare read only this
+file and `run.json`, never the event file.
+
+| Array | Content |
+| --- | --- |
+| `edges` | edges of the bins of the summed deposit in keV: 1 keV to 50 keV, 10 keV to 500 keV, 50 keV to 3 MeV, one open bin above |
+| `classes` | selections: 0 = all events, k = events with k sites (the eight smallest k present) |
+| `spectrum_w`, `spectrum_w2` | per selection and bin: sum of weights, sum of squared weights |
+| `pair` | per selection and pair of bins (b, b'): sum over primaries of x_b x_b', with x_b the summed weight of the primary in bin b |
+| `r2_edges`, `z_edges`, `positions` | r²–z map of the first site |
+| `weight_edges`, `weight_counts` | distributions of log10 of the weight and of p1 to p4 |
+| `c2_primaries`, `c2` | c² from the first primaries of the run |
+
+The array `pair` makes the error of a rate in any deposit range exact. For a
+range of bins B the rate is R = Σ_B w / N and the sum of the squared
+per-primary scores is the sum of `pair` over the block B × B, so
+σ² = (Σ_B×B pair / N − R²) / N, as in `analysis/fmc.py` (a primary can have
+several events in the range; the sum of squared weights alone would miss
+that). This is why Compare needs no event files, and runs of different stores
+can be compared without copying events. Limits of a deposit range move to the
+nearest bin edge.
+
+## Figure of merit
+
+As defined in the first paper and in [Plain Geant4 reference and analysis](analysis.md):
+c² = N (σ/R)², c²(plain) = (1 − R)/R, acceleration factor α = c²(plain) / c²(run).
+
+- Run page: α per primary, with the rate of the run itself as the plain rate,
+  and α per kernel call = α / (kernel calls per primary).
+- Compare: α in the chosen selection; the plain rate is the rate of the
+  reference run if that is a plain Geant4 run, else the rate of each run.
+- Beside it: CPU time per primary = time of the event loop as the application
+  measured it (initialisation excluded) × threads / primaries.
+
+## The program `fmc`
+
+```
+bin/fmc [--runs FOLDER] [--store NAME] [--exe PATH] COMMAND ...
+```
+
+| Command | Gives |
+| --- | --- |
+| `version` | git hash, uncommitted changes yes or no, version of the `fmc` interface, Geant4 version, host, application |
+| `check` | state of the store: folder exists and is writable, number of runs, free space, version |
+| `choices` | what the form offers, and its default values |
+| `macro --config FILE` | the macro of a form, without starting a run |
+| `submit --config FILE [--name ..] [--comment ..] [--tags a,b] [--wait]` | new run; prints its run document. `--wait`: run here and return when finished |
+| `status RUN` | the run document with the present state and progress |
+| `list` | one row per run |
+| `summary RUN [--from-events]` | the numbers of the Run page; `--from-events`: computed again from the event file |
+| `compare RUN RUN ... [--nsites K] [--low KEV] [--high KEV] [--from-events]` | the numbers of the Compare page, the first run as reference |
+| `figure KIND [RUN ...] [--format png\|pdf\|csv] [--out FILE \| --stdout]` | a figure: `spectrum`, `positions`, `weights`, `c2`, `geometry`, `comparison` |
+| `cat RUN FILE` | a file of the run folder, to standard output |
+| `delete RUN` | removes a finished run with its folder |
+| `summarise RUN` | makes the summary file again from the event file |
+| `convert [--from FOLDER]` | run folders of the first web application → run number and run document |
+
+`--config -` reads the settings from standard input. `RUN` is a run number
+(`3` or `000003`); for `compare` and the figure `comparison` it may also be a
+folder with `run.json` and `summary.npz`. Output is JSON; an error is
+`{"error": "..."}` with exit code 1. `fmc` does not need the dashboard, so the
+same commands can be sent through ssh (step 5e).
+
+Example, by hand:
+
+```bash
+echo '{"n": 200000, "seed": 3, "nscatter": [1, 2]}' | bin/fmc submit --config - --name test --wait
+bin/fmc summary 1
+bin/fmc figure spectrum 1 --format pdf
+bin/fmc compare 1 2 --nsites 1 --high 250
+```
+
+## Stores and the page Setup
+
+The stores are defined in a settings file on the laptop,
+`~/.config/fastmc/stores.json` (not in the repository; another file: environment
+variable `FASTMC_STORES`):
+
+```json
+{"default": "local",
+ "stores": {
+   "local": {"kind": "local", "runs": "~/fastmc/runs",
+             "software": "~/Documents/AcceleratedMC/fastmc-geant4", "env": "fastmc"}}}
+```
+
+Without the file there is one store `local` with the run folder `webapp/runs/`
+of the repository (environment variable `FASTMC_RUNS` to change it). The
+dashboard passes the run folder to `fmc` on every call (`fmc --runs <folder>`).
+The page Setup shows the stores, saves the file, and has a Check per store:
+folder exists and is writable, number of runs, free space, software version.
+A second local store (another disk) can be added there. Stores of kind `ssh`
+(runs on the STBC cluster) can be written down but are not built yet (step 5e).
 
 ## How it is built
 
-- `webapp/backend.py`: run folders, starting runs, numbers. All numbers come
-  from `analysis/fmc.py`, runs are started with `analysis/fmcrun.py`. The web
-  application and the tests therefore use the same code.
-- `webapp/app.py`: the pages, with [Streamlit](https://streamlit.io).
+| File | Role |
+| --- | --- |
+| `bin/fmc`, `analysis/fmccli.py` | the command line |
+| `analysis/fmcstore.py` | run store, run document, summary file, comparison. Two interfaces: `Store` (a folder with run folders) and `Runner` (how the jobs run; built: `LocalRunner`, a subprocess) |
+| `analysis/fmcfig.py` | the figures, matplotlib, from the summary file |
+| `analysis/fmc.py`, `analysis/fmcrun.py` | numbers and macro, as used by the tests and studies |
+| `webapp/backend.py` | the form: presets, built-in sources, defaults, checks, translation to the settings of `fmcrun`, geometry drawing |
+| `webapp/stores.py` | settings file and one client per store that calls `fmc` (built: local subprocess) |
+| `webapp/dashboard.py`, `templates/`, `static/` | the pages |
 
-## Validation (step 5b)
+Step 5e adds a client that sends the `fmc` command line through ssh, and a
+runner for HTCondor; pages and `fmc` commands stay as they are.
 
-Test `step5b_webapp`:
+## Validation (step 5d)
+
+Test `step5d_dashboard` (`tests/check_dashboard.py`), 28 checks:
 
 | Check | Result |
 | --- | --- |
-| a run started through the back end gives the same event tables as its macro run by hand | identical |
-| a second run from the stored configuration | identical |
-| numbers shown against `analysis/fmc.py` on the same file | equal |
-| run started in the background, with the Co-60 source | finishes; primaries of 1173.2 and 1332.5 keV |
-| the four pages render (Streamlit test client) | no error |
+| run started from the form against the macro of `run.json` run by hand | identical event tables |
+| `run.json` holds git hash, uncommitted-changes flag, Geant4 version, seed, macro, files | yes |
+| "copy from run N" | identical settings, macro and events |
+| run numbers, six programs taking 20 numbers each at the same time; three `fmc submit` at once | 120 different numbers, 000001 to 000120; three different runs |
+| 31 pages, figure, file and JSON routes (Flask test client) | all answer; errors give a message |
+| request without token, wrong token, no token set | refused (403) |
+| run page against `fmc summary`; figures against `fmc figure` (PNG and CSV, byte for byte) | equal |
+| stored results against `analysis/fmc.py` on the event file | equal |
+| Compare from summary files against Compare from event files, four selections | equal to 1e-9 (rate, error, c², ratio, pull, α, spectra) |
+| settings file with another run folder | new run goes there (`second:000001`) and is listed; comparison between two stores works |
+| no settings file | default store only |
+| Setup check | reports a folder that does not exist and one that is not writable |
+| conversion of a run folder of the first web application | number and run document; content kept |
 
 ## Not yet in this version
 
-Later steps add their switches: electron tracking, passive scatters and the
-shielded geometry, neutrons, splitting, the XLZD-like preset. Not built yet:
-source inside a volume, uploaded spectrum file, fiducial volumes other than a
-centred cylinder, contributions per passive material.
+- Runs on STBC, more than one job per run, merge of jobs (step 5e).
+- Fiducial volumes other than a centred cylinder; a spectrum from a file.
+- Neutrons (step 7), importance splitting (step 8), preset `xlzd` (step 9).
+- Selections in Compare on more than one number of sites at a time (the
+  summary keeps "all" and each number of sites separately).

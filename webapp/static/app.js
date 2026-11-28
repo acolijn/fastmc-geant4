@@ -1,0 +1,121 @@
+// Dashboard of fastmc. Plain JavaScript: filter and sort of the runs table, state of
+// running runs, macro of the form of a new run. All data come from the JSON interface.
+"use strict";
+
+// ---- Runs: filter, sort, state of unfinished runs
+(function () {
+  const table = document.getElementById("runs");
+  if (!table) return;
+  const body = table.tBodies[0];
+  const filter = document.getElementById("filter");
+  filter.addEventListener("input", function () {
+    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const row of body.rows) {
+      const text = row.textContent.toLowerCase();
+      row.hidden = !words.every((word) => text.includes(word));
+    }
+  });
+  table.tHead.querySelectorAll("th[data-sort]").forEach(function (head) {
+    head.addEventListener("click", function () {
+      const column = head.cellIndex;
+      const down = !head.classList.contains("down");
+      table.tHead.querySelectorAll("th").forEach((other) => other.classList.remove("up", "down"));
+      head.classList.add(down ? "down" : "up");
+      const numeric = head.dataset.sort === "number";
+      const value = function (row) {
+        const cell = row.cells[column];
+        if (!cell) return numeric ? -Infinity : "";
+        if (!numeric) return cell.textContent.trim().toLowerCase();
+        return cell.dataset.value === "" || cell.dataset.value === undefined ? -Infinity : Number(cell.dataset.value);
+      };
+      const rows = Array.from(body.rows);
+      rows.sort((a, b) => (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : 0) * (down ? -1 : 1));
+      rows.forEach((row) => body.appendChild(row));
+    });
+  });
+  const unfinished = () => Array.from(body.rows).filter((row) => ["queued", "running"].includes(row.dataset.state));
+  async function poll() {
+    if (!unfinished().length) return;
+    try {
+      const data = await (await fetch("/api/runs")).json();
+      const byId = Object.fromEntries(data.runs.map((run) => [run.id, run]));
+      for (const row of unfinished()) {
+        const run = byId[row.dataset.id];
+        if (!run) continue;
+        if (!["queued", "running"].includes(run.state)) { window.location.reload(); return; }
+        row.dataset.state = run.state;
+        const cell = row.querySelector("td.state");
+        cell.className = "state state-" + run.state;
+        cell.textContent = run.state + (run.state === "running" ? " " + Math.round(100 * (run.progress || 0)) + " %" : "");
+      }
+    } catch (error) { /* the server may be restarting: try again */ }
+    window.setTimeout(poll, 3000);
+  }
+  window.setTimeout(poll, 3000);
+})();
+
+// ---- Run: progress of an unfinished run
+(function () {
+  const state = document.getElementById("run-state");
+  if (!state || !["queued", "running"].includes(state.dataset.state)) return;
+  async function poll() {
+    try {
+      const data = await (await fetch("/api/run/" + encodeURIComponent(state.dataset.id))).json();
+      const execution = data.run.execution;
+      if (!["queued", "running"].includes(execution.state)) { window.location.reload(); return; }
+      state.textContent = execution.state;
+      state.className = "state state-" + execution.state;
+      document.getElementById("run-progress").value = execution.progress || 0;
+      document.getElementById("run-percent").textContent = Math.round(100 * (execution.progress || 0)) + " %";
+    } catch (error) { /* try again */ }
+    window.setTimeout(poll, 2000);
+  }
+  window.setTimeout(poll, 2000);
+})();
+
+// ---- New run: the macro and the geometry drawing follow the form
+(function () {
+  const form = document.getElementById("new-run");
+  if (!form) return;
+  const macro = document.getElementById("macro");
+  const problem = document.getElementById("macro-error");
+  const geometry = document.getElementById("geometry");
+  let timer = null;
+  async function refresh() {
+    try {
+      const response = await fetch("/api/macro", { method: "POST", body: new FormData(form) });
+      const data = await response.json();
+      problem.hidden = response.ok;
+      if (response.ok) {
+        macro.textContent = data.macro;
+        const query = new URLSearchParams({ preset: data.form.preset, fv_radius: data.form.fv_radius,
+                                            fv_height: data.form.fv_height });
+        const source = "/figure/geometry.png?" + query.toString();
+        if (!geometry.src.endsWith(source)) geometry.src = source;
+      } else {
+        problem.textContent = data.error;
+      }
+    } catch (error) { /* keep the last macro */ }
+  }
+  form.addEventListener("input", function () {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(refresh, 400);
+  });
+  const adapt = function () {
+    form.elements.energy_MeV.disabled = form.elements.spectrum.value !== "single energy";
+    form.elements.window_min.disabled = form.elements.window_max.disabled = !form.elements.window.checked;
+  };
+  form.addEventListener("input", adapt);
+  // Disabled fields are not sent; switch them on again for the request.
+  form.addEventListener("submit", function () {
+    form.elements.energy_MeV.disabled = form.elements.window_min.disabled = form.elements.window_max.disabled = false;
+  });
+  adapt();
+})();
+
+// ---- Forms that ask before they act
+document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+  form.addEventListener("submit", function (event) {
+    if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+  });
+});

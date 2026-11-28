@@ -1,29 +1,14 @@
-"""Back end of the web application: run folders, starting runs, numbers and plots.
-
-Everything the web pages show comes from here, and the numbers come from
-analysis/fmc.py, so that the application and the test scripts use the same code.
-Each run has its own folder:
-
-    <runs directory>/<run id>/config.json   settings of the run
-                             /events.mac    the macro that was executed
-                             /events.log    output of the application
-                             /events.h5     weighted events
-                             /status.json   state, start time, duration
+"""Form of a run: presets, built-in sources, default values, and the translation of the
+settings of the form into the keyword arguments of analysis/fmcrun.py; the drawing of the
+geometry. Used by the program fmc (analysis/fmcstore.py); the dashboard gets it through fmc.
 """
 
-import json
-import os
-import shutil
-import subprocess
 import sys
-import time
 from pathlib import Path
 
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
-import fmc  # noqa: E402
 import fmcrun  # noqa: E402
 
 # Built-in sources: discrete gamma energies in MeV with relative intensities.
@@ -45,7 +30,11 @@ DEFAULT_CONFIG = dict(
     source="surface of the LXe cylinder", energy_MeV=1.0, spectrum="single energy",
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
-    track_electrons=False, n=200000, threads=1, seed=1)
+    track_electrons=False, kernel_rayleigh=False, rayleigh=True, n=200000, threads=1, seed=1)
+
+MODES = ["kernel", "analog-gamma", "analog-deposits"]
+PHYSICS = ["livermore", "option4", "penelope", "standard"]
+NSCATTER = [1, 2, 3, 4, 5, 6]
 
 # Geometry presets: macro of the geometry, macro of the source, description of the source.
 PRESETS = {
@@ -53,16 +42,6 @@ PRESETS = {
     "shielded": ("presets/shielded.mac", "presets/shielded_source.mac", "uniform in the steel vessel"),
 }
 SHIELDED_LAYERS = [("PTFE", 0.5, "#e8e8e8"), ("steel", 2.0, "#8c8c8c"), ("water", 50.0, "#d9f0f7")]
-
-
-def executable():
-    return Path(os.environ.get("FASTMC_EXE", ROOT / "build" / "examples" / "detector" / "detector"))
-
-
-def runs_directory():
-    path = Path(os.environ.get("FASTMC_RUNS", ROOT / "webapp" / "runs"))
-    path.mkdir(parents=True, exist_ok=True)
-    return path
 
 
 def settings_of(config):
@@ -76,6 +55,8 @@ def settings_of(config):
         doppler=bool(config["doppler"]), scattering_function=bool(config["scattering_function"]),
         passive_scatters=bool(config.get("passive_scatters", True)),
         track_electrons=bool(config.get("track_electrons", False)),
+        kernel_rayleigh=bool(config.get("kernel_rayleigh", False)),
+        rayleigh=bool(config.get("rayleigh", True)),
         preset=PRESETS[config.get("preset", "paper")][0],
         source=PRESETS[config.get("preset", "paper")][1])
     if config["spectrum"] != "single energy":
@@ -85,100 +66,67 @@ def settings_of(config):
     return settings
 
 
-def new_run(config):
-    """Create the folder of a run and start it in the background. Returns the run id."""
-    run_id = time.strftime("%Y%m%d-%H%M%S")
-    folder = runs_directory() / run_id
-    suffix = 1
-    while folder.exists():
-        suffix += 1
-        folder = runs_directory() / f"{run_id}-{suffix}"
-    folder.mkdir(parents=True)
-    (folder / "config.json").write_text(json.dumps(config, indent=1))
-    _write_status(folder, state="queued", started=time.time())
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--execute", str(folder)],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    return folder.name
+def choices():
+    """What the form of a new run offers, and its default values."""
+    return dict(presets={name: preset[2] for name, preset in PRESETS.items()}, modes=MODES,
+                physics=PHYSICS, particles=["gamma"], spectra=["single energy"] + list(SPECTRA),
+                nscatter=NSCATTER, defaults=validate({}))
 
 
-def execute(folder):
-    """Run the application for a run folder (blocking). Used by new_run and by the tests."""
-    folder = Path(folder)
-    config = json.loads((folder / "config.json").read_text())
-    started = time.time()
-    _write_status(folder, state="running", started=started)
-    try:
-        seconds = fmcrun.run(executable(), folder / "events.h5", data=ROOT / "data",
-                             **settings_of(config))
-        _write_status(folder, state="done", started=started, seconds=seconds)
-    except Exception as error:  # noqa: BLE001
-        _write_status(folder, state="failed", started=started, error=str(error)[-2000:])
+def validate(config):
+    """The settings of a form, complete and with the right types. Raises ValueError.
 
-
-def _write_status(folder, **status):
-    (Path(folder) / "status.json").write_text(json.dumps(status))
-
-
-def status(run_id):
-    folder = runs_directory() / run_id
-    result = json.loads((folder / "status.json").read_text())
-    if result["state"] == "running":
-        result["progress"] = progress(run_id)
+    Name, comment and tags of a run are not settings; they are dropped here.
+    """
+    defaults = {key: value for key, value in DEFAULT_CONFIG.items() if key != "name"}
+    unknown = set(config) - set(DEFAULT_CONFIG)
+    if unknown:
+        raise ValueError(f"unknown settings: {sorted(unknown)}")
+    result = {}
+    for key, default in defaults.items():
+        value = config.get(key, default)
+        try:
+            if isinstance(default, bool):
+                if isinstance(value, str):
+                    value = value.lower() in ("1", "true", "on", "yes")
+                value = bool(value)
+            elif isinstance(default, int):
+                value = int(float(value))
+            elif isinstance(default, float):
+                value = float(value)
+            elif isinstance(default, list):
+                value = sorted({int(k) for k in value})
+            else:
+                value = str(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"setting {key}: {value!r} is not a valid value") from None
+        result[key] = value
+    for key, allowed in (("preset", PRESETS), ("mode", MODES), ("em", PHYSICS),
+                         ("particle", ["gamma"]), ("spectrum", ["single energy"] + list(SPECTRA))):
+        if result[key] not in allowed:
+            raise ValueError(f"setting {key}: {result[key]!r} is not one of {list(allowed)}")
+    result["source"] = PRESETS[result["preset"]][2]
+    if not 0.01 <= result["energy_MeV"] <= 20.0:
+        raise ValueError("energy must be between 0.01 and 20 MeV")
+    if not (0 < result["fv_radius"] <= PAPER["lxe_radius"] and 0 < result["fv_height"] <= PAPER["lxe_height"]):
+        raise ValueError("the fiducial volume must fit in the LXe cylinder "
+                         f"(radius {PAPER['lxe_radius']:g} cm, height {PAPER['lxe_height']:g} cm)")
+    if result["window"] and not 0 <= result["window_min"] < result["window_max"]:
+        raise ValueError("recoil window: E min must be below E max")
+    if result["mode"] == "kernel" and not result["nscatter"]:
+        raise ValueError("kernel mode needs at least one number of interactions")
+    if set(result["nscatter"]) - set(NSCATTER):
+        raise ValueError(f"numbers of interactions must be from {NSCATTER}")
+    if result["n"] < 1 or result["threads"] < 1 or result["seed"] < 1:
+        raise ValueError("primaries, threads and seed must be at least 1")
     return result
 
 
-def progress(run_id):
-    """Fraction of the primaries done, from the log of the application."""
-    folder = runs_directory() / run_id
-    config = json.loads((folder / "config.json").read_text())
-    log = folder / "events.log"
-    last = 0
-    if log.exists():
-        for line in open(log, errors="replace"):
-            if "--> Event" in line and "starts" in line:
-                try:
-                    last = max(last, int(line.split("--> Event")[1].split()[0]))
-                except ValueError:
-                    pass
-    return min(1.0, last / max(1, int(config["n"])))
-
-
-def list_runs():
-    """All runs, newest first: id, configuration, status."""
-    result = []
-    for folder in sorted(runs_directory().iterdir(), reverse=True):
-        if (folder / "config.json").exists() and (folder / "status.json").exists():
-            result.append(dict(id=folder.name, config=json.loads((folder / "config.json").read_text()),
-                               status=status(folder.name)))
-    return result
-
-
-def delete_run(run_id):
-    shutil.rmtree(runs_directory() / run_id)
-
-
-def load(run_id):
-    return fmc.load(runs_directory() / run_id / "events.h5")
-
-
-def summary(run_id, nsites=None):
-    """Headline numbers of a finished run, from analysis/fmc.py."""
-    run = load(run_id)
-    result = fmc.score(run, run.select(nsites=nsites) if nsites else None)
-    value, error = fmc.alpha(result) if result["rate"] > 0 else (0.0, 0.0)
-    result.update(alpha=value, alpha_error=error, mode=run.meta[0]["mode"],
-                  wall_seconds=run.meta[0]["wall_seconds"],
-                  classes=sorted(int(k) for k in run.events.nsites.unique()))
-    return result
-
-
-def spectrum(run, edges, nsites=None):
-    return fmc.histogram(run, "edep", edges, run.select(nsites=nsites) if nsites else None)
-
-
-def default_edges(run, bins=50):
-    high = float(run.events.edep.max()) if len(run.events) else 1.0
-    return np.linspace(0.0, high * 1.0001, bins + 1)
+def source_label(config):
+    """Short text for the source of a run: energy or name of the spectrum."""
+    if config.get("spectrum", "single energy") != "single energy":
+        return config["spectrum"]
+    return f"{config['energy_MeV']:g} MeV"
 
 
 def draw_geometry(config, axis):
@@ -232,7 +180,3 @@ def _box(radius, half, **style):
 
     return Rectangle((-radius, -half), 2 * radius, 2 * half, **style)
 
-
-if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--execute":
-        execute(sys.argv[2])

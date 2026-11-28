@@ -26,7 +26,7 @@ and extends it to
     The accelerated simulation works for gammas: kernel, recoil window,
     several interactions, scatters in passive materials, shell binding and
     Doppler broadening, electron tracking, output files, a plain Geant4
-    reference mode, an analysis module and a web application. Neutrons,
+    reference mode, an analysis module and a dashboard for runs. Neutrons,
     importance splitting and the XLZD-like geometry are not built yet.
     See [Status](status.md) and the [Paper analysis](paper_analysis.md).
 
@@ -53,6 +53,6 @@ Monte Carlo needs thousands to millions of primaries per event.
 - [Use in your own application](usage.md)
 - [The kernel](kernel.md), [Passive scatters and electron tracking](passive.md)
 - [Output files](output.md), [Plain Geant4 reference and analysis](analysis.md)
-- [Web application](webapp.md)
+- [Dashboard and the program fmc](webapp.md)
 - [Paper analysis](paper_analysis.md): the kernel against plain Geant4 in the geometry of the first paper
 - [Example geometries](geometries.md)

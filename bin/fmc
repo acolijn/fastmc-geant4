@@ -1,0 +1,10 @@
+#!/usr/bin/env python
+"""fmc: run store of fastmc (submit, status, list, summary, figure, version). See fmc --help."""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "analysis"), str(ROOT / "webapp")]
+from fmccli import main  # noqa: E402
+
+sys.exit(main())

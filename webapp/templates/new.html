@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}New run – fastmc{% endblock %}
+{% macro check(key) %}<label class="check"><input type="checkbox" name="{{ key }}" {{ 'checked' if form[key] }}> {{ labels[key] }}</label>{% endmacro %}
+{% macro select(key, options) %}<label>{{ labels[key] }}
+  <select name="{{ key }}">{% for option in options %}<option {{ 'selected' if form[key] == option }}>{{ option }}</option>{% endfor %}</select></label>{% endmacro %}
+{% macro number(key, step='any', min='') %}<label>{{ labels[key] }}
+  <input type="number" name="{{ key }}" value="{{ form[key] }}" step="{{ step }}" {% if min != '' %}min="{{ min }}"{% endif %}></label>{% endmacro %}
+{% block content %}
+<h1>New run</h1>
+{% if error %}<p class="problem">{{ error }}</p>{% endif %}
+{% if copied %}<p class="note">Settings copied from run <a href="{{ url_for('run_page', run_id=copied) }}">{{ copied }}</a>.</p>{% endif %}
+<div class="columns">
+<form id="new-run" method="post" action="{{ url_for('new_page') }}">
+  <fieldset><legend>Run</legend>
+    <label class="wide">Name (free text) <input type="text" name="name" value="{{ identity.name }}"></label>
+    <label class="wide">Comment <input type="text" name="comment" value="{{ identity.comment }}"></label>
+    <label>Tags (comma separated) <input type="text" name="tags" value="{{ identity.tags }}"></label>
+    <label>Where to run
+      <select name="store">{% for name, spec in stores.items() %}<option value="{{ name }}" {{ 'selected' if name == store }} {{ 'disabled' if spec.kind != 'local' }}>{{ name }}{{ ' (not built yet)' if spec.kind != 'local' }}</option>{% endfor %}</select></label>
+    <label>Jobs <input type="number" value="1" disabled title="More than one job: runs on STBC, step 5e"></label>
+  </fieldset>
+  <fieldset><legend>Geometry and source</legend>
+    <label>{{ labels.preset }}
+      <select name="preset">{% for name, source in choices.presets.items() %}<option value="{{ name }}" {{ 'selected' if form.preset == name }}>{{ name }} (source: {{ source }})</option>{% endfor %}</select></label>
+    {{ select('particle', choices.particles) }}
+    {{ select('spectrum', choices.spectra) }}
+    {{ number('energy_MeV', min=0.01) }}
+  </fieldset>
+  <fieldset><legend>Physics</legend>
+    {{ select('mode', choices.modes) }}
+    {{ select('em', choices.physics) }}
+    {{ check('rayleigh') }}
+    <p class="hint">kernel: accelerated. analog-gamma: plain Geant4, sites from the gamma interactions.
+      analog-deposits: plain Geant4, real deposits clustered.</p>
+  </fieldset>
+  <fieldset><legend>Fiducial volume (cylinder, centred)</legend>
+    {{ number('fv_radius', min=0) }}
+    {{ number('fv_height', min=0) }}
+  </fieldset>
+  <fieldset><legend>Selection</legend>
+    {{ check('window') }}
+    {{ number('window_min', min=0) }}
+    {{ number('window_max', min=0) }}
+    <div class="wide">{{ labels.nscatter }} (kernel):
+      {% for k in choices.nscatter %}<label class="check"><input type="checkbox" name="nscatter" value="{{ k }}" {{ 'checked' if k in form.nscatter }}> {{ k }}</label>{% endfor %}</div>
+  </fieldset>
+  <fieldset><legend>Kernel switches</legend>
+    {{ check('scattering_function') }}
+    {{ check('doppler') }}
+    {{ check('kernel_rayleigh') }}
+    {{ check('passive_scatters') }}
+    {{ check('track_electrons') }}
+  </fieldset>
+  <fieldset><legend>Statistics</legend>
+    {{ number('n', step=1, min=1) }}
+    {{ number('threads', step=1, min=1) }}
+    {{ number('seed', step=1, min=1) }}
+  </fieldset>
+  <p><button type="submit" class="primary">Start run</button>
+     <span class="hint">The macro on the right is what will be executed.</span></p>
+</form>
+<aside>
+  <h2>Macro of this run</h2>
+  <p class="problem" id="macro-error" hidden></p>
+  <pre id="macro">{{ macro }}</pre>
+  <h2>Geometry</h2>
+  <img id="geometry" alt="cross-section of the geometry, fiducial volume and source"
+       src="{{ url_for('geometry_figure', preset=form.preset, fv_radius=form.fv_radius, fv_height=form.fv_height) }}">
+</aside>
+</div>
+{% endblock %}

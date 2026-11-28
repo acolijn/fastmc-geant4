@@ -81,10 +81,10 @@ if(TARGET detector AND TARGET compton_models)
             --data ${FASTMC_DATA})
 endif()
 
-# Step 5b: web application (back end and pages).
+# Step 5d: dashboard, program fmc, run document (replaces the test of step 5b).
 if(TARGET detector)
-  add_test(NAME step5b_webapp
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_webapp.py
+  add_test(NAME step5d_dashboard
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_dashboard.py
             --exe $<TARGET_FILE:detector>)
 endif()
 

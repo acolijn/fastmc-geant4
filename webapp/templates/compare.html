@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Compare – fastmc{% endblock %}
+{% block content %}
+<h1>Compare runs</h1>
+{% for store, message in errors.items() %}<p class="problem">Store {{ store }}: {{ message }}</p>{% endfor %}
+{% if finished|length < 2 %}
+<p>Two finished runs are needed.</p>
+{% else %}
+<form method="get" action="{{ url_for('compare_page') }}" class="selection">
+  <fieldset><legend>Runs (the first one chosen is the reference)</legend>
+    <label>Reference
+      <select name="run">{% for row in finished %}<option value="{{ row.id }}" {{ 'selected' if runs and runs[0] == row.id }}>{{ row.id }} {{ row.name }} ({{ row.mode }}, {{ row.source }})</option>{% endfor %}</select></label>
+    <div class="wide">Others:
+      {% for row in finished %}<label class="check"><input type="checkbox" name="run" value="{{ row.id }}" {{ 'checked' if row.id in runs[1:] }}> {{ row.id }} {{ row.name }} ({{ row.mode }}, {{ row.source }})</label>{% endfor %}</div>
+  </fieldset>
+  <fieldset><legend>Selection</legend>
+    <label>Number of sites (empty: all) <input type="number" name="nsites" min="1" step="1" value="{{ chosen.nsites or '' }}"></label>
+    <label>Summed deposit from (keV) <input type="number" name="low" min="0" step="any" value="{{ chosen.low if chosen.low is not none else '' }}"></label>
+    <label>to (keV, empty: no limit) <input type="number" name="high" min="0" step="any" value="{{ chosen.high if chosen.high is not none else '' }}"></label>
+  </fieldset>
+  <p><button type="submit" class="primary">Compare</button>
+  <span class="hint">The limits move to the nearest edge of the standard deposit bins (1 keV below 50 keV, 10 keV to 500 keV, 50 keV to 3 MeV).</span></p>
+</form>
+{% endif %}
+
+{% if result %}
+{% set query = {'run': runs, 'nsites': chosen.nsites or '', 'low': chosen.low if chosen.low is not none else '', 'high': chosen.high if chosen.high is not none else ''} %}
+<h2>{{ 'All numbers of sites' if not result.nsites else result.nsites ~ (' site' if result.nsites == 1 else ' sites') }},
+    summed deposit {{ result.range_keV[0]|fix(0) }} to {{ result.range_keV[1]|fix(0) if result.range_keV[1] is not none else 'no limit' }} keV</h2>
+{% for warning in result.warnings %}<p class="problem">Warning: {{ warning }}.</p>{% endfor %}
+<table class="list">
+<thead><tr><th>Run</th><th>Name</th><th>Mode</th><th>Primaries</th><th>Events per primary</th><th>Error</th>
+  <th>Ratio to reference</th><th>Difference / error</th><th>c²</th><th>Acceleration factor</th><th>CPU time per primary (s)</th></tr></thead>
+<tbody>{% for row in result.runs %}
+<tr><td><a href="{{ url_for('run_page', run_id=row.id) }}">{{ row.id }}</a>{{ ' (reference)' if loop.first }}</td><td>{{ row.name }}</td><td>{{ row.mode }}</td>
+  <td class="number">{{ '{:,}'.format(row.primaries) }}</td>
+  <td class="number">{{ row.rate|sci(4) }}</td><td class="number">{{ row.error|sci(1) }}</td>
+  <td class="number">{% if loop.first %}1{% elif row.ratio is not none %}{{ row.ratio|fix(3) }} ± {{ row.ratio_error|fix(3) }}{% else %}–{% endif %}</td>
+  <td class="number">{% if row.pull is not none %}{{ '%+.2f' % row.pull }}{% endif %}</td>
+  <td class="number">{{ row.c2|fix(1) }}</td><td class="number">{{ row.alpha|fix(0) }}</td>
+  <td class="number">{{ row.cpu_per_primary_s|sci(2) }}</td></tr>
+{% endfor %}</tbody></table>
+<p class="hint">Acceleration factor: c² of plain Monte Carlo over c² of the run, in this selection.
+{% if result.alpha_plain_rate == 'reference' %}The plain rate is the rate of the reference run (plain Geant4).
+{% else %}The plain rate is the rate of each run itself (the reference is not a plain Geant4 run).{% endif %}
+All numbers come from the summary files of the runs.</p>
+<figure>
+  <figcaption>Spectra and ratio to the reference
+    <a class="button" href="{{ url_for('comparison_figure', fmt='pdf', **query) }}">PDF</a>
+    <a class="button" href="{{ url_for('comparison_figure', fmt='csv', **query) }}">CSV</a>
+    <a class="button" href="{{ url_for('api_compare', **query) }}">JSON</a></figcaption>
+  <img src="{{ url_for('comparison_figure', fmt='png', **query) }}" alt="spectra of the runs and their ratio to the reference">
+</figure>
+{% elif runs|length == 1 %}
+<p class="problem">Choose at least one run besides the reference.</p>
+{% endif %}
+{% endblock %}

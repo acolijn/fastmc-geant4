@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Runs – fastmc{% endblock %}
+{% block content %}
+<h1>Runs</h1>
+{% for store, message in errors.items() %}
+<p class="problem">Store {{ store }}: {{ message }}</p>
+{% endfor %}
+{% if not rows %}
+<p>No runs yet. Start one on the page <a href="{{ url_for('new_page') }}">New run</a>.</p>
+{% else %}
+<form action="{{ url_for('compare_page') }}" method="get">
+<div class="bar">
+  <input type="search" id="filter" placeholder="Filter: name, mode, source, state, tag …" autocomplete="off">
+  <button type="submit">Compare selected</button>
+  <span class="hint">The first selected run (top of the table) is the reference. Click a column title to sort.</span>
+</div>
+<table id="runs" class="list">
+<thead><tr>
+  <th></th><th data-sort="text">Run</th><th data-sort="text">Name</th><th data-sort="text">Date</th>
+  <th data-sort="text">Mode</th><th data-sort="text">Source</th><th data-sort="number">Primaries</th>
+  <th data-sort="text">State</th><th data-sort="number">Events per primary</th>
+  <th data-sort="number">Acceleration factor</th><th data-sort="number">CPU time per primary (s)</th>
+</tr></thead>
+<tbody>
+{% for row in rows %}
+<tr data-id="{{ row.id }}" data-state="{{ row.state }}">
+  <td>{% if row.state == 'done' %}<input type="checkbox" name="run" value="{{ row.id }}">{% endif %}</td>
+  <td><a href="{{ url_for('run_page', run_id=row.id) }}">{{ row.id }}</a></td>
+  {% if row.state == 'unreadable' %}
+  <td colspan="9" class="problem">run document not readable: {{ row.error }}</td>
+  {% else %}
+  <td>{{ row.name }}{% for tag in row.tags %} <span class="tag">{{ tag }}</span>{% endfor %}</td>
+  <td>{{ row.date }}</td>
+  <td>{{ row.mode }}</td>
+  <td>{{ row.preset }}, {{ row.source }}</td>
+  <td class="number" data-value="{{ row.primaries }}">{{ '{:,}'.format(row.primaries) }}</td>
+  <td class="state state-{{ row.state }}">{{ row.state }}{% if row.state == 'running' %} {{ '%.0f' % (100 * (row.progress or 0)) }} %{% endif %}</td>
+  <td class="number" data-value="{{ row.rate if row.rate is not none else '' }}">{% if row.rate is not none %}{{ row.rate|sci(4) }} ± {{ row.error|sci(1) }}{% endif %}</td>
+  <td class="number" data-value="{{ row.alpha if row.alpha is not none else '' }}">{% if row.alpha is not none %}{{ row.alpha|fix(0) }}{% endif %}</td>
+  <td class="number" data-value="{{ row.cpu_per_primary_s if row.cpu_per_primary_s is not none else '' }}">{% if row.cpu_per_primary_s is not none %}{{ row.cpu_per_primary_s|sci(2) }}{% endif %}</td>
+  {% endif %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</form>
+<p class="hint">Events per primary and acceleration factor: all events of the run (its recoil window and
+numbers of interactions). Acceleration factor by the definition of the paper, per primary.</p>
+{% endif %}
+{% endblock %}

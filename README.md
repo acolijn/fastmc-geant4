@@ -12,7 +12,7 @@ to arbitrary detector geometries, to scatters in passive materials and to neutro
 transport kernel with recoil window and several interactions, scatters in
 passive materials, shell binding and Doppler broadening, electron tracking,
 output as HDF5, ROOT or CSV, a plain Geant4 reference mode, an analysis module
-and a web application. 14 automated tests. Neutrons, importance splitting and
+and a dashboard for runs (program `fmc`). 14 automated tests. Neutrons, importance splitting and
 the XLZD-like geometry are not built yet. Documentation: `docs/` (MkDocs).
 
 ## Quick start
@@ -25,8 +25,9 @@ cmake --build build
 cd build && ctest --output-on-failure
 ```
 
-Documentation as a web site: `mkdocs serve`. Web application:
-`streamlit run webapp/app.py`.
+Documentation as a web site: `mkdocs serve`. Dashboard for runs:
+`webapp/start_dashboard.sh` (prints the address to open); the same from the
+command line: `bin/fmc --help`.
 
 Run the example (1000 gammas of 1 MeV in the geometry of the paper):
 
@@ -44,6 +45,7 @@ cd build
 | `spikes` | throw-away technical tests of step 0 |
 | `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
 | `tests`, `analysis` | validation scripts and analysis helpers |
+| `bin/fmc`, `webapp` | run store on the command line, and the dashboard |
 | `docs`, `mkdocs.yml` | documentation (`mkdocs serve`) |
 
 ## Requirements

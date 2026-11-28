@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% set identity = run.identity %}{% set execution = run.execution %}{% set form = run.settings.form %}
+{% block title %}{{ identity.id }} – fastmc{% endblock %}
+{% block content %}
+<h1>Run {{ identity.id }} <small>{{ identity.name }}</small></h1>
+<p class="bar">
+  <span class="state state-{{ execution.state }}" id="run-state" data-id="{{ identity.id }}" data-state="{{ execution.state }}">{{ execution.state }}</span>
+  <span>{{ identity.date }}, {{ identity.user }}</span>
+  {% for tag in identity.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+  <a class="button" href="{{ url_for('new_page', copy=identity.id) }}">New run with these settings</a>
+  <a class="button" href="{{ url_for('api_run', run_id=identity.id) }}">JSON</a>
+</p>
+{% if identity.comment %}<p class="note">{{ identity.comment }}</p>{% endif %}
+
+{% if execution.state in ('queued', 'running') %}
+<p>Progress: <progress id="run-progress" max="1" value="{{ execution.progress or 0 }}"></progress>
+   <span id="run-percent">{{ '%.0f' % (100 * (execution.progress or 0)) }} %</span></p>
+{% endif %}
+{% for job in execution.jobs if job.error %}
+<h2>Job {{ job.job }} failed</h2><pre class="problem">{{ job.error }}</pre>
+{% endfor %}
+
+{% if summary %}
+{% set results = summary.results %}{% set all = results.selections['all'] %}
+<h2>Summary</h2>
+<div class="tiles">
+  <div><span>Events per primary</span><b>{{ all.rate|sci(4) }}</b><i>± {{ all.error|sci(1) }}</i></div>
+  <div><span>Acceleration factor, per primary</span><b>{{ all.alpha|fix(0) }}</b><i>± {{ all.alpha_error|fix(0) }}</i></div>
+  <div><span>Acceleration factor, per kernel call</span><b>{{ all.alpha_call|fix(0) }}</b><i>{% if all.alpha_call is not none %}± {{ all.alpha_call_error|fix(0) }}{% else %}no kernel calls{% endif %}</i></div>
+  <div><span>CPU time per primary</span><b>{{ results.cpu_per_primary_s|sci(2) }} s</b><i>event loop, {{ results.threads }} thread{{ 's' if results.threads > 1 }}</i></div>
+  <div><span>Primaries</span><b>{{ '{:,}'.format(results.primaries) }}</b><i>{{ results.kernel_calls_per_primary|fix(2) }} kernel calls each</i></div>
+  <div><span>Weighted events</span><b>{{ '{:,}'.format(results.events) }}</b><i>mode {{ results.mode }}</i></div>
+</div>
+{% if all.vov is not none and all.vov > 0.1 %}<p class="problem">Variance of the variance above 0.1: the error is not reliable.</p>{% endif %}
+<table class="list">
+<thead><tr><th>Selection</th><th>Events per primary</th><th>Error</th><th>c²</th>
+  <th>Acceleration factor per primary</th><th>per kernel call</th>
+  <th>f (primaries with an event)</th><th>Weight efficiency</th><th>Largest-weight share</th><th>Variance of the variance</th></tr></thead>
+<tbody>
+{% for key, numbers in results.selections.items() %}
+<tr><td>{{ 'all events' if key == 'all' else key ~ (' site' if key == '1' else ' sites') }}</td>
+  <td class="number">{{ numbers.rate|sci(4) }}</td><td class="number">{{ numbers.error|sci(1) }}</td>
+  <td class="number">{{ numbers.c2|fix(1) }}</td>
+  <td class="number">{{ numbers.alpha|fix(0) }} ± {{ numbers.alpha_error|fix(0) }}</td>
+  <td class="number">{{ numbers.alpha_call|fix(0) }}</td>
+  <td class="number">{{ numbers.fraction|sci(3) }}</td>
+  <td class="number">{{ numbers.weight_efficiency|fix(3) }}</td>
+  <td class="number">{{ numbers.largest_share|sci(1) }}</td>
+  <td class="number {{ 'problem' if numbers.vov is not none and numbers.vov > 0.1 }}">{{ numbers.vov|sci(1) }}</td></tr>
+{% endfor %}
+</tbody></table>
+<p class="hint">Acceleration factor α = c²(plain) / c²(run), with c² = N (σ/R)² and c²(plain) = (1 − R)/R for the
+rate R of this run and selection: the ratio of the numbers of primaries that give the same relative error.
+Per kernel call: α divided by the mean number of kernel calls per primary.
+{% if results.classes_not_shown %} Numbers of sites without their own row: {{ results.classes_not_shown|join(', ') }}.{% endif %}</p>
+
+<h2>Figures</h2>
+{% for kind, title in figures %}
+<figure>
+  <figcaption>{{ title }}
+    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf') }}">PDF</a>
+    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv') }}">CSV</a></figcaption>
+  <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png') }}" alt="{{ title }}">
+</figure>
+{% endfor %}
+{% endif %}
+
+<h2>Settings</h2>
+<div class="groups">
+{% for title, keys in groups %}
+<table class="pairs"><caption>{{ title }}</caption>
+{% for key in keys if key in form %}
+<tr><th>{{ labels[key] }}</th><td>{% if form[key] is sameas true %}yes{% elif form[key] is sameas false %}no{% elif form[key] is iterable and form[key] is not string %}{{ form[key]|join(', ') }}{% else %}{{ form[key] }}{% endif %}</td></tr>
+{% endfor %}
+</table>
+{% endfor %}
+<table class="pairs"><caption>Software</caption>
+<tr><th>fastmc git hash</th><td>{{ run.provenance.git_hash or 'not known' }}</td></tr>
+<tr><th>Uncommitted changes</th><td>{{ 'not known' if run.provenance.git_dirty is none else ('yes' if run.provenance.git_dirty else 'no') }}</td></tr>
+<tr><th>fmc interface</th><td>{{ run.provenance.interface }}</td></tr>
+<tr><th>Geant4</th><td>{{ run.provenance.geant4_version or 'not known' }}</td></tr>
+<tr><th>Host</th><td>{{ run.provenance.host }}</td></tr>
+<tr><th>Application</th><td>{{ run.provenance.executable }}</td></tr>
+</table>
+</div>
+<details><summary>Macro that was executed</summary><pre>{{ run.settings.macro }}</pre></details>
+
+<h2>Jobs</h2>
+<table class="list">
+<thead><tr><th>Job</th><th>Where</th><th>Seed</th><th>Primaries</th><th>Batch id</th><th>State</th><th>Started</th><th>Finished</th><th>CPU time (s)</th></tr></thead>
+<tbody>{% for job in execution.jobs %}
+<tr><td>{{ job.job }}</td><td>{{ execution.where }}{% if job.host %}, {{ job.host }}{% endif %}</td><td class="number">{{ job.seed }}</td>
+  <td class="number">{{ '{:,}'.format(job.primaries) }}</td><td>{{ job.batch_id or '' }}</td>
+  <td class="state state-{{ job.state }}">{{ job.state }}</td><td>{{ job.started or '' }}</td><td>{{ job.finished or '' }}</td>
+  <td class="number">{{ job.cpu_seconds|fix(1) }}</td></tr>
+{% endfor %}</tbody></table>
+
+<h2>Files</h2>
+<p class="hint">Folder: {{ run.folder }}</p>
+<table class="list narrow">
+<thead><tr><th>File</th><th>Size</th></tr></thead>
+<tbody>{% for file in run.files %}
+<tr><td><a href="{{ url_for('run_file', run_id=identity.id, name=file.name) }}">{{ file.name }}</a></td><td class="number">{{ file.bytes|size }}</td></tr>
+{% endfor %}</tbody></table>
+
+{% if execution.state not in ('queued', 'running') %}
+<form method="post" action="{{ url_for('delete_run', run_id=identity.id) }}" data-confirm="Delete run {{ identity.id }} with all its files? This cannot be undone.">
+  <p><button type="submit" class="danger">Delete this run</button></p>
+</form>
+{% endif %}
+{% endblock %}
