@@ -38,4 +38,9 @@ Each step is closed by an automated test.
 | `step5d_dashboard` | 5d | run from the dashboard equals the macro of `run.json` run by hand; copy of a run; unique run numbers; pages and routes, token; pages equal `fmc summary` and `fmc figure`; Compare from summary files equals Compare from event files; stores and their check; conversion of old run folders |
 | `step5c_electrons` | 5c | kernel with electrons followed against plain Geant4 with real deposits at 2.6 MeV; identity with the option off |
 | `step6_passive` | 6 | shielded geometry: kernel with passive scatters against plain Geant4; pure kernel lower; no double counting with thick PTFE |
+| `step6g_guards` | F1 | guards against silent wrong results: window margin, general gamma process, two runs, fiducial solid in passive material, unsupported Rayleigh model |
+| `step6s_start` | F2 | start rule: Co-60 as radioactive ion against its two gamma lines; primaries counted per decay |
+| `step6c_companions` | F5, F6 | companions: Co-60 in the steel against plain Geant4 with real deposits; electrons from passive materials; veto threshold |
+| `step9_framework` | F7, F8, F9 | analysis volume smaller than the sampling volume; preset cryostat with neutrons and gammas; source spectrum from a file |
+| `step7_neutron` | 7 (F3, F4) | neutrons: attenuation, matched and realistic comparison with plain Geant4 in a large fiducial volume, forced elastic scattering, follow-out in the shielded geometry |
 | `step6r_rayleigh` | Rayleigh option | kernel with Rayleigh scattering against plain Geant4 with Rayleigh scattering: chord close to the surface, large fiducial volume, shielded geometry |

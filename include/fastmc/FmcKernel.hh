@@ -6,12 +6,16 @@
 #include "G4ThreeVector.hh"
 
 #include <cfloat>
+#include <functional>
 #include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 class FmcGammaPhysics;
+class FmcNeutronPhysics;
 class FmcRayTracer;
+class G4ParticleDefinition;
 class G4DynamicParticle;
 class G4Material;
 class G4MaterialCutsCouple;
@@ -20,11 +24,24 @@ class G4VEmModel;
 /// One energy deposit in the fiducial volume.
 struct FmcSite
 {
-  enum class Process { Compton, Absorption, Pair };
+  enum class Process { Compton, Absorption, Pair, Other };
+
+  /// A particle made at the site that Geant4 follows (neutron interactions:
+  /// gammas, electrons, further neutrons).
+  struct Secondary
+  {
+    const G4ParticleDefinition* definition = nullptr;
+    double energy = 0.;
+    G4ThreeVector direction;
+  };
 
   G4ThreeVector position;
   double deposit = 0.;
+  /// The part of deposit that is the recoil of a nucleus (Z > 2).
+  double depositNR = 0.;
   Process process = Process::Compton;
+  std::string name;  ///< process name if process is Other (neutrons)
+  std::vector<Secondary> secondaries;
 
   /// The charged particles made at the site, for the option that hands them
   /// to Geant4 (step 5c). Kinetic energies; 0 = none. deposit - electronEnergy
@@ -48,12 +65,22 @@ struct FmcEvent
   int nRayleigh = 0;  ///< Rayleigh scatters on the path of the photon (option)
   std::vector<FmcSite> sites;
 
+  /// With the follow-out option: the particle after the last interaction, at
+  /// the point where it leaves the active volume. p4 is then the probability
+  /// to reach that point without interaction; Geant4 follows it from there.
+  bool hasExit = false;
+  const G4ParticleDefinition* exitParticle = nullptr;
+  G4ThreeVector exitPosition;
+  G4ThreeVector exitDirection;
+  double exitEnergy = 0.;
+
   void Clear()
   {
     weight = 0.;
     p1 = p2 = p3 = p4 = 1.;
     nRayleigh = 0;
     sites.clear();
+    hasExit = false;
   }
 
   double Deposit() const
@@ -118,6 +145,39 @@ class FmcKernel
     /// method of the paper). Needs a physics list with Rayleigh scattering.
     void SetRayleigh(bool use) { fRayleigh = use; }
 
+    /// Number of calls that gave no event because a ray did not reach the
+    /// world boundary (navigator stuck: overlap or tangent surface). Reset on reading.
+    long TakeIncompleteRays()
+    {
+      const long n = fIncompleteRays;
+      fIncompleteRays = 0;
+      return n;
+    }
+
+    /// Follow-out: after the last interaction the particle is not weighted
+    /// out of the whole geometry along a straight line; p4 is taken up to the
+    /// point where it leaves the active volume it is in, and that point,
+    /// direction and energy are returned in the event for Geant4 to go on.
+    void SetFollowOut(bool use) { fFollowOut = use; }
+
+    /// Neutrons: physics of this thread (not owned), options.
+    void SetNeutronPhysics(FmcNeutronPhysics* physics) { fNeutron = physics; }
+    void SetNeutronOptions(bool secondaries, bool forceElastic)
+    {
+      fNeutronSecondaries = secondaries;
+      fForceElastic = forceElastic;
+    }
+
+    /// Makes one weighted event for a neutron with exactly nScatter
+    /// interactions in the fiducial volume. No recoil window: the recoil
+    /// energy is stored and selected in the analysis. The process of each
+    /// interaction is chosen in proportion to the cross-sections and its final
+    /// state is sampled by Geant4. p3 is 1, or with forceElastic the product
+    /// of the elastic fractions. An interaction that leaves no neutron ends
+    /// the chain: it gives an event only as the last one.
+    bool RunNeutron(double energy, const G4ThreeVector& position, const G4ThreeVector& direction,
+                    double walkerWeight, int nScatter, FmcEvent& event);
+
     /// Makes one weighted event for a gamma with exactly nScatter interactions
     /// in the fiducial volume. Returns false, and no event, if the ray does
     /// not cross the fiducial volume or if no accepted event is possible.
@@ -135,7 +195,12 @@ class FmcKernel
     /// Forces the next interaction on the fiducial part of fRay beyond the
     /// distance from. Returns its probability (0 = not possible), and the
     /// segment and the distance along the ray of the interaction point.
-    double ForceInteraction(double energy, double from, std::size_t& segment, double& distance);
+    double ForceInteraction(const std::function<double(const G4Material*)>& mu, double from,
+                            std::size_t& segment, double& distance);
+
+    /// p4 and, with follow-out, the exit point of the particle on fRay.
+    void Escape(const std::function<double(const G4Material*)>& mu, double energy,
+                const G4ParticleDefinition* particle, FmcEvent& event);
 
     /// Traces the path of a photon into fRay: a straight ray, or with the
     /// Rayleigh option a broken line.
@@ -150,6 +215,11 @@ class FmcKernel
     double fEMin = 0.;
     double fEMax = DBL_MAX;
     bool fRayleigh = false;
+    bool fFollowOut = false;
+    FmcNeutronPhysics* fNeutron = nullptr;
+    bool fNeutronSecondaries = true;
+    bool fForceElastic = false;
+    long fIncompleteRays = 0;
     FmcRay fRay;
     FmcRay fNext;
     std::vector<Piece> fPieces;

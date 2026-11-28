@@ -208,7 +208,55 @@ FmcMessenger::FmcMessenger()
                                  "gamma: sites are the interactions of the primary gamma. "
                                  "deposits: real energy deposits, clustered.",
                                  "mode");
-  fAnalogModeCmd->SetCandidates("gamma deposits");
+  fAnalogModeCmd->SetCandidates("gamma deposits neutron");
+
+  fNeutronSecondariesCmd =
+    std::make_unique<G4UIcmdWithABool>("/fastmc/neutron/secondaries", this);
+  fNeutronSecondariesCmd->SetGuidance(
+    "Gammas, electrons and further neutrons of a forced neutron interaction are followed by "
+    "Geant4. false: dropped.");
+  fNeutronSecondariesCmd->SetParameterName("use", true);
+  fNeutronSecondariesCmd->SetDefaultValue(true);
+  fNeutronSecondariesCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+  fNeutronForceElasticCmd =
+    std::make_unique<G4UIcmdWithABool>("/fastmc/neutron/forceElastic", this);
+  fNeutronForceElasticCmd->SetGuidance(
+    "Every forced neutron interaction is elastic; the elastic fraction is the weight p3.");
+  fNeutronForceElasticCmd->SetParameterName("use", true);
+  fNeutronForceElasticCmd->SetDefaultValue(true);
+  fNeutronForceElasticCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+  fNeutronMinEnergyCmd = LengthsCommand("/fastmc/neutron/minEnergy", this,
+                                        "No kernel call for a neutron below this energy.",
+                                        {"energy"});
+  fFollowOutCmd = StringCommand("/fastmc/followOut", this,
+                                "Particle after the last forced interaction followed by Geant4 "
+                                "from the exit of the active volume: none, neutron, all.",
+                                "which");
+  fFollowOutCmd->SetCandidates("none neutron all");
+
+  fCompanionsCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/companions", this);
+  fCompanionsCmd->SetGuidance(
+    "Every particle of the event is followed by Geant4 into the active volumes; its deposits "
+    "veto the kernel events of the other particles or are added to them as sites.");
+  fCompanionsCmd->SetParameterName("use", true);
+  fCompanionsCmd->SetDefaultValue(true);
+  fCompanionsCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+  fClusterSitesCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/clusterSites", this);
+  fClusterSitesCmd->SetGuidance(
+    "Cluster the sites of every kernel event with /fastmc/analog/clusterRadius.");
+  fClusterSitesCmd->SetParameterName("use", true);
+  fClusterSitesCmd->SetDefaultValue(true);
+  fClusterSitesCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+  fCompanionWindowCmd = LengthsCommand("/fastmc/companionWindow", this,
+                                       "Deposits of followed particles count for an event only "
+                                       "within this time of it.",
+                                       {"time"});
+  fVetoThresholdCmd = StringCommand("/fastmc/vetoThreshold", this,
+                                    "Energy in an active volume outside the fiducial volume "
+                                    "that vetoes an event: E unit [logical volume name].",
+                                    "value");
   fAnalogRadiusCmd = LengthsCommand("/fastmc/analog/clusterRadius", this,
                                     "Deposits closer than this radius form one site.", {"radius"});
 
@@ -289,6 +337,41 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fAnalogModeCmd.get()) {
     config.analogGammaMode = (value == "gamma");
+    config.analogNeutronMode = (value == "neutron");
+  }
+  else if (command == fNeutronSecondariesCmd.get()) {
+    config.neutronSecondaries = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fNeutronForceElasticCmd.get()) {
+    config.neutronForceElastic = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fNeutronMinEnergyCmd.get()) {
+    config.neutronMinEnergy = ReadLengths(value, 1)[0];
+  }
+  else if (command == fFollowOutCmd.get()) {
+    config.followOut = value;
+  }
+  else if (command == fClusterSitesCmd.get()) {
+    config.clusterSites = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fCompanionsCmd.get()) {
+    config.companions = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fCompanionWindowCmd.get()) {
+    config.companionWindow = ReadLengths(value, 1)[0];
+  }
+  else if (command == fVetoThresholdCmd.get()) {
+    std::istringstream arguments(value);
+    double energy = 0.;
+    G4String unit = "keV", volume;
+    arguments >> energy >> unit >> volume;
+    energy *= G4UIcommand::ValueOf(unit);
+    if (volume.empty()) {
+      config.vetoThreshold = energy;
+    }
+    else {
+      config.vetoThresholds[volume] = energy;
+    }
   }
   else if (command == fAnalogRadiusCmd.get()) {
     config.analogClusterRadius = ReadLengths(value, 1)[0];

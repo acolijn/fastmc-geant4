@@ -4,7 +4,9 @@
 #include "fastmc/FmcKernel.hh"
 #include "fastmc/FmcRayTracer.hh"
 
+#include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 class FmcFiducial;
@@ -64,7 +66,9 @@ class FmcAnalogScorer
     std::unique_ptr<FmcFiducial> fFiducial;
     FmcVolumeRules fRules;
     bool fInitialised = false;
+    int fRunId = -1;
     bool fOutside = false;  // the event cannot pass any more
+    std::map<std::string, double> fOutsideEnergy;  // per volume, outside the fiducial volume
     double fDeposit = 0.;  // summed deposit in the fiducial volume
     FmcEvent fEvent;
 };

@@ -48,6 +48,7 @@ struct FmcRunInfo
   long primaries = 0;
   long kernelCalls = 0;
   long weightedEvents = 0;
+  long incompleteRays = 0;  ///< kernel calls without event: a ray did not reach the world boundary
   double wallSeconds = 0.;
   std::map<std::string, std::string> settings;  ///< macro command -> value
 };
@@ -96,16 +97,40 @@ class FmcOutput
     /// adds a real energy deposit (veto: energy in an active volume outside
     /// the fiducial volume); FlushThread() writes the events of a thread, at
     /// the start of its next primary. Close() writes all.
-    long Defer(const FmcRecord& record, const std::vector<FmcSite>& localSites, int thread);
-    void SetDeferredPath(long handle, const std::vector<FmcPathStep>& path);
-    void AddDeposit(long handle, const G4ThreeVector& position, double deposit, bool veto);
+    /// walker, startIndex and time identify the kernel call for the companions.
+    long Defer(const FmcRecord& record, const std::vector<FmcSite>& localSites, int thread,
+               long walker = -1, int startIndex = 0, double time = 0.);
+
+    /// Companions. A deposit in an active volume by a particle that Geant4
+    /// follows for the whole event. ancestry: the walkers it descends from,
+    /// each with the number of start points that walker had when the line
+    /// branched off (the largest number for the walker itself after its last
+    /// start). The deposit belongs to the kernel event of walker w, start
+    /// index k, as a companion unless its ancestry holds (w, b) with b > k:
+    /// then it is another fate of the same particle, which the kernel event
+    /// replaces.
+    struct CompanionDeposit
+    {
+      G4ThreeVector position;
+      double deposit = 0.;
+      bool nuclearRecoil = false;
+      bool outside = false;  ///< outside the fiducial volume
+      double time = 0.;
+      std::string volume;
+      std::vector<std::pair<long, int>> ancestry;
+    };
+    void AddCompanionDeposit(int thread, const CompanionDeposit& deposit);
+    void SetDeferredPath(long handle, const std::vector<FmcPathStep>& path, bool tracked = true);
+    void AddDeposit(long handle, const G4ThreeVector& position, double deposit, bool veto,
+                    bool nuclearRecoil = false, double time = 0.,
+                    const std::string& volume = std::string());
     void FlushThread(int thread);
 
     /// One primary processed (with or without event). mode: kernel,
     /// analog-gamma or analog-deposits.
     void CountPrimary(const char* mode);
     /// One kernel call.
-    void Count(bool eventMade);
+    void Count(bool eventMade, long incompleteRays = 0);
     void Close();
 
   private:
@@ -122,8 +147,14 @@ class FmcOutput
       FmcEvent event;
       std::vector<FmcSite> sites;  // local deposits, then the deposits from Geant4
       std::vector<FmcPathStep> path;
-      bool veto = false;
+      std::size_t nLocal = 0;  // number of local sites; more means deposits from Geant4
+      bool tracked = false;  // particles of the event were handed to Geant4
+      long walker = -1;
+      int startIndex = 0;
+      double time = 0.;
+      std::map<std::string, double> outside;  // energy outside the fiducial volume, per volume
     };
+    std::map<int, std::vector<CompanionDeposit>> fCompanions;  // per thread, of the current event
     std::map<long, Deferred> fDeferred;
     long fNextHandle = 0;
 

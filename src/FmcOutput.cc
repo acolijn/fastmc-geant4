@@ -7,6 +7,7 @@
 #include "G4SystemOfUnits.hh"
 #include "G4ios.hh"
 
+#include <cmath>
 #include <sstream>
 
 namespace
@@ -32,6 +33,18 @@ std::map<std::string, std::string> Settings()
   s["/fastmc/gamma/scatteringFunction"] = config.scatteringFunction ? "true" : "false";
   s["/fastmc/gamma/doppler"] = config.doppler ? "true" : "false";
   s["/fastmc/gamma/rayleigh"] = config.rayleigh ? "true" : "false";
+  s["/fastmc/neutron/minEnergy"] = Number(config.neutronMinEnergy / keV) + " keV";
+  s["/fastmc/neutron/secondaries"] = config.neutronSecondaries ? "true" : "false";
+  s["/fastmc/neutron/forceElastic"] = config.neutronForceElastic ? "true" : "false";
+  s["/fastmc/followOut"] = config.followOut;
+  s["/fastmc/clusterSites"] = config.clusterSites ? "true" : "false";
+  s["/fastmc/companions"] = config.companions ? "true" : "false";
+  s["/fastmc/companionWindow"] = Number(config.companionWindow / ms) + " ms";
+  std::string thresholds = Number(config.vetoThreshold / keV) + " keV";
+  for (const auto& [volume, value] : config.vetoThresholds) {
+    thresholds += "; " + volume + " " + Number(value / keV) + " keV";
+  }
+  s["/fastmc/vetoThreshold"] = thresholds;
   std::string list;
   for (int n : config.nScatter) list += (list.empty() ? "" : " ") + std::to_string(n);
   s["/fastmc/nscatter"] = list;
@@ -65,7 +78,8 @@ std::map<std::string, std::string> Settings()
       break;
   }
   s["/fastmc/analog/enable"] = config.analogEnabled ? "true" : "false";
-  s["/fastmc/analog/mode"] = config.analogGammaMode ? "gamma" : "deposits";
+  s["/fastmc/analog/mode"] =
+    config.analogGammaMode ? "gamma" : (config.analogNeutronMode ? "neutron" : "deposits");
   s["/fastmc/analog/clusterRadius"] = Number(config.analogClusterRadius / mm) + " mm";
   s["/fastmc/gamma/trackElectrons"] = config.trackElectrons ? "true" : "false";
   s["/fastmc/gamma/electronThreshold"] = Number(config.electronThreshold / keV) + " keV";
@@ -108,16 +122,37 @@ void FmcOutput::CountPrimary(const char* mode)
   ++fInfo.primaries;
 }
 
-void FmcOutput::Count(bool eventMade)
+void FmcOutput::Count(bool eventMade, long incompleteRays)
 {
   G4AutoLock lock(&gOutputMutex);
   ++fInfo.kernelCalls;
   if (eventMade) ++fInfo.weightedEvents;
+  fInfo.incompleteRays += incompleteRays;
+  // Many incomplete rays mean a geometry problem: the result would be wrong.
+  if (fInfo.incompleteRays > 100 && fInfo.incompleteRays * 100 > fInfo.kernelCalls) {
+    G4Exception("FmcOutput::Count", "fastmc050", FatalException,
+                "More than 1 % of the kernel calls had a ray that did not reach the world "
+                "boundary. Check the geometry for overlaps (/geometry/test/run).");
+  }
 }
 
 void FmcOutput::Write(const FmcRecord& record)
 {
   G4AutoLock lock(&gOutputMutex);
+  const auto& config = FmcConfig::Instance();
+  if (config.clusterSites && record.event != nullptr && record.event->sites.size() > 1) {
+    // Sites as a detector sees them. The process names are kept if no two
+    // interactions were merged.
+    FmcEvent clustered = *record.event;
+    FmcAnalogScorer::Cluster(clustered.sites, config.analogClusterRadius);
+    if (clustered.sites.size() != record.event->sites.size()) {
+      FmcRecord copy = record;
+      copy.event = &clustered;
+      copy.siteLabel = "edep";
+      WriteLocked(copy);
+      return;
+    }
+  }
   WriteLocked(record);
 }
 
@@ -128,37 +163,54 @@ void FmcOutput::WriteLocked(const FmcRecord& record)
   fWriter->Write(fEventIndex++, record);
 }
 
-long FmcOutput::Defer(const FmcRecord& record, const std::vector<FmcSite>& localSites, int thread)
+long FmcOutput::Defer(const FmcRecord& record, const std::vector<FmcSite>& localSites, int thread,
+                      long walker, int startIndex, double time)
 {
   G4AutoLock lock(&gOutputMutex);
   const long handle = fNextHandle++;
   auto& deferred = fDeferred[handle];
   deferred.thread = thread;
+  deferred.walker = walker;
+  deferred.startIndex = startIndex;
+  deferred.time = time;
   deferred.record = record;
   deferred.event = *record.event;
   deferred.sites = localSites;
+  deferred.nLocal = localSites.size();
   return handle;
 }
 
-void FmcOutput::SetDeferredPath(long handle, const std::vector<FmcPathStep>& path)
-{
-  G4AutoLock lock(&gOutputMutex);
-  const auto found = fDeferred.find(handle);
-  if (found != fDeferred.end()) found->second.path = path;
-}
-
-void FmcOutput::AddDeposit(long handle, const G4ThreeVector& position, double deposit, bool veto)
+void FmcOutput::SetDeferredPath(long handle, const std::vector<FmcPathStep>& path, bool tracked)
 {
   G4AutoLock lock(&gOutputMutex);
   const auto found = fDeferred.find(handle);
   if (found == fDeferred.end()) return;
+  found->second.path = path;
+  found->second.tracked = tracked;
+}
+
+void FmcOutput::AddCompanionDeposit(int thread, const CompanionDeposit& deposit)
+{
+  G4AutoLock lock(&gOutputMutex);
+  fCompanions[thread].push_back(deposit);
+}
+
+void FmcOutput::AddDeposit(long handle, const G4ThreeVector& position, double deposit, bool veto,
+                           bool nuclearRecoil, double time, const std::string& volume)
+{
+  G4AutoLock lock(&gOutputMutex);
+  const auto found = fDeferred.find(handle);
+  if (found == fDeferred.end()) return;
+  // Only what comes within the time window of the event is seen with it.
+  if (std::abs(time - found->second.time) > FmcConfig::Instance().companionWindow) return;
   if (veto) {
-    found->second.veto = true;
+    found->second.outside[volume] += deposit;
     return;
   }
   FmcSite site;
   site.position = position;
   site.deposit = deposit;
+  site.depositNR = nuclearRecoil ? deposit : 0.;
   found->second.sites.push_back(site);
 }
 
@@ -172,22 +224,70 @@ void FmcOutput::FlushThread(int thread)
       ++it;
       continue;
     }
-    if (!deferred.veto) {
-      // Sites as a detector sees them: local deposits and Geant4 deposits, clustered.
-      deferred.record.depositKernel = deferred.event.Deposit();
-      deferred.event.sites = deferred.sites;
-      FmcAnalogScorer::Cluster(deferred.event.sites, config.analogClusterRadius);
+    // Companions: deposits of the other particles of the event.
+    if (deferred.walker >= 0) {
+      const auto companions = fCompanions.find(deferred.thread);
+      if (companions != fCompanions.end()) {
+        for (const auto& deposit : companions->second) {
+          bool sameParticle = false;
+          for (const auto& [walker, branch] : deposit.ancestry) {
+            if (walker == deferred.walker && branch > deferred.startIndex) sameParticle = true;
+          }
+          if (sameParticle) continue;
+          if (std::abs(deposit.time - deferred.time) > config.companionWindow) continue;
+          if (deposit.outside) {
+            deferred.outside[deposit.volume] += deposit.deposit;
+          }
+          else {
+            FmcSite site;
+            site.position = deposit.position;
+            site.deposit = deposit.deposit;
+            site.depositNR = deposit.nuclearRecoil ? deposit.deposit : 0.;
+            deferred.sites.push_back(site);
+          }
+        }
+      }
+    }
+    // Veto: energy in an active volume outside the fiducial volume above the threshold.
+    bool veto = false;
+    for (const auto& [volume, energy] : deferred.outside) {
+      const auto threshold = config.vetoThresholds.find(volume);
+      const double limit =
+        threshold != config.vetoThresholds.end() ? threshold->second : config.vetoThreshold;
+      if (energy > limit) veto = true;
+    }
+    if (!veto) {
+      const bool fromGeant4 = deferred.tracked || deferred.sites.size() != deferred.nLocal;
+      if (fromGeant4) {
+        // Sites as a detector sees them: local deposits and Geant4 deposits, clustered.
+        deferred.record.depositKernel = deferred.event.Deposit();
+        deferred.event.sites = deferred.sites;
+        FmcAnalogScorer::Cluster(deferred.event.sites, config.analogClusterRadius);
+        deferred.record.siteLabel = "edep";
+      }
+      else if (config.clusterSites && deferred.event.sites.size() > 1) {
+        // As the kernel made it (kept only for the companions), clustered on request.
+        const std::size_t before = deferred.event.sites.size();
+        FmcAnalogScorer::Cluster(deferred.event.sites, config.analogClusterRadius);
+        if (deferred.event.sites.size() != before) deferred.record.siteLabel = "edep";
+      }
       const double deposit = deferred.event.Deposit();
       if (deposit >= config.windowMin && deposit <= config.windowMax
           && !deferred.event.sites.empty()) {
         deferred.record.event = &deferred.event;
         deferred.record.path = &deferred.path;
-        deferred.record.tracked = true;
-        deferred.record.siteLabel = "edep";
+        deferred.record.tracked = fromGeant4;
         WriteLocked(deferred.record);
       }
     }
     it = fDeferred.erase(it);
+  }
+  // The companion deposits of the finished event(s).
+  if (thread >= -1) {
+    fCompanions.erase(thread);
+  }
+  else {
+    fCompanions.clear();
   }
 }
 
@@ -208,4 +308,9 @@ void FmcOutput::CloseLocked()
   fWriter.reset();
   G4cout << "fastmc: " << fInfo.primaries << " primaries, " << fInfo.kernelCalls
          << " kernel calls, " << fEventIndex << " weighted events; file " << fName << G4endl;
+  if (fInfo.incompleteRays > 0) {
+    G4cout << "fastmc: WARNING " << fInfo.incompleteRays
+           << " kernel calls gave no event because a ray did not reach the world boundary "
+              "(geometry overlap or tangent surface)." << G4endl;
+  }
 }

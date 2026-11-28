@@ -3,6 +3,7 @@
 #include "fastmc/FmcConfig.hh"
 
 #include "G4EmCalculator.hh"
+#include "G4EmParameters.hh"
 #include "G4Exception.hh"
 #include "G4Gamma.hh"
 #include "G4Material.hh"
@@ -35,9 +36,18 @@ FmcGammaPhysics& FmcGammaPhysics::Instance()
 
 void FmcGammaPhysics::Build(Source source)
 {
+  // The general gamma process hides the processes phot, compt, conv and Rayl:
+  // their tables cannot be asked for by name, and the values of the models
+  // differ from those of the tracking by 1 to 3 %.
+  if (G4EmParameters::Instance()->GeneralProcessActive()) {
+    G4Exception("FmcGammaPhysics::Build", "fastmc003", FatalException,
+                "The general gamma process is active. fastmc needs the separate gamma processes: "
+                "give /process/em/UseGeneralProcess false before /run/initialize.");
+  }
   fSource = source;
   fLogEnergy.clear();
   fTables.clear();
+  fCompton.clear();
 
   const G4int n = static_cast<G4int>(std::ceil((kLogMax - kLogMin) * kPerDecade)) + 1;
   for (G4int i = 0; i < n; ++i) fLogEnergy.push_back(kLogMin + static_cast<G4double>(i) / kPerDecade);
@@ -71,8 +81,8 @@ void FmcGammaPhysics::Build(Source source)
     table.conv.reserve(n);
     table.rayl.reserve(n);
     // The value Geant4 uses in tracking (its own tables, where the process
-    // has them), so that kernel and tracking attenuate identically. For a
-    // material that is not in the geometry there is no table: model value.
+    // has them), so that kernel and tracking attenuate identically. Where the
+    // table has no value (below a threshold) the model is asked.
     bool inGeometry = false;
     const auto* couples = G4ProductionCutsTable::GetProductionCutsTable();
     for (std::size_t i = 0; i < couples->GetTableSize(); ++i) {
@@ -80,8 +90,11 @@ void FmcGammaPhysics::Build(Source source)
       if (couple->GetMaterial() == material && couple->IsUsed()) inGeometry = true;
     }
     auto crossSection = [&](G4double energy, const char* process) {
-      G4double value =
-        inGeometry ? calculator.GetCrossSectionPerVolume(energy, gamma, process, material) : 0.;
+      // A material that is not in the geometry is never on a ray: no table.
+      // (Asking a model for it can fail in a worker thread: Penelope reads
+      // its data for a new element only in the master thread.)
+      if (!inGeometry) return 0.;
+      G4double value = calculator.GetCrossSectionPerVolume(energy, gamma, process, material);
       if (value <= 0.) {
         value = calculator.ComputeCrossSectionPerVolume(energy, gamma, process, material);
       }
@@ -93,6 +106,15 @@ void FmcGammaPhysics::Build(Source source)
       table.compt.push_back(crossSection(energy, "compt"));
       table.conv.push_back(crossSection(energy, "conv"));
       table.rayl.push_back(crossSection(energy, "Rayl"));
+    }
+    // A material of the geometry must have the Compton table of the tracking.
+    if (inGeometry
+        && calculator.GetCrossSectionPerVolume(1. * MeV, gamma, "compt", material) <= 0.
+        && calculator.ComputeCrossSectionPerVolume(1. * MeV, gamma, "compt", material) > 0.) {
+      G4ExceptionDescription message;
+      message << "No Compton table of the tracking for material " << material->GetName()
+              << ". fastmc needs the gamma processes phot, compt, conv of the physics list.";
+      G4Exception("FmcGammaPhysics::Build", "fastmc004", FatalException, message);
     }
   }
   fBuilt = true;

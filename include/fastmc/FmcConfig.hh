@@ -6,8 +6,11 @@
 /// The values are set on the master thread through the macro commands of
 /// FmcMessenger before the run starts, and are read-only during the run.
 #include "G4String.hh"
+#include "G4SystemOfUnits.hh"
 #include "G4ThreeVector.hh"
 
+#include <map>
+#include <string>
 #include <vector>
 
 class FmcConfig
@@ -72,6 +75,45 @@ class FmcConfig
 
     /// Rayleigh scattering followed on the photon path of the kernel.
     bool rayleigh = false;
+
+    /// Neutrons. Below neutronMinEnergy the kernel is not called for a neutron
+    /// (it cannot make a recoil of interest); Geant4 still follows it.
+    double neutronMinEnergy = 10. * CLHEP::keV;
+    /// Gammas, electrons and further neutrons of a forced neutron interaction
+    /// are handed to Geant4. false: they are dropped (matched comparisons).
+    bool neutronSecondaries = true;
+    /// Every forced interaction is elastic, with the elastic fraction as weight p3.
+    bool neutronForceElastic = false;
+
+    /// Follow-out: the particle after the last forced interaction is followed
+    /// by Geant4 from the point where it leaves the active volume; a later
+    /// deposit in an active volume vetoes the event or adds a site.
+    /// none, neutron (default), all.
+    G4String followOut = "neutron";
+
+    /// Plain Geant4 reference: sites are the interactions of the primary neutron.
+    bool analogNeutronMode = false;
+
+    /// Companions: every particle of the event is also followed by Geant4
+    /// into the active volumes. What it deposits there vetoes the kernel
+    /// events of the other particles of the event (outside the fiducial
+    /// volume) or is added to them as a site (inside), if it comes within
+    /// companionWindow of the event.
+    bool companions = false;
+    double companionWindow = 1. * CLHEP::ms;
+
+    /// Energy in an active volume outside the fiducial volume vetoes an event
+    /// if the sum in that volume is above the threshold. Applies to the
+    /// deposits of particles followed by Geant4. Default for all volumes, and
+    /// values per logical volume name.
+    double vetoThreshold = 0.;
+    std::map<std::string, double> vetoThresholds;
+
+    /// The sites of every kernel event are clustered with analogClusterRadius,
+    /// as the deposits of plain Geant4 are: two interactions closer than the
+    /// radius are one site. Default false: one site per forced interaction.
+    /// Events with deposits from Geant4 are always clustered.
+    bool clusterSites = false;
 
     /// Electrons above electronThreshold (and all positrons) made at the forced
     /// interactions are handed to Geant4 as real tracks (step 5c). With the

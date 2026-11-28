@@ -23,6 +23,9 @@ nav:
   - The kernel: kernel.md
   - Passive scatters and electron tracking: passive.md
   - Rayleigh scattering: rayleigh.md
+  - Neutrons: neutrons.md
+  - Sources and start rule: sources.md
+  - Companions, veto, selection volume: companions.md
   - Output files: output.md
   - Plain Geant4 reference and analysis: analysis.md
   - Paper analysis: paper_analysis.md

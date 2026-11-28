@@ -65,6 +65,14 @@ low-energy electromagnetic physics (Livermore or `option4`).
 | `/fastmc/passiveSecondaries <bool>` | true | also for gammas made by secondaries there |
 | `/fastmc/gamma/doppler <bool>` | false | shell binding and Doppler broadening |
 | `/fastmc/gamma/rayleigh <bool>` | false | Rayleigh scattering followed on the photon path ([Rayleigh scattering](rayleigh.md)) |
+| `/fastmc/neutron/minEnergy E unit` | 10 keV | no kernel call for neutrons below E ([Neutrons](neutrons.md)) |
+| `/fastmc/neutron/secondaries <bool>` | true | particles of a forced neutron interaction followed by Geant4 |
+| `/fastmc/neutron/forceElastic <bool>` | false | forced neutron interactions elastic, with weight |
+| `/fastmc/followOut none\|neutron\|all` | neutron | particle after the last interaction followed by Geant4 |
+| `/fastmc/companions <bool>` | false | the other particles of the event veto or add sites ([Companions](companions.md)) |
+| `/fastmc/companionWindow t unit` | 1 ms | time window for companions and followed particles |
+| `/fastmc/vetoThreshold E unit [volume]` | 0 | energy outside the FV that vetoes, for all volumes or one (followed particles only) |
+| `/fastmc/clusterSites <bool>` | false | sites of kernel events clustered as plain Geant4 deposits |
 | `/fastmc/gamma/trackElectrons <bool>` | false | electrons above the threshold, and positrons, followed by Geant4 |
 | `/fastmc/gamma/electronThreshold E unit` | 200 keV | |
 | `/fastmc/windowMargin E unit` | 0 | extra sampling range above Emax with electron tracking |

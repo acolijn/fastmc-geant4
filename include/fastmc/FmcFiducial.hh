@@ -47,7 +47,6 @@ class FmcFiducial
     const G4VSolid* fSolid;
     G4RotationMatrix fToLocal;  // inverse of the placement rotation
     G4ThreeVector fPosition;
-    std::unique_ptr<G4VSolid> fOwned;  // solid built from the macro commands
 };
 
 #endif

@@ -5,6 +5,7 @@
 
 #include "G4String.hh"
 #include "G4ThreeVector.hh"
+#include "G4TouchableHandle.hh"
 
 #include <cfloat>
 #include <memory>
@@ -55,6 +56,9 @@ class FmcRayTracer
                double maxDistance = DBL_MAX);
 
     FmcVolumeClass Classify(const G4LogicalVolume* volume);
+
+    /// Touchable of the point, for a scratch track there (neutron final states).
+    G4TouchableHandle TouchableAt(const G4ThreeVector& point, const G4ThreeVector& direction);
 
     const FmcFiducial* Fiducial() const { return fFiducial; }
 

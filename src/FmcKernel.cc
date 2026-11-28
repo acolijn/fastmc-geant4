@@ -1,6 +1,7 @@
 #include "fastmc/FmcKernel.hh"
 
 #include "fastmc/FmcGammaPhysics.hh"
+#include "fastmc/FmcNeutronPhysics.hh"
 #include "fastmc/FmcRayTracer.hh"
 
 #include "G4AtomicShells.hh"
@@ -11,6 +12,7 @@
 #include "G4LossTableManager.hh"
 #include "G4Material.hh"
 #include "G4MaterialCutsCouple.hh"
+#include "G4Neutron.hh"
 #include "G4PhysicalConstants.hh"
 #include "G4ProductionCutsTable.hh"
 #include "G4VEmAngularDistribution.hh"
@@ -39,7 +41,7 @@ void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& di
                           double energy)
 {
   fTracer.Trace(position, direction, fRay);
-  if (!fRayleigh) return;
+  if (!fRayleigh || !fRay.complete) return;
 
   // Rayleigh scattering is independent of the other processes: its place is
   // drawn from its own attenuation coefficient, as in an analog simulation.
@@ -85,7 +87,8 @@ void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& di
       interval.end += at;
       fRay.fiducial.push_back(interval);
     }
-    fRay.complete = fNext.complete;
+    fRay.complete = fRay.complete && fNext.complete;
+    if (!fRay.complete) return;
   }
 }
 
@@ -99,10 +102,18 @@ G4ThreeVector FmcKernel::SampleRayleigh(const G4Material* material, double energ
         fRayleighModel = process->EmModel(0);
       }
     }
-    if (fRayleighModel == nullptr || fRayleighModel->GetAngularDistribution() == nullptr) {
+    if (fRayleighModel == nullptr) {
       G4Exception("FmcKernel::SampleRayleigh", "fastmc011", FatalException,
                   "/fastmc/gamma/rayleigh needs a physics list with Rayleigh scattering "
                   "(process Rayl; with /process/em/UseGeneralProcess false).");
+    }
+    else if (fRayleighModel->GetAngularDistribution() == nullptr) {
+      G4ExceptionDescription message;
+      message << "/fastmc/gamma/rayleigh: the Rayleigh model " << fRayleighModel->GetName()
+              << " of this physics list has no separate angular generator and is not supported. "
+                 "Supported: the Livermore Rayleigh model (lists standard, option3, option4, "
+                 "livermore).";
+      G4Exception("FmcKernel::SampleRayleigh", "fastmc012", FatalException, message);
     }
     fPhoton = std::make_unique<G4DynamicParticle>(G4Gamma::Gamma(), direction, energy);
   }
@@ -126,8 +137,36 @@ G4ThreeVector FmcKernel::SampleRayleigh(const G4Material* material, double energ
                                                                    element->GetZasInt(), material);
 }
 
-double FmcKernel::ForceInteraction(double energy, double from, std::size_t& chosenSegment,
-                                   double& distance)
+void FmcKernel::Escape(const std::function<double(const G4Material*)>& mu, double energy,
+                       const G4ParticleDefinition* particle, FmcEvent& event)
+{
+  if (!fFollowOut) {
+    // The particle leaves without an interaction in an active volume, on a straight line.
+    event.p4 = std::exp(-fRay.OpticalDepth(mu, 0., fRay.Length(), true));
+    return;
+  }
+  // Up to the end of the active volume the particle is in; from there Geant4.
+  double end = fRay.Length();
+  bool leaves = false;
+  for (const auto& segment : fRay.segments) {
+    if (segment.volumeClass != FmcVolumeClass::Active) {
+      end = segment.begin;
+      leaves = true;
+      break;
+    }
+  }
+  event.p4 = std::exp(-fRay.OpticalDepth(mu, 0., end, true));
+  if (leaves) {
+    event.hasExit = true;
+    event.exitParticle = particle;
+    event.exitPosition = fRay.PointAt(end);
+    event.exitDirection = fRay.DirectionAt(end);
+    event.exitEnergy = energy;
+  }
+}
+
+double FmcKernel::ForceInteraction(const std::function<double(const G4Material*)>& muOf,
+                                   double from, std::size_t& chosenSegment, double& distance)
 {
   // Probability of the first interaction in each fiducial segment beyond
   // from: (survival up to the segment) * (1 - exp(-mu * length)).
@@ -140,9 +179,10 @@ double FmcKernel::ForceInteraction(double energy, double from, std::size_t& chos
   for (std::size_t i = 0; i < fRay.segments.size(); ++i) {
     const auto& segment = fRay.segments[i];
     if (segment.end <= from) continue;
-    const double mu = fPhysics.Attenuation(segment.material, energy).Total();
+    const double mu = muOf(segment.material);
     const double tau = mu * (segment.end - std::max(segment.begin, from));
-    if (segment.fiducial && tau > 0.) {
+    // Only in an active volume: a fiducial solid may reach into passive material.
+    if (segment.fiducial && segment.volumeClass == FmcVolumeClass::Active && tau > 0.) {
       const double probability = survival * -std::expm1(-tau);
       fPieces.push_back({i, probability, mu});
       total += probability;
@@ -176,6 +216,12 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
 
   G4ThreeVector currentDirection = direction;
   TracePath(position, currentDirection, energy);
+  if (!fRay.complete) {
+    // The navigator did not reach the world boundary: the attenuation along
+    // the ray is not known. No event.
+    ++fIncompleteRays;
+    return false;
+  }
   if (fRay.fiducial.empty()) return false;
 
   // p1: no interaction before the first entry of the fiducial volume.
@@ -191,7 +237,9 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     // p2: the interaction takes place inside the fiducial volume.
     std::size_t segmentIndex = 0;
     double distance = 0.;
-    const double p2 = ForceInteraction(energy, from, segmentIndex, distance);
+    const double p2 = ForceInteraction(
+      [this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); },
+      from, segmentIndex, distance);
     if (p2 <= 0.) return false;
     event.p2 *= p2;
 
@@ -299,15 +347,110 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     if (energy <= 0.) break;  // all energy transferred: no photon left
     currentDirection = scattered;
     TracePath(site.position, currentDirection, energy);
+    if (!fRay.complete) {
+      ++fIncompleteRays;
+      return false;
+    }
     from = 0.;
 
     if (last) {
       event.nRayleigh += fRay.KinksBefore(fRay.Length());
       // p4: the photon leaves without an interaction in an active volume.
-      event.p4 = std::exp(-fRay.OpticalDepth(
-        [this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); },
-        0., fRay.Length(), true));
+      Escape([this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); },
+             energy, G4Gamma::Gamma(), event);
     }
+  }
+
+  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4;
+  return true;
+}
+
+bool FmcKernel::RunNeutron(double energy, const G4ThreeVector& position,
+                           const G4ThreeVector& direction, double walkerWeight, int nScatter,
+                           FmcEvent& event)
+{
+  event.Clear();
+  if (fNeutron == nullptr) {
+    G4Exception("FmcKernel::RunNeutron", "fastmc013", FatalException,
+                "No neutron physics set.");
+    return false;
+  }
+
+  G4ThreeVector currentDirection = direction;
+  fTracer.Trace(position, currentDirection, fRay);
+  if (!fRay.complete) {
+    ++fIncompleteRays;
+    return false;
+  }
+  if (fRay.fiducial.empty()) return false;
+
+  auto sigma = [this, &energy](const G4Material* m) { return fNeutron->Total(m, energy); };
+
+  // p1: no interaction before the first entry of the fiducial volume.
+  double from = fRay.fiducial.front().begin;
+  event.p1 = std::exp(-fRay.OpticalDepth(sigma, 0., from));
+
+  const int elastic = fNeutron->FindProcess("hadElastic");
+  FmcNeutronPhysics::FinalState state;
+  for (int scatter = 1; scatter <= nScatter; ++scatter) {
+    const bool last = (scatter == nScatter);
+
+    // p2: the interaction takes place inside the fiducial volume.
+    std::size_t segmentIndex = 0;
+    double distance = 0.;
+    const double p2 = ForceInteraction(sigma, from, segmentIndex, distance);
+    if (p2 <= 0.) return false;
+    event.p2 *= p2;
+
+    FmcSite site;
+    site.position = fRay.PointAt(distance);
+    const G4Material* material = fRay.segments[segmentIndex].material;
+
+    // The process, in proportion to the cross-sections; or elastic with its fraction as weight.
+    const auto& sigmas = fNeutron->Sigma(material, energy);
+    const double total = fNeutron->Total(material, energy);
+    std::size_t process = 0;
+    if (fForceElastic) {
+      if (elastic < 0 || sigmas[elastic] <= 0.) return false;
+      process = static_cast<std::size_t>(elastic);
+      event.p3 *= sigmas[process] / total;
+    }
+    else {
+      double pick = G4UniformRand() * total;
+      for (; process + 1 < sigmas.size(); ++process) {
+        if (pick < sigmas[process]) break;
+        pick -= sigmas[process];
+      }
+    }
+
+    fNeutron->Interact(process, energy, site.position, currentDirection,
+                       fTracer.TouchableAt(site.position, currentDirection), state);
+    site.process = FmcSite::Process::Other;
+    site.name = fNeutron->ProcessName(process);
+    site.deposit = state.local;
+    site.depositNR = state.localRecoil;
+    if (fNeutronSecondaries) {
+      for (const auto& other : state.others) {
+        site.secondaries.push_back({other.definition, other.energy, other.direction});
+      }
+    }
+    event.sites.push_back(site);
+
+    if (!state.hasNeutron) {
+      // Capture, or a reaction without a neutron: the chain ends here.
+      if (!last) return false;
+      break;
+    }
+    energy = state.neutronEnergy;
+    currentDirection = state.neutronDirection;
+    fTracer.Trace(site.position, currentDirection, fRay);
+    if (!fRay.complete) {
+      ++fIncompleteRays;
+      return false;
+    }
+    from = 0.;
+
+    if (last) Escape(sigma, energy, G4Neutron::Definition(), event);
   }
 
   event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4;

@@ -2,6 +2,7 @@
 
 #include "fastmc/FmcConfig.hh"
 
+#include "G4AutoLock.hh"
 #include "G4Box.hh"
 #include "G4Exception.hh"
 #include "G4GeometryTolerance.hh"
@@ -12,9 +13,36 @@
 #include "G4VSolid.hh"
 
 #include <algorithm>
+#include <map>
+#include <sstream>
 
 namespace
 {
+G4Mutex gSolidMutex = G4MUTEX_INITIALIZER;
+
+// Solids made from the macro commands, one per description, shared between
+// the threads and kept until the end of the program. Creating a solid
+// registers it in the solid store of Geant4, which must not be done from
+// several threads at once.
+const G4VSolid* SharedSolid(FmcConfig::FvShape shape, const double size[3])
+{
+  G4AutoLock lock(&gSolidMutex);
+  static std::map<std::string, G4VSolid*> solids;
+  std::ostringstream key;
+  key.precision(17);
+  key << static_cast<int>(shape) << " " << size[0] << " " << size[1] << " " << size[2];
+  auto& solid = solids[key.str()];
+  if (solid == nullptr) {
+    if (shape == FmcConfig::FvShape::Cylinder) {
+      solid = new G4Tubs("FmcFiducial", 0., size[0], 0.5 * size[1], 0., twopi);
+    }
+    else {
+      solid = new G4Box("FmcFiducial", 0.5 * size[0], 0.5 * size[1], 0.5 * size[2]);
+    }
+  }
+  return solid;
+}
+
 struct Placement
 {
   const G4VSolid* solid = nullptr;
@@ -68,22 +96,10 @@ std::unique_ptr<FmcFiducial> FmcFiducial::FromConfig(const G4VPhysicalVolume* wo
   switch (config.fvShape) {
     case FmcConfig::FvShape::Volume:
       return FromVolume(world, config.fvVolume);
-    case FmcConfig::FvShape::Cylinder: {
-      auto solid = std::make_unique<G4Tubs>("FmcFiducial", 0., config.fvSize[0],
-                                            0.5 * config.fvSize[1], 0., twopi);
-      auto fiducial = std::make_unique<FmcFiducial>(solid.get(), G4RotationMatrix(),
-                                                    config.fvPosition);
-      fiducial->fOwned = std::move(solid);
-      return fiducial;
-    }
-    case FmcConfig::FvShape::Box: {
-      auto solid = std::make_unique<G4Box>("FmcFiducial", 0.5 * config.fvSize[0],
-                                           0.5 * config.fvSize[1], 0.5 * config.fvSize[2]);
-      auto fiducial = std::make_unique<FmcFiducial>(solid.get(), G4RotationMatrix(),
-                                                    config.fvPosition);
-      fiducial->fOwned = std::move(solid);
-      return fiducial;
-    }
+    case FmcConfig::FvShape::Cylinder:
+    case FmcConfig::FvShape::Box:
+      return std::make_unique<FmcFiducial>(SharedSolid(config.fvShape, config.fvSize),
+                                           G4RotationMatrix(), config.fvPosition);
     case FmcConfig::FvShape::None:
       break;
   }

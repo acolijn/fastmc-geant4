@@ -31,7 +31,8 @@ high-precision data are used per isotope.
 | Preset | Status | Content |
 | --- | --- | --- |
 | `paper` | available | bare LXe cylinder, R = 65 cm, h = 150 cm, density 3.0 g/cm3, as in the paper and the Python code. Fiducial volume of the paper: R = 57 cm, h = 134 cm |
-| `shielded` | planned (step 6) | paper LXe with PTFE, steel vessel and water |
+| `shielded` | `presets/shielded.mac`, source `shielded_source.mac` | paper LXe with 5 mm PTFE, 2 cm steel vessel and 50 cm water; source in the steel |
+| `cryostat` | `presets/cryostat.mac`, sources `cryostat_source_innervessel.mac`, `_outervessel.mac`, `_ptfe.mac` | paper LXe, 1.5 cm PTFE, 4 cm LXe skin, 0.7 cm titanium inner vessel, 5 cm vacuum, 0.7 cm titanium outer vessel, 50 cm water. Active volumes `LXe` and `LXeSkin`. Not the dimensions of a real experiment |
 | `xlzd` | planned (step 9) | large detector resembling XLZD in size: about 3 m diameter and height, PTFE, LXe skin, titanium double-wall cryostat with vacuum gap, water |
 
 ## Source

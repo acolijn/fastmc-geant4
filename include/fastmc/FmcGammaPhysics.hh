@@ -51,6 +51,8 @@ class FmcGammaPhysics
 
     void Build(Source source);
     G4bool IsBuilt() const { return fBuilt; }
+    G4int BuiltForRun() const { return fRunId; }
+    void SetBuiltForRun(G4int run) { fRunId = run; }
     Source GetSource() const { return fSource; }
 
     Mu Attenuation(const G4Material* material, G4double energy) const;
@@ -85,6 +87,7 @@ class FmcGammaPhysics
     G4double TableValue(const std::vector<G4double>& values, G4double energy) const;
 
     G4bool fBuilt = false;
+    G4int fRunId = -1;
     Source fSource = Source::Geant4;
     std::vector<G4double> fLogEnergy;  ///< log10(E/MeV) of the grid
     std::vector<MaterialTable> fTables;  ///< by material index

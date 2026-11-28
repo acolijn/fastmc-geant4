@@ -38,13 +38,17 @@ void FmcPhysics::ConstructParticle() {}
 
 void FmcPhysics::ConstructProcess()
 {
-  // One process object per thread. It is inactive unless /fastmc/enable is true.
-  // It is placed last, so that it sees the complete step of every other process.
-  for (auto* particle : {static_cast<G4ParticleDefinition*>(G4Gamma::Definition()),
-                         static_cast<G4ParticleDefinition*>(G4Electron::Definition()),
-                         static_cast<G4ParticleDefinition*>(G4Positron::Definition())}) {
-    auto* process = new FmcProcess;
+  // One process object per thread and particle. It is inactive unless
+  // /fastmc/enable is true. It is placed last, so that it sees the complete
+  // step of every other process. It acts on gammas, electrons and positrons;
+  // on the other particles it only notes the start of a new event.
+  auto* iterator = GetParticleIterator();
+  iterator->reset();
+  while ((*iterator)()) {
+    auto* particle = iterator->value();
     auto* manager = particle->GetProcessManager();
+    if (manager == nullptr || particle->IsShortLived()) continue;
+    auto* process = new FmcProcess;
     manager->AddProcess(process, ordDefault, ordInActive, ordDefault);
     manager->SetProcessOrderingToLast(process, idxAtRest);
     manager->SetProcessOrderingToLast(process, idxPostStep);

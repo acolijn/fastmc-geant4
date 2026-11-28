@@ -13,11 +13,13 @@ import time
 from pathlib import Path
 
 DEFAULTS = dict(
-    mode="kernel",            # kernel | analog-gamma | analog-deposits
+    mode="kernel",            # kernel | analog-gamma | analog-deposits | analog-neutron
     em="livermore",           # electromagnetic physics of the application
     preset="presets/paper.mac",
     source="presets/paper_source.mac",
     particle="gamma",
+    ion=None,                 # (Z, A): radioactive ion at rest instead of particle and energy
+    spectrum=None,            # file with two columns, energy in MeV and intensity: energy spectrum
     energy_MeV=1.0,
     lines=None,               # discrete energies: [(energy in MeV, relative intensity), ...]
     n=100000,
@@ -35,6 +37,16 @@ DEFAULTS = dict(
     passive_secondaries=True, # and for gammas made by secondaries there
     doppler=False,            # shell binding and Doppler broadening in the kernel
     kernel_rayleigh=False,    # Rayleigh scattering followed on the photon path of the kernel
+    general_process=False,    # Geant4 general gamma process; fastmc stops if it is on
+    neutron_min_energy_keV=10.0,   # no kernel call for neutrons below this energy
+    neutron_secondaries=True,      # gammas etc. of forced neutron interactions followed by Geant4
+    neutron_force_elastic=False,   # forced neutron interactions elastic, with weight
+    follow_out="neutron",          # none | neutron | all: particle after the last site followed
+    companions=False,              # other particles of the event veto or add sites
+    cluster_sites=False,           # sites of kernel events clustered as plain Geant4 deposits
+    companion_window_ms=1.0,       # time window for companions and followed particles
+    veto_threshold_keV=0.0,        # energy outside the FV (per volume) that vetoes an event
+    veto_thresholds_keV=None,      # {logical volume name: threshold in keV}
     window_keV=None,          # (Emin, Emax) or None
     nscatter=(1,),
     rayleigh=True,            # False: Rayleigh scattering switched off in Geant4 (plain Geant4, and
@@ -66,6 +78,10 @@ def macro(out, **settings):
                   f"/fastmc/gamma/scatteringFunction {'true' if s['scattering_function'] else 'false'}",
                   f"/fastmc/gamma/doppler {'true' if s['doppler'] else 'false'}",
                   f"/fastmc/gamma/rayleigh {'true' if s['kernel_rayleigh'] else 'false'}",
+                  f"/fastmc/neutron/minEnergy {s['neutron_min_energy_keV']:g} keV",
+                  f"/fastmc/neutron/secondaries {'true' if s['neutron_secondaries'] else 'false'}",
+                  f"/fastmc/neutron/forceElastic {'true' if s['neutron_force_elastic'] else 'false'}",
+                  f"/fastmc/followOut {s['follow_out']}",
                   f"/fastmc/gamma/trackElectrons {'true' if s['track_electrons'] else 'false'}",
                   f"/fastmc/gamma/electronThreshold {s['electron_threshold_keV']:g} keV",
                   f"/fastmc/windowMargin {s['window_margin_keV']:g} keV",
@@ -74,24 +90,40 @@ def macro(out, **settings):
                   "/fastmc/nscatter " + " ".join(str(k) for k in s["nscatter"])]
     else:
         lines += ["/fastmc/analog/enable true",
-                  f"/fastmc/analog/mode {'gamma' if s['mode'] == 'analog-gamma' else 'deposits'}",
+                  "/fastmc/analog/mode " + {"analog-gamma": "gamma", "analog-neutron": "neutron"}.get(
+                      s["mode"], "deposits"),
                   f"/fastmc/analog/clusterRadius {s['cluster_radius_mm']:g} mm"]
+    lines += [f"/fastmc/clusterSites {'true' if s['cluster_sites'] else 'false'}",
+              f"/fastmc/companions {'true' if s['companions'] else 'false'}",
+              f"/fastmc/companionWindow {s['companion_window_ms']:g} ms",
+              f"/fastmc/vetoThreshold {s['veto_threshold_keV']:g} keV"]
+    lines += [f"/fastmc/vetoThreshold {value:g} keV {volume}"
+              for volume, value in (s["veto_thresholds_keV"] or {}).items()]
     if s["window_keV"] is not None:
         lines.append(f"/fastmc/window {s['window_keV'][0]:g} {s['window_keV'][1]:g} keV")
     lines += list(s["extra"])
     lines += [f"/run/numberOfThreads {s['threads']}",
-              "/process/em/UseGeneralProcess false",
+              f"/process/em/UseGeneralProcess {'true' if s['general_process'] else 'false'}",
               "/run/initialize"]
     if not s["rayleigh"]:
         lines.append("/process/inactivate Rayl")
+    if s["ion"] is not None:
+        # Geant4 11.2 and later do not decay nuclides with a mean life above one year by default.
+        lines.append("/process/had/rdm/thresholdForVeryLongDecayTime 1.0e+60 year")
     lines += list(s["extra_idle"])
     lines.append(f"/random/setSeeds {s['seed']} {s['seed'] + 7919}")
     # One source per energy; a single energy is one source of intensity 1.
     for index, (energy, intensity) in enumerate(s["lines"] or [(s["energy_MeV"], 1.0)]):
         lines += [f"/gps/source/{'intensity' if index == 0 else 'add'} {intensity:g}",
-                  f"/control/execute {s['source']}",
-                  f"/gps/particle {s['particle']}",
-                  f"/gps/ene/mono {energy:g} MeV"]
+                  f"/control/execute {s['source']}"]
+        if s["ion"] is not None:
+            lines += ["/gps/particle ion", f"/gps/ion {s['ion'][0]} {s['ion'][1]} 0 0",
+                      "/gps/ene/mono 0 keV"]
+        elif s["spectrum"] is not None:
+            lines += [f"/gps/particle {s['particle']}", "/gps/ene/type Arb", "/gps/hist/type arb",
+                      f"/gps/hist/file {Path(s['spectrum']).resolve()}", "/gps/hist/inter Lin"]
+        else:
+            lines += [f"/gps/particle {s['particle']}", f"/gps/ene/mono {energy:g} MeV"]
     lines += [f"/run/printProgress {max(1, s['n'] // 10)}",
               f"/fastmc/output/file {out}",
               f"/run/beamOn {s['n']}"]

@@ -24,6 +24,8 @@ const char* ProcessName(const FmcRecord& record, const FmcSite& site)
 {
   if (record.siteLabel != nullptr) return record.siteLabel;
   switch (site.process) {
+    case FmcSite::Process::Other:
+      return site.name.c_str();
     case FmcSite::Process::Compton:
       return "compt";
     case FmcSite::Process::Pair:
@@ -44,7 +46,7 @@ class CsvWriter : public FmcVWriter
     {
       fFile.precision(9);
       fFile << "event,nscatter,site,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,"
-               "edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh\n";
+               "edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh,edep_nr_keV\n";
     }
 
     void Write(long eventIndex, const FmcRecord& record) override
@@ -61,7 +63,7 @@ class CsvWriter : public FmcVWriter
               << site.position.z() / mm << "," << site.deposit / keV << ","
               << ProcessName(record, site) << "," << nPassive << "," << (record.tracked ? 1 : 0)
               << "," << record.depositKernel / keV << "," << eventIndex << "," << event.nRayleigh
-              << "\n";
+              << "," << site.depositNR / keV << "\n";
       }
     }
 
@@ -72,7 +74,8 @@ class CsvWriter : public FmcVWriter
       meta.precision(9);
       meta << "{\n \"mode\": \"" << info.mode << "\",\n \"primaries\": " << info.primaries
            << ",\n \"kernel_calls\": " << info.kernelCalls << ",\n \"weighted_events\": "
-           << info.weightedEvents << ",\n \"wall_seconds\": " << info.wallSeconds
+           << info.weightedEvents << ",\n \"incomplete_rays\": " << info.incompleteRays
+           << ",\n \"wall_seconds\": " << info.wallSeconds
            << ",\n \"settings\": {";
       bool first = true;
       for (const auto& [command, value] : info.settings) {
@@ -131,7 +134,7 @@ class Hdf5Writer : public FmcVWriter
                       {"nrayleigh", true}});
       fSites.Create(fFile, "sites",
                     {{"event", true}, {"site", true}, {"x", false}, {"y", false}, {"z", false},
-                     {"edep", false}, {"process", true}});
+                     {"edep", false}, {"process", true}, {"edep_nr", false}});
       fPath.Create(fFile, "path",
                    {{"event", true}, {"step", true}, {"x", false}, {"y", false}, {"z", false},
                     {"volume", true}, {"material", true}, {"process", true}, {"particle", true},
@@ -154,7 +157,7 @@ class Hdf5Writer : public FmcVWriter
       for (const auto& site : event.sites) {
         fSites.Row({double(eventIndex), double(index++), site.position.x() / mm,
                     site.position.y() / mm, site.position.z() / mm, site.deposit / keV,
-                    double(fProcesses.Index(ProcessName(record, site)))});
+                    double(fProcesses.Index(ProcessName(record, site))), site.depositNR / keV});
       }
       if (record.path != nullptr) {
         int step = 0;
@@ -188,6 +191,7 @@ class Hdf5Writer : public FmcVWriter
       NumberAttribute(fFile, "primaries", static_cast<double>(info.primaries));
       NumberAttribute(fFile, "kernel_calls", static_cast<double>(info.kernelCalls));
       NumberAttribute(fFile, "weighted_events", static_cast<double>(info.weightedEvents));
+      NumberAttribute(fFile, "incomplete_rays", static_cast<double>(info.incompleteRays));
       NumberAttribute(fFile, "wall_seconds", info.wallSeconds);
       const hid_t group = H5Gcreate2(fFile, "settings", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
       for (const auto& [command, value] : info.settings) {
@@ -371,6 +375,7 @@ class RootWriter : public FmcVWriter
       fSites->Branch("z", &fZ);
       fSites->Branch("edep", &fE0);
       fSites->Branch("process", &fProcess);
+      fSites->Branch("edep_nr", &fENR);
       fPath = new TTree("path", "scatters on the way to the fiducial volume");
       fPath->Branch("event", &fEvent);
       fPath->Branch("step", &fIndex);
@@ -416,6 +421,7 @@ class RootWriter : public FmcVWriter
         fZ = site.position.z() / mm;
         fE0 = site.deposit / keV;
         fProcess = ProcessName(record, site);
+        fENR = site.depositNR / keV;
         fSites->Fill();
         ++fIndex;
       }
@@ -445,6 +451,7 @@ class RootWriter : public FmcVWriter
       TParameter<double>("primaries", static_cast<double>(info.primaries)).Write();
       TParameter<double>("kernel_calls", static_cast<double>(info.kernelCalls)).Write();
       TParameter<double>("weighted_events", static_cast<double>(info.weightedEvents)).Write();
+      TParameter<double>("incomplete_rays", static_cast<double>(info.incompleteRays)).Write();
       TParameter<double>("wall_seconds", info.wallSeconds).Write();
       auto* directory = fFile->mkdir("settings");
       directory->cd();
@@ -469,6 +476,7 @@ class RootWriter : public FmcVWriter
     Long64_t fEvent = 0;
     int fPrimary = 0, fNScatter = 0, fNPassive = 0, fNSites = 0, fIndex = 0, fTracked = 0;
     int fNRayleigh = 0;
+    double fENR = 0.;
     double fWeight = 0., fP[4] = {0., 0., 0., 0.}, fE0 = 0., fEOut = 0., fX = 0., fY = 0., fZ = 0.;
     std::string fParticle, fVolume, fMaterial, fProcess;
 };

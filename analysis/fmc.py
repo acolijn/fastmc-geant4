@@ -113,7 +113,9 @@ def _rows(path):
         "process": merged.process.values, "npassive": merged.npassive.values,
         "tracked": merged.tracked.values, "edep_kernel_keV": merged.edep_kernel.values,
         "index": merged.event.values,
-        "nrayleigh": merged.nrayleigh.values if "nrayleigh" in merged.columns else 0})
+        "nrayleigh": merged.nrayleigh.values if "nrayleigh" in merged.columns else 0,
+        "edep_nr_keV": merged.edep_nr.values if "edep_nr" in merged.columns else 0.0,
+        "particle": merged.particle.values if "particle" in merged.columns else "gamma"})
     return rows, meta
 
 
@@ -127,7 +129,7 @@ def load(paths, columns=None):
         rows, meta = _rows(path)
         # Files written before these columns existed.
         for column, default in (("npassive", 0), ("tracked", 0), ("edep_kernel_keV", np.nan),
-                                ("nrayleigh", 0)):
+                                ("nrayleigh", 0), ("edep_nr_keV", 0.0), ("particle", "gamma")):
             if column not in rows.columns:
                 rows[column] = default
         # One weighted event = one value of index. Files without this column
@@ -145,13 +147,37 @@ def load(paths, columns=None):
                            last=("process", "last"),
                            npassive=("npassive", "first"), tracked=("tracked", "first"),
                            edep_kernel=("edep_kernel_keV", "first"),
-                           nrayleigh=("nrayleigh", "first")).reset_index()
+                           nrayleigh=("nrayleigh", "first"),
+                           edep_nr=("edep_nr_keV", "sum"),
+                           particle=("particle", "first")).reset_index()
+        # Sites with a nuclear recoil, and sites with other (electronic) energy above 1 eV.
+        rows["_z_abs"] = rows.z.abs()
+        rows["_nr"] = rows.edep_nr_keV > 0
+        rows["_er"] = (rows.edep_keV - rows.edep_nr_keV) > 1e-3
+        counts = rows.groupby("index", sort=False).agg(nsites_nr=("_nr", "sum"),
+                                                       nsites_er=("_er", "sum"),
+                                                       r2_max=("r2", "max"),
+                                                       z_abs_max=("_z_abs", "max")).reset_index()
+        events = events.merge(counts, on="index", how="left", sort=False)
         # Unique primary index over all files.
         events["primary"] = events.event.astype(np.int64) + index * (1 << 40)
         frames.append(events)
         metas.append(meta)
         primaries += meta["primaries"]
     return Run(pd.concat(frames, ignore_index=True), primaries, metas)
+
+
+def inside_cylinder(run, radius, height, z0=0.0):
+    """Mask of the events with all sites inside a cylinder around the z axis (cm).
+
+    For an analysis volume smaller than the volume the kernel sampled in
+    (/fastmc/fv/...). Events with a site outside are dropped; this is unbiased.
+    For a centred cylinder (z0 = 0); other shapes: select on the sites table.
+    """
+    if z0 != 0.0:
+        raise ValueError("inside_cylinder is for a centred cylinder; select on the sites table")
+    return ((run.events.r2_max.values <= radius**2)
+            & (run.events.z_abs_max.values <= 0.5 * height))
 
 
 def score(run, mask=None):

@@ -5,6 +5,7 @@
 #include "G4LogicalVolume.hh"
 #include "G4Material.hh"
 #include "G4Navigator.hh"
+#include "G4TouchableHistory.hh"
 #include "G4TransportationManager.hh"
 #include "G4VPhysicalVolume.hh"
 
@@ -64,6 +65,13 @@ FmcVolumeClass FmcRayTracer::Classify(const G4LogicalVolume* volume)
     fRules.IsActive(volume) ? FmcVolumeClass::Active : FmcVolumeClass::Passive;
   fClasses.emplace(volume, volumeClass);
   return volumeClass;
+}
+
+G4TouchableHandle FmcRayTracer::TouchableAt(const G4ThreeVector& point,
+                                            const G4ThreeVector& direction)
+{
+  fNavigator->LocateGlobalPointAndSetup(point, &direction, false, false);
+  return G4TouchableHandle(fNavigator->CreateTouchableHistory());
 }
 
 void FmcRayTracer::Trace(const G4ThreeVector& origin, const G4ThreeVector& direction,

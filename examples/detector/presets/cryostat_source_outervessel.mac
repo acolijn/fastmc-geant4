@@ -1,0 +1,11 @@
+# Source for the preset "cryostat": uniform in the volume OuterVessel, isotropic.
+# (A cylinder that contains the detector, confined to the volume.)
+# Particle and energy are set by the calling macro.
+
+/gps/pos/type      Volume
+/gps/pos/shape     Cylinder
+/gps/pos/centre    0 0 0 cm
+/gps/pos/radius    90 cm
+/gps/pos/halfz     100 cm
+/gps/pos/confine   OuterVessel
+/gps/ang/type      iso

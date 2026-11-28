@@ -11,6 +11,7 @@
 #include <vector>
 
 class FmcFiducial;
+class FmcNeutronPhysics;
 class FmcRayTracer;
 class G4VPhysicalVolume;
 
@@ -28,13 +29,38 @@ class FmcTrackInfo : public G4VUserTrackInformation
     double originEnergy = 0.;
     std::string originVolume, originMaterial, originParticle;
     bool hasOrigin = false;
+    /// A descendant of a walker that must not start the kernel: what it can
+    /// do is already in the kernel events of that walker. Passed on to all
+    /// its descendants.
+    bool ignored = false;
+
+    /// Companions (/fastmc/companions). Number of this walker in its thread;
+    /// -1 for a track that is not a walker.
+    long walker = -1;
+    /// Start points of this walker after its birth (scatters in passive material).
+    int ownScatters = 0;
+    /// The walkers this track descends from, each with the number of start
+    /// points it had when this line branched off.
+    std::vector<std::pair<long, int>> ancestry;
+    /// A walker that went into an active volume and is followed there by
+    /// Geant4, or a descendant of it: deposits are recorded, no kernel call.
+    bool probe = false;
 };
 
-/// The hook of fastmc into Geant4 tracking: a process attached to gammas,
-/// electrons and positrons by FmcPhysics. It does nothing unless
-/// /fastmc/enable is true.
+/// The hook of fastmc into Geant4 tracking: a process attached to all
+/// particles by FmcPhysics. It does nothing unless /fastmc/enable is true.
+/// For particles other than gammas, electrons and positrons it only notes the
+/// start of a new event.
 ///
-/// Gammas ("walkers"): the kernel is called at the start of every primary and,
+/// Start rule. Every gamma of the event starts the kernel where it is born,
+/// whatever made it: a primary gamma, a gamma of a radioactive decay, of
+/// bremsstrahlung, of annihilation or of a neutron capture. Excepted are the
+/// descendants of a walker, which are either walkers with the history of
+/// their parent or ignored (see FmcTrackInfo), and the particles handed over
+/// by the kernel. Rates are per event (per decay): the events are counted,
+/// not the gammas. The particles of one event are treated as independent.
+///
+/// Gammas ("walkers"): the kernel is called at the start of the gamma and,
 /// with /fastmc/passiveScatters true, after every scatter of the walker in a
 /// passive material. The walker itself is followed by plain Geant4 through
 /// the passive materials only: it is stopped when it enters an active volume.
@@ -70,7 +96,7 @@ class FmcProcess : public G4VRestDiscreteProcess
     /// Walker: a gamma that can reach the fiducial volume. Carrier: an electron
     /// or positron made by a walker in a passive material; the gammas it makes
     /// there are walkers. Collected: handed over by the kernel.
-    enum class Role { None, Walker, Carrier, Collected };
+    enum class Role { None, Walker, Carrier, Collected, Ignored, Probe };
 
     void Initialise();
     /// Calls the kernel from the present state of the walker and writes the events.
@@ -78,7 +104,17 @@ class FmcProcess : public G4VRestDiscreteProcess
     void Collect(const G4Track& track, const G4Step& step);
     void TagSecondaries(const G4Step& step, long deferredEvent) const;
     /// Gives the secondaries of this step the history of the walker.
-    void InheritHistory(const G4Step& step, const FmcTrackInfo& info) const;
+    /// only: restrict to secondaries of this kind.
+    void InheritHistory(const G4Step& step, const FmcTrackInfo& info,
+                        const G4ParticleDefinition* only = nullptr) const;
+    /// Marks the secondaries of this step as not to be followed by fastmc.
+    /// They keep the ancestry of the track (info may be nullptr).
+    void TagIgnored(const G4Step& step, const FmcTrackInfo* info = nullptr) const;
+    /// Companions: records the deposit of this step in an active volume.
+    void RecordCompanion(const G4Track& track, const G4Step& step, const FmcTrackInfo* info);
+    /// Companions: the walker goes on as a particle that Geant4 follows
+    /// everywhere. Without the option it is stopped.
+    void EndWalker(const G4Track& track, FmcTrackInfo* info);
     bool InActiveVolume(const G4VPhysicalVolume* physical) const;
 
     Role fRole = Role::None;
@@ -88,6 +124,8 @@ class FmcProcess : public G4VRestDiscreteProcess
     std::unique_ptr<FmcFiducial> fFiducial;
     std::unique_ptr<FmcRayTracer> fTracer;
     std::unique_ptr<FmcKernel> fKernel;
+    std::unique_ptr<FmcNeutronPhysics> fNeutronPhysics;  ///< made at the first neutron
+    G4int fRunId = -1;  ///< run for which tracer, fiducial volume and kernel were made
     FmcEvent fEvent;
     std::vector<G4Track*> fNewTracks;
 };

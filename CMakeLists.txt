@@ -24,6 +24,7 @@ add_library(fastmc
   src/FmcGammaPhysics.cc
   src/FmcKernel.cc
   src/FmcMessenger.cc
+  src/FmcNeutronPhysics.cc
   src/FmcOutput.cc
   src/FmcPhysics.cc
   src/FmcProcess.cc

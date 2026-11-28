@@ -100,4 +100,19 @@ if(TARGET detector)
   add_test(NAME step6r_rayleigh
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_rayleigh.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step6g_guards
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_guards.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step6s_start
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_start.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step7_neutron
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_neutron.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step6c_companions
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_companions.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step9_framework
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_framework.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
 endif()

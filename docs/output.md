@@ -40,6 +40,11 @@ Energies in keV, lengths in mm.
 | `volume0`, `material0` | volume and material where the primary started |
 | `npassive` | number of scatters in passive material before the kernel start |
 | `nrayleigh` | number of Rayleigh scatters on the photon path of the kernel (option `/fastmc/gamma/rayleigh`) |
+
+Run information also holds `incomplete_rays`: kernel calls that gave no event
+because a ray did not reach the world boundary (geometry problem; should be 0).
+Sites have the column `edep_nr`: the part of `edep` that is a nuclear recoil
+([Neutrons](neutrons.md)).
 | `nsites` | number of deposits in the FV |
 
 `sites` — one row per energy deposit in the FV

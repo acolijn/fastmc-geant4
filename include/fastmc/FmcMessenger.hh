@@ -29,6 +29,14 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/gamma/scatteringFunction <bool>   false = free Klein-Nishina (comparison only)
 ///   /fastmc/gamma/doppler <bool>          shell binding and Doppler broadening (default false)
 ///   /fastmc/gamma/rayleigh <bool>         Rayleigh scattering on the photon path (default false)
+///   /fastmc/neutron/minEnergy E unit      no kernel call for neutrons below E (default 10 keV)
+///   /fastmc/neutron/secondaries <bool>    particles of a forced interaction to Geant4 (default true)
+///   /fastmc/neutron/forceElastic <bool>   forced interactions elastic, with weight (default false)
+///   /fastmc/followOut none|neutron|all    particle after the last interaction followed by Geant4
+///   /fastmc/clusterSites <bool>           sites of kernel events clustered as plain Geant4 deposits
+///   /fastmc/companions <bool>             other particles of the event veto or add sites (default false)
+///   /fastmc/companionWindow t unit        time window for companions and followed particles (1 ms)
+///   /fastmc/vetoThreshold E unit [volume] energy outside the FV that vetoes, for all or one volume
 ///   /fastmc/gamma/trackElectrons <bool>   electrons above the threshold followed by Geant4
 ///   /fastmc/gamma/electronThreshold <E> <unit>   default 200 keV
 ///   /fastmc/windowMargin <E> <unit>       extra sampling range above Emax with trackElectrons
@@ -71,6 +79,14 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithABool> fScatteringFunctionCmd;
     std::unique_ptr<G4UIcmdWithABool> fDopplerCmd;
     std::unique_ptr<G4UIcmdWithABool> fRayleighCmd;
+    std::unique_ptr<G4UIcmdWithABool> fNeutronSecondariesCmd;
+    std::unique_ptr<G4UIcmdWithABool> fCompanionsCmd;
+    std::unique_ptr<G4UIcmdWithABool> fClusterSitesCmd;
+    std::unique_ptr<G4UIcommand> fCompanionWindowCmd;
+    std::unique_ptr<G4UIcmdWithAString> fVetoThresholdCmd;
+    std::unique_ptr<G4UIcmdWithABool> fNeutronForceElasticCmd;
+    std::unique_ptr<G4UIcommand> fNeutronMinEnergyCmd;
+    std::unique_ptr<G4UIcmdWithAString> fFollowOutCmd;
     std::unique_ptr<G4UIcmdWithABool> fPassiveScattersCmd;
     std::unique_ptr<G4UIcmdWithABool> fPassiveSecondariesCmd;
     std::unique_ptr<G4UIcmdWithABool> fTrackElectronsCmd;
