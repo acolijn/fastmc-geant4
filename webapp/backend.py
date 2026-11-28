@@ -208,6 +208,23 @@ def draw_geometry(config, axis):
     axis.set_xlabel("x (cm)")
     axis.set_ylabel("z (cm)")
     axis.legend(fontsize=7, loc="upper right")
+    if shielded:
+        # The thin layers (5 mm PTFE) are below one pixel at full scale: enlarged view of the wall.
+        inset = axis.inset_axes([0.03, 0.03, 0.34, 0.30])
+        edge = radius
+        inset.axvspan(radius - 2.0, radius, color="#cfe3f5")
+        inset.text(radius - 1.0, 0.5, "LXe", rotation=90, ha="center", va="center", fontsize=6)
+        for name, thickness, colour in SHIELDED_LAYERS:
+            shown = min(thickness, 2.5)  # water cut off
+            inset.axvspan(edge, edge + shown, facecolor=colour, edgecolor="#555555", lw=0.5)
+            inset.text(edge + shown / 2, 0.5, f"{name} {thickness:g} cm", rotation=90, ha="center",
+                       va="center", fontsize=6)
+            edge += thickness if thickness <= 2.5 else shown
+        inset.set_xlim(radius - 2.0, edge)
+        inset.set_ylim(0, 1)
+        inset.set_yticks([])
+        inset.tick_params(labelsize=6)
+        inset.set_title("wall, enlarged; r (cm)", fontsize=6, pad=2)
 
 
 def _box(radius, half, **style):
