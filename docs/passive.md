@@ -148,23 +148,34 @@ all numbers of sites together:
   0.01 %. For the selection of the paper it is not needed.
 - No followed event has more energy than the kernel gave it.
 
-Effect of the sampling margin, large FV, electrons followed (6×10⁴ and 3×10⁵
-kernel primaries; ratio to the run without window, selected afterwards):
+Effect of the sampling margin, large FV, electrons followed.
 
-| Energy, window | margin 0 | margin 100 keV | margin 300 keV | margin up to the full energy |
-| --- | --- | --- | --- | --- |
-| 2.6 MeV, 1 to 2 MeV | 0.86 ± 0.03 | 0.88 ± 0.03 | 0.88 ± 0.03 | 1.03 ± 0.04 |
-| 1 MeV, 0 to 250 keV | 0.97 ± 0.02 | | | 1.09 ± 0.03 |
+2.6 MeV, window 1 to 2 MeV, 6×10⁴ kernel primaries, ratio to the run without
+window with the same selection afterwards:
 
-- For a window that events can fall into from far above (here: full-energy
-  events that lose one or two annihilation photons) the margin must reach
-  the full energy; a small margin does not help. Without it the rate between
-  1 and 2 MeV is 14 % low.
-- For the selection of the paper the effect without margin is 3 % or less and
-  not significant here. The value 1.09 with the full margin is 3 standard
-  deviations from 1 with the quoted errors; errors of such runs with few
-  primaries have been seen to be too small (see the logbook), so this is not
-  taken as a deviation. To be repeated with more primaries.
+| margin 0 | margin 100 keV | margin 300 keV | margin up to the full energy |
+| --- | --- | --- | --- |
+| 0.86 ± 0.03 | 0.88 ± 0.03 | 0.88 ± 0.03 | 1.03 ± 0.04 |
+
+For a window that events fall into from far above (full-energy events that
+lose one or two annihilation photons) the margin must reach the full energy;
+a small margin does not help. Without it the rate between 1 and 2 MeV is 14 %
+low.
+
+1 MeV, deposit 0 to 250 keV, 2×10⁶ kernel primaries per run, events per primary:
+
+| Run | all sites | 1 site | 2 sites |
+| --- | --- | --- | --- |
+| no window, electrons followed, selected afterwards | (4.368 ± 0.034)×10⁻⁴ | (3.736 ± 0.032)×10⁻⁴ | (5.67 ± 0.11)×10⁻⁵ |
+| window, margin up to the full energy, electrons followed | (4.322 ± 0.034)×10⁻⁴ | (3.703 ± 0.032)×10⁻⁴ | (5.62 ± 0.11)×10⁻⁵ |
+| window, margin 0, electrons followed | (4.346 ± 0.020)×10⁻⁴ | (3.728 ± 0.019)×10⁻⁴ | (5.596 ± 0.037)×10⁻⁵ |
+| window, deposits local | (4.360 ± 0.020)×10⁻⁴ | (3.739 ± 0.019)×10⁻⁴ | (5.638 ± 0.037)×10⁻⁵ |
+
+All four agree. For the selection of the paper neither the electron tracking
+nor the margin changes the result (ratio of the last two rows 0.997 ± 0.006).
+A first run of this comparison with 3×10⁵ primaries gave 1.09 ± 0.03 for the
+second row against the first; with seven times more primaries it is
+0.990 ± 0.011. The error of the small sample was too small.
 
 Open: single-site events at full energy, 2.6 MeV: plain Geant4
 (4.59 ± 0.11)×10⁻³, kernel with electrons followed (5.27 ± 0.21)×10⁻³, a
