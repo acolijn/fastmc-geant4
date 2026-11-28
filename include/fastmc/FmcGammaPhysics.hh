@@ -55,6 +55,12 @@ class FmcGammaPhysics
 
     Mu Attenuation(const G4Material* material, G4double energy) const;
 
+    /// Attenuation coefficient of Rayleigh scattering (1/length), from the
+    /// tables of the Geant4 physics list for both sources. Not part of
+    /// Attenuation(): Rayleigh scattering leaves no deposit and is followed,
+    /// not forced (/fastmc/gamma/rayleigh).
+    G4double Rayleigh(const G4Material* material, G4double energy) const;
+
     /// Compton sampling for an element. Throws if there is no scattering
     /// function table for this element.
     const FmcCompton& Compton(G4int Z) const;
@@ -71,7 +77,7 @@ class FmcGammaPhysics
 
     struct MaterialTable
     {
-      std::vector<G4double> phot, compt, conv;  ///< 1/length on the energy grid
+      std::vector<G4double> phot, compt, conv, rayl;  ///< 1/length on the energy grid
       const FmcXcomTable* xcom = nullptr;  ///< set for single-element materials with a table
       G4double density = 0.;
     };

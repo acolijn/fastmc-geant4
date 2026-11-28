@@ -28,6 +28,7 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/output/format hdf5|root|csv   overrides the file extension
 ///   /fastmc/gamma/scatteringFunction <bool>   false = free Klein-Nishina (comparison only)
 ///   /fastmc/gamma/doppler <bool>          shell binding and Doppler broadening (default false)
+///   /fastmc/gamma/rayleigh <bool>         Rayleigh scattering on the photon path (default false)
 ///   /fastmc/gamma/trackElectrons <bool>   electrons above the threshold followed by Geant4
 ///   /fastmc/gamma/electronThreshold <E> <unit>   default 200 keV
 ///   /fastmc/windowMargin <E> <unit>       extra sampling range above Emax with trackElectrons
@@ -69,6 +70,7 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcommand> fWindowCmd;
     std::unique_ptr<G4UIcmdWithABool> fScatteringFunctionCmd;
     std::unique_ptr<G4UIcmdWithABool> fDopplerCmd;
+    std::unique_ptr<G4UIcmdWithABool> fRayleighCmd;
     std::unique_ptr<G4UIcmdWithABool> fPassiveScattersCmd;
     std::unique_ptr<G4UIcmdWithABool> fPassiveSecondariesCmd;
     std::unique_ptr<G4UIcmdWithABool> fTrackElectronsCmd;

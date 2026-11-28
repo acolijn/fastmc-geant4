@@ -112,7 +112,8 @@ def _rows(path):
         "y_mm": merged.y.values, "z_mm": merged.z.values, "edep_keV": merged.edep.values,
         "process": merged.process.values, "npassive": merged.npassive.values,
         "tracked": merged.tracked.values, "edep_kernel_keV": merged.edep_kernel.values,
-        "index": merged.event.values})
+        "index": merged.event.values,
+        "nrayleigh": merged.nrayleigh.values if "nrayleigh" in merged.columns else 0})
     return rows, meta
 
 
@@ -125,7 +126,8 @@ def load(paths, columns=None):
         path = Path(path)
         rows, meta = _rows(path)
         # Files written before these columns existed.
-        for column, default in (("npassive", 0), ("tracked", 0), ("edep_kernel_keV", np.nan)):
+        for column, default in (("npassive", 0), ("tracked", 0), ("edep_kernel_keV", np.nan),
+                                ("nrayleigh", 0)):
             if column not in rows.columns:
                 rows[column] = default
         # One weighted event = one value of index. Files without this column
@@ -142,7 +144,8 @@ def load(paths, columns=None):
                            r2_last=("r2", "last"), z_last=("z", "last"),
                            last=("process", "last"),
                            npassive=("npassive", "first"), tracked=("tracked", "first"),
-                           edep_kernel=("edep_kernel_keV", "first")).reset_index()
+                           edep_kernel=("edep_kernel_keV", "first"),
+                           nrayleigh=("nrayleigh", "first")).reset_index()
         # Unique primary index over all files.
         events["primary"] = events.event.astype(np.int64) + index * (1 << 40)
         frames.append(events)

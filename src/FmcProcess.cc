@@ -214,6 +214,14 @@ G4VParticleChange* FmcProcess::PostStepDoIt(const G4Track& track, const G4Step& 
       aParticleChange.ProposeTrackStatus(fStopAndKill);
       fRole = Role::None;
     }
+    else if (alive && track.GetDefinition() == G4Gamma::Definition()
+             && post->GetKineticEnergy() == step.GetPreStepPoint()->GetKineticEnergy()) {
+      // Rayleigh scattering: the photon keeps its energy. It is not a start
+      // point for the kernel. The kernel event made before already counts the
+      // photons that arrive without a Compton scatter, absorption or pair
+      // production, whether or not they changed direction on the way (with
+      // /fastmc/gamma/rayleigh the kernel follows these changes itself).
+    }
     else {
       // A real interaction in a passive material.
       FmcPathStep scatter;
@@ -251,6 +259,7 @@ void FmcProcess::RunKernel(const G4Track& track, const FmcTrackInfo* info)
   const G4ThreeVector position = track.GetPosition();
   auto& output = FmcOutput::Instance();
 
+  fKernel->SetRayleigh(config.rayleigh);
   // With electron tracking the deposit can only go down: sample above the window too.
   fKernel->SetWindow(config.windowMin, config.trackElectrons
                                          ? config.windowMax + config.windowMargin

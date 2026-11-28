@@ -1,0 +1,5 @@
+# Pencil beam along a chord of 20 cm through the LXe cylinder of the paper,
+# 0.77 cm below its surface at the middle of the chord (Rayleigh test).
+/gps/pos/type Point
+/gps/pos/centre 64.23 -30 0 cm
+/gps/direction 0 1 0

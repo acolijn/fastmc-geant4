@@ -31,6 +31,7 @@ std::map<std::string, std::string> Settings()
   s["/fastmc/gamma/comptonGrid"] = config.comptonPythonGrid ? "python" : "accurate";
   s["/fastmc/gamma/scatteringFunction"] = config.scatteringFunction ? "true" : "false";
   s["/fastmc/gamma/doppler"] = config.doppler ? "true" : "false";
+  s["/fastmc/gamma/rayleigh"] = config.rayleigh ? "true" : "false";
   std::string list;
   for (int n : config.nScatter) list += (list.empty() ? "" : " ") + std::to_string(n);
   s["/fastmc/nscatter"] = list;

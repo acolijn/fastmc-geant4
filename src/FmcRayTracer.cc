@@ -73,6 +73,7 @@ void FmcRayTracer::Trace(const G4ThreeVector& origin, const G4ThreeVector& direc
   ray.direction = direction;
   ray.segments.clear();
   ray.fiducial.clear();
+  ray.legs.clear();
   ray.complete = true;
 
   // A pile-up of steps of zero length means the navigator is stuck.

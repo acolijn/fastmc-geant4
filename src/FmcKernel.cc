@@ -4,19 +4,127 @@
 #include "fastmc/FmcRayTracer.hh"
 
 #include "G4AtomicShells.hh"
+#include "G4DynamicParticle.hh"
 #include "G4Element.hh"
 #include "G4Exception.hh"
+#include "G4Gamma.hh"
+#include "G4LossTableManager.hh"
 #include "G4Material.hh"
+#include "G4MaterialCutsCouple.hh"
 #include "G4PhysicalConstants.hh"
+#include "G4ProductionCutsTable.hh"
+#include "G4VEmAngularDistribution.hh"
+#include "G4VEmModel.hh"
+#include "G4VEmProcess.hh"
 #include "G4SystemOfUnits.hh"
 #include "Randomize.hh"
 
 #include <algorithm>
 #include <cmath>
 
+namespace
+{
+// A photon path with more Rayleigh scatters than this is cut off (never seen;
+// protects against a loop in a closed geometry).
+const int kMaxKinks = 10000;
+}  // namespace
+
 FmcKernel::FmcKernel(FmcRayTracer& tracer, const FmcGammaPhysics& physics)
   : fTracer(tracer), fPhysics(physics)
 {}
+
+FmcKernel::~FmcKernel() = default;
+
+void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& direction,
+                          double energy)
+{
+  fTracer.Trace(position, direction, fRay);
+  if (!fRayleigh) return;
+
+  // Rayleigh scattering is independent of the other processes: its place is
+  // drawn from its own attenuation coefficient, as in an analog simulation.
+  std::size_t first = 0;  // first segment of the leg that is being followed
+  for (int kink = 0; kink < kMaxKinks; ++kink) {
+    double target = -std::log(1. - G4UniformRand());  // optical depth to the scatter
+    double at = -1.;
+    std::size_t index = 0;
+    for (std::size_t i = first; i < fRay.segments.size(); ++i) {
+      const auto& segment = fRay.segments[i];
+      const double mu = fPhysics.Rayleigh(segment.material, energy);
+      const double tau = mu * segment.Length();
+      if (mu > 0. && tau >= target) {
+        at = segment.begin + target / mu;
+        index = i;
+        break;
+      }
+      target -= tau;
+    }
+    if (at < 0.) return;  // the photon leaves the world first
+
+    const G4ThreeVector point = fRay.PointAt(at);
+    const G4ThreeVector scattered =
+      SampleRayleigh(fRay.segments[index].material, energy, fRay.DirectionAt(at));
+
+    // Cut the path at the scatter and continue it in the new direction.
+    fRay.segments.resize(index + 1);
+    fRay.segments.back().end = at;
+    while (!fRay.fiducial.empty() && fRay.fiducial.back().begin >= at) fRay.fiducial.pop_back();
+    if (!fRay.fiducial.empty() && fRay.fiducial.back().end > at) fRay.fiducial.back().end = at;
+    if (fRay.legs.empty()) fRay.legs.push_back({0., fRay.origin, fRay.direction});
+    fRay.legs.push_back({at, point, scattered});
+
+    fTracer.Trace(point, scattered, fNext);
+    first = fRay.segments.size();
+    for (auto segment : fNext.segments) {
+      segment.begin += at;
+      segment.end += at;
+      fRay.segments.push_back(segment);
+    }
+    for (auto interval : fNext.fiducial) {
+      interval.begin += at;
+      interval.end += at;
+      fRay.fiducial.push_back(interval);
+    }
+    fRay.complete = fNext.complete;
+  }
+}
+
+G4ThreeVector FmcKernel::SampleRayleigh(const G4Material* material, double energy,
+                                        const G4ThreeVector& direction)
+{
+  if (fRayleighModel == nullptr) {
+    // The Rayleigh model of the physics list, of this thread.
+    for (auto* process : G4LossTableManager::Instance()->GetEmProcessVector()) {
+      if (process != nullptr && process->GetProcessName() == "Rayl") {
+        fRayleighModel = process->EmModel(0);
+      }
+    }
+    if (fRayleighModel == nullptr || fRayleighModel->GetAngularDistribution() == nullptr) {
+      G4Exception("FmcKernel::SampleRayleigh", "fastmc011", FatalException,
+                  "/fastmc/gamma/rayleigh needs a physics list with Rayleigh scattering "
+                  "(process Rayl; with /process/em/UseGeneralProcess false).");
+    }
+    fPhoton = std::make_unique<G4DynamicParticle>(G4Gamma::Gamma(), direction, energy);
+  }
+  auto found = fCouples.find(material);
+  if (found == fCouples.end()) {
+    const G4MaterialCutsCouple* match = nullptr;
+    const auto* couples = G4ProductionCutsTable::GetProductionCutsTable();
+    for (std::size_t i = 0; i < couples->GetTableSize(); ++i) {
+      const auto* couple = couples->GetMaterialCutsCouple(static_cast<G4int>(i));
+      if (couple->GetMaterial() == material && couple->IsUsed()) match = couple;
+    }
+    found = fCouples.emplace(material, match).first;
+  }
+  fPhoton->SetMomentumDirection(direction);
+  fPhoton->SetKineticEnergy(energy);
+  const G4Element* element =
+    (found->second != nullptr && material->GetNumberOfElements() > 1)
+      ? fRayleighModel->SelectRandomAtom(found->second, G4Gamma::Gamma(), energy)
+      : material->GetElement(0);
+  return fRayleighModel->GetAngularDistribution()->SampleDirection(fPhoton.get(), energy,
+                                                                   element->GetZasInt(), material);
+}
 
 double FmcKernel::ForceInteraction(double energy, double from, std::size_t& chosenSegment,
                                    double& distance)
@@ -67,7 +175,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
   event.Clear();
 
   G4ThreeVector currentDirection = direction;
-  fTracer.Trace(position, currentDirection, fRay);
+  TracePath(position, currentDirection, energy);
   if (fRay.fiducial.empty()) return false;
 
   // p1: no interaction before the first entry of the fiducial volume.
@@ -89,6 +197,8 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
 
     FmcSite site;
     site.position = fRay.PointAt(distance);
+    currentDirection = fRay.DirectionAt(distance);
+    event.nRayleigh += fRay.KinksBefore(distance);
     const G4Material* material = fRay.segments[segmentIndex].material;
 
     // p3: the interaction keeps the event inside the recoil window.
@@ -188,10 +298,11 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     energy -= site.deposit;
     if (energy <= 0.) break;  // all energy transferred: no photon left
     currentDirection = scattered;
-    fTracer.Trace(site.position, currentDirection, fRay);
+    TracePath(site.position, currentDirection, energy);
     from = 0.;
 
     if (last) {
+      event.nRayleigh += fRay.KinksBefore(fRay.Length());
       // p4: the photon leaves without an interaction in an active volume.
       event.p4 = std::exp(-fRay.OpticalDepth(
         [this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); },

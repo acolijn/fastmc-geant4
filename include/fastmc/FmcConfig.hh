@@ -70,6 +70,9 @@ class FmcConfig
     /// Shell binding and Doppler broadening in Compton scattering (step 5a).
     bool doppler = false;
 
+    /// Rayleigh scattering followed on the photon path of the kernel.
+    bool rayleigh = false;
+
     /// Electrons above electronThreshold (and all positrons) made at the forced
     /// interactions are handed to Geant4 as real tracks (step 5c). With the
     /// option on, the kernel samples up to windowMax + windowMargin.

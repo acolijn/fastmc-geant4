@@ -69,6 +69,7 @@ void FmcGammaPhysics::Build(Source source)
     table.phot.reserve(n);
     table.compt.reserve(n);
     table.conv.reserve(n);
+    table.rayl.reserve(n);
     // The value Geant4 uses in tracking (its own tables, where the process
     // has them), so that kernel and tracking attenuate identically. For a
     // material that is not in the geometry there is no table: model value.
@@ -91,6 +92,7 @@ void FmcGammaPhysics::Build(Source source)
       table.phot.push_back(crossSection(energy, "phot"));
       table.compt.push_back(crossSection(energy, "compt"));
       table.conv.push_back(crossSection(energy, "conv"));
+      table.rayl.push_back(crossSection(energy, "Rayl"));
     }
   }
   fBuilt = true;
@@ -127,6 +129,11 @@ FmcGammaPhysics::Mu FmcGammaPhysics::Attenuation(const G4Material* material,
     mu.absorption = TableValue(table.phot, energy) + mu.pair;
   }
   return mu;
+}
+
+G4double FmcGammaPhysics::Rayleigh(const G4Material* material, G4double energy) const
+{
+  return TableValue(fTables[material->GetIndex()].rayl, energy);
 }
 
 const FmcCompton& FmcGammaPhysics::Compton(G4int Z) const

@@ -34,6 +34,7 @@ DEFAULTS = dict(
     passive_scatters=True,    # kernel also after scatters in passive materials
     passive_secondaries=True, # and for gammas made by secondaries there
     doppler=False,            # shell binding and Doppler broadening in the kernel
+    kernel_rayleigh=False,    # Rayleigh scattering followed on the photon path of the kernel
     window_keV=None,          # (Emin, Emax) or None
     nscatter=(1,),
     rayleigh=True,            # False: Rayleigh scattering switched off in Geant4 (plain Geant4, and
@@ -64,6 +65,7 @@ def macro(out, **settings):
                   f"/fastmc/gamma/comptonGrid {s['grid']}",
                   f"/fastmc/gamma/scatteringFunction {'true' if s['scattering_function'] else 'false'}",
                   f"/fastmc/gamma/doppler {'true' if s['doppler'] else 'false'}",
+                  f"/fastmc/gamma/rayleigh {'true' if s['kernel_rayleigh'] else 'false'}",
                   f"/fastmc/gamma/trackElectrons {'true' if s['track_electrons'] else 'false'}",
                   f"/fastmc/gamma/electronThreshold {s['electron_threshold_keV']:g} keV",
                   f"/fastmc/windowMargin {s['window_margin_keV']:g} keV",

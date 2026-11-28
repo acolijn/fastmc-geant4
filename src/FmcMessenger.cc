@@ -154,6 +154,13 @@ FmcMessenger::FmcMessenger()
   fDopplerCmd->SetDefaultValue(true);
   fDopplerCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+  fRayleighCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/gamma/rayleigh", this);
+  fRayleighCmd->SetGuidance("Rayleigh scattering followed on the photon path of the kernel.");
+  fRayleighCmd->SetGuidance("false (default): no Rayleigh scattering, the method of the paper.");
+  fRayleighCmd->SetParameterName("use", true);
+  fRayleighCmd->SetDefaultValue(true);
+  fRayleighCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
   fTrackElectronsCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/gamma/trackElectrons", this);
   fTrackElectronsCmd->SetGuidance("Hand electrons above the threshold, and all positrons, made at");
   fTrackElectronsCmd->SetGuidance("the forced interactions to Geant4 (bremsstrahlung, annihilation).");
@@ -255,6 +262,9 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fScatteringFunctionCmd.get()) {
     config.scatteringFunction = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fRayleighCmd.get()) {
+    config.rayleigh = G4UIcmdWithABool::GetNewBoolValue(value);
   }
   else if (command == fDopplerCmd.get()) {
     config.doppler = G4UIcmdWithABool::GetNewBoolValue(value);

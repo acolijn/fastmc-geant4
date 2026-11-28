@@ -56,7 +56,8 @@ struct FmcRunInfo
 /// of the weighted event:
 ///
 ///   events : event, primary, nscatter, weight, p1, p2, p3, p4, particle, e0,
-///            x0, y0, z0, volume0, material0, npassive, nsites, tracked, edep_kernel
+///            x0, y0, z0, volume0, material0, npassive, nsites, tracked, edep_kernel,
+///            nrayleigh
 ///   sites  : event, site, x, y, z, edep, process
 ///   path   : event, step, x, y, z, volume, material, process, particle, e_in, e_out
 ///

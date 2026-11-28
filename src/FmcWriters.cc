@@ -44,7 +44,7 @@ class CsvWriter : public FmcVWriter
     {
       fFile.precision(9);
       fFile << "event,nscatter,site,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,"
-               "edep_keV,process,npassive,tracked,edep_kernel_keV,index\n";
+               "edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh\n";
     }
 
     void Write(long eventIndex, const FmcRecord& record) override
@@ -60,7 +60,8 @@ class CsvWriter : public FmcVWriter
               << site.position.x() / mm << "," << site.position.y() / mm << ","
               << site.position.z() / mm << "," << site.deposit / keV << ","
               << ProcessName(record, site) << "," << nPassive << "," << (record.tracked ? 1 : 0)
-              << "," << record.depositKernel / keV << "," << eventIndex << "\n";
+              << "," << record.depositKernel / keV << "," << eventIndex << "," << event.nRayleigh
+              << "\n";
       }
     }
 
@@ -126,7 +127,8 @@ class Hdf5Writer : public FmcVWriter
                       {"p1", false}, {"p2", false}, {"p3", false}, {"p4", false},
                       {"particle", true}, {"e0", false}, {"x0", false}, {"y0", false},
                       {"z0", false}, {"volume0", true}, {"material0", true}, {"npassive", true},
-                      {"nsites", true}, {"tracked", true}, {"edep_kernel", false}});
+                      {"nsites", true}, {"tracked", true}, {"edep_kernel", false},
+                      {"nrayleigh", true}});
       fSites.Create(fFile, "sites",
                     {{"event", true}, {"site", true}, {"x", false}, {"y", false}, {"z", false},
                      {"edep", false}, {"process", true}});
@@ -147,7 +149,7 @@ class Hdf5Writer : public FmcVWriter
                    double(fVolumes.Index(record.volume0)),
                    double(fMaterials.Index(record.material0)), double(nPassive),
                    double(event.sites.size()), record.tracked ? 1. : 0.,
-                   record.depositKernel / keV});
+                   record.depositKernel / keV, double(event.nRayleigh)});
       int index = 0;
       for (const auto& site : event.sites) {
         fSites.Row({double(eventIndex), double(index++), site.position.x() / mm,
@@ -360,6 +362,7 @@ class RootWriter : public FmcVWriter
       fEvents->Branch("nsites", &fNSites);
       fEvents->Branch("tracked", &fTracked);
       fEvents->Branch("edep_kernel", &fEOut);
+      fEvents->Branch("nrayleigh", &fNRayleigh);
       fSites = new TTree("sites", "energy deposits in the fiducial volume");
       fSites->Branch("event", &fEvent);
       fSites->Branch("site", &fIndex);
@@ -403,6 +406,7 @@ class RootWriter : public FmcVWriter
       fNPassive = record.path != nullptr ? static_cast<int>(record.path->size()) : 0;
       fNSites = static_cast<int>(event.sites.size());
       fTracked = record.tracked ? 1 : 0;
+      fNRayleigh = event.nRayleigh;
       fEOut = record.depositKernel / keV;
       fEvents->Fill();
       fIndex = 0;
@@ -464,6 +468,7 @@ class RootWriter : public FmcVWriter
     TTree* fPath = nullptr;
     Long64_t fEvent = 0;
     int fPrimary = 0, fNScatter = 0, fNPassive = 0, fNSites = 0, fIndex = 0, fTracked = 0;
+    int fNRayleigh = 0;
     double fWeight = 0., fP[4] = {0., 0., 0., 0.}, fE0 = 0., fEOut = 0., fX = 0., fY = 0., fZ = 0.;
     std::string fParticle, fVolume, fMaterial, fProcess;
 };
