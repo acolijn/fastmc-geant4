@@ -7,7 +7,7 @@ paper, 1 MeV gammas). The comparison in the selection of the paper needs 10^8
 and more Geant4 primaries and is run separately (studies/paper).
 
 Matched physics: Geant4 standard electromagnetic physics (free Klein-Nishina
-Compton scattering, no Rayleigh scattering), sites = interactions of the
+Compton scattering), Rayleigh scattering switched off, sites = interactions of the
 primary gamma. Kernel: cross-sections of that physics list, Klein-Nishina
 without the scattering function. Any significant difference is a bug.
 
@@ -41,7 +41,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as directory:
         directory = Path(directory)
-        common = dict(data=args.data, em="standard", fv=FV, energy_MeV=1.0)
+        common = dict(data=args.data, em="standard", rayleigh=False, fv=FV, energy_MeV=1.0)
         fmcrun.run(args.exe, directory / "geant4.csv", mode="analog-gamma", n=args.n_geant4,
                    seed=11, **common)
         fmcrun.run(args.exe, directory / "kernel.csv", mode="kernel", n=args.n_kernel, seed=22,

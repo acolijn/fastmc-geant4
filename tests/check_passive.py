@@ -28,7 +28,8 @@ CLASSES = (1, 2, 3)
 
 
 def campaign(exe, data, directory, tag, extra, n_geant4, n_kernel):
-    common = dict(data=data, em="standard", energy_MeV=1.0, preset="presets/shielded.mac",
+    common = dict(data=data, em="standard", rayleigh=False, energy_MeV=1.0,
+                  preset="presets/shielded.mac",
                   source="presets/shielded_source.mac", fv=("cylinder", 60.0, 140.0, 0.0, 0.0, 0.0),
                   extra=extra)
     kernel = dict(mode="kernel", scattering_function=False, nscatter=CLASSES,

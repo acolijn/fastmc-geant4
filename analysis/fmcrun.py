@@ -36,7 +36,8 @@ DEFAULTS = dict(
     doppler=False,            # shell binding and Doppler broadening in the kernel
     window_keV=None,          # (Emin, Emax) or None
     nscatter=(1,),
-    rayleigh=True,            # plain Geant4 only; ignored if the physics list has no Rayleigh
+    rayleigh=True,            # False: Rayleigh scattering switched off in Geant4 (plain Geant4, and
+                              # the walker in passive materials). Every list has it, also "standard".
     cluster_radius_mm=3.0,
     extra=(),                 # more macro lines, before /run/initialize
     extra_idle=(),            # more macro lines, after /run/initialize
@@ -79,7 +80,7 @@ def macro(out, **settings):
     lines += [f"/run/numberOfThreads {s['threads']}",
               "/process/em/UseGeneralProcess false",
               "/run/initialize"]
-    if not kernel and not s["rayleigh"] and s["em"] != "standard":
+    if not s["rayleigh"]:
         lines.append("/process/inactivate Rayl")
     lines += list(s["extra_idle"])
     lines.append(f"/random/setSeeds {s['seed']} {s['seed'] + 7919}")

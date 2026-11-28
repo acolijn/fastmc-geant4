@@ -8,8 +8,8 @@ and nothing in the LXe outside it.
 
 Two physics configurations, each as plain Geant4 and as kernel:
 
-  matched    Geant4 standard electromagnetic physics (free Klein-Nishina, no
-             Rayleigh scattering); sites = interactions of the primary gamma.
+  matched    Geant4 standard electromagnetic physics (free Klein-Nishina), Rayleigh
+             scattering switched off; sites = interactions of the primary gamma.
              Kernel: Klein-Nishina without S(x), cross-sections of that list.
   realistic  Geant4 Livermore physics, everything followed, real deposits
              clustered within 3 mm. Kernel: the method of the paper
@@ -32,7 +32,7 @@ import fmcrun  # noqa: E402
 WINDOW = (0.0, 250.0)
 CLASSES = (1, 2, 3)
 CONFIGS = {
-    "matched": dict(em="standard", analog="analog-gamma", scattering_function=False),
+    "matched": dict(em="standard", analog="analog-gamma", scattering_function=False, rayleigh=False),
     "realistic": dict(em="livermore", analog="analog-deposits", scattering_function=True),
 }
 GEANT4_JOBS = 16
@@ -41,13 +41,17 @@ KERNEL_JOBS = 10
 
 def jobs(args):
     result = []
+    # Seeds differ per energy and configuration, so that the sets are independent.
+    offset = {(energy, name): 100 * (len(CONFIGS) * a + b)
+              for a, energy in enumerate(args.energies) for b, name in enumerate(CONFIGS)}
     for energy in args.energies:
         tag = f"{energy:g}MeV"
         for name, config in CONFIGS.items():
             for i in range(KERNEL_JOBS):
                 result.append((args.out / f"kernel_{name}_{tag}_{i}.csv",
                                dict(mode="kernel", em=config["em"], energy_MeV=energy,
-                                    n=args.kernel // KERNEL_JOBS, seed=1000 + i,
+                                    n=args.kernel // KERNEL_JOBS,
+                                    seed=1000 + offset[(energy, name)] + i,
                                     scattering_function=config["scattering_function"],
                                     nscatter=CLASSES, window_keV=WINDOW)))
     for energy in args.energies:
@@ -56,8 +60,9 @@ def jobs(args):
             for i in range(GEANT4_JOBS):
                 result.append((args.out / f"geant4_{name}_{tag}_{i}.csv",
                                dict(mode=config["analog"], em=config["em"], energy_MeV=energy,
-                                    n=args.geant4 // GEANT4_JOBS, seed=5000 + i,
-                                    window_keV=WINDOW)))
+                                    n=args.geant4 // GEANT4_JOBS,
+                                    seed=5000 + offset[(energy, name)] + i,
+                                    rayleigh=config.get("rayleigh", True), window_keV=WINDOW)))
     # Kernel with shell binding and Doppler broadening, compared with the realistic Geant4 runs.
     if args.doppler:
         for energy in args.energies:
@@ -65,7 +70,8 @@ def jobs(args):
             for i in range(KERNEL_JOBS):
                 result.append((args.out / f"kernel_doppler_{tag}_{i}.h5",
                                dict(mode="kernel", em="livermore", energy_MeV=energy,
-                                    n=args.kernel // KERNEL_JOBS, seed=3000 + i, doppler=True,
+                                    n=args.kernel // KERNEL_JOBS,
+                                    seed=3000 + 100 * args.energies.index(energy) + i, doppler=True,
                                     nscatter=CLASSES, window_keV=WINDOW)))
     return result
 
