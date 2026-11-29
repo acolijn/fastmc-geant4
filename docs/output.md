@@ -71,7 +71,10 @@ Sites have the column `edep_nr`: the part of `edep` that is a nuclear recoil
 
 - **HDF5**: groups `events`, `sites`, `path`, one dataset per column
   (compressed). Text columns are stored as integers with the names in the
-  attribute `names` of the dataset. Run information as attributes of the file
+  attribute `names` of the dataset. **The numbering is per file**, in the
+  order in which the names first appear: in one job file of a run 0 can be
+  `gamma` and 1 `neutron`, in another the other way round. Always translate
+  through `names` (as `fmc.read_tables` does); never cut on the integer. Run information as attributes of the file
   (`mode`, `primaries`, `kernel_calls`, `weighted_events`, `wall_seconds`) and
   of the group `settings` (every `/fastmc/` command with its value).
 - **ROOT**: trees `events`, `sites`, `path` with the same columns; text
