@@ -76,7 +76,7 @@
   </fieldset>
   <fieldset><legend>Event as a whole</legend>
     {{ select('follow_out', choices.follow_out) }}
-    {{ check('companions') }}
+    {{ select('companions', choices.companions or ['auto', 'on', 'off']) }}
     {{ number('companion_window_ms', min=0) }}
     {{ number('veto_threshold_keV', min=0) }}
     {{ text('veto_thresholds', 'LXeSkin=100, Water=200') }}

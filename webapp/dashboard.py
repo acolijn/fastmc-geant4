@@ -62,7 +62,7 @@ LABELS = dict(
     neutron_secondaries="Gammas and other particles of forced neutron interactions followed by Geant4",
     neutron_force_elastic="Forced neutron interactions elastic, with weight",
     follow_out="Particle after the last site followed by Geant4",
-    companions="Other particles of the event veto the event or add sites",
+    companions="Other particles of the event veto the event or add sites (auto: on for neutron sources)",
     companion_window_ms="Time window for companions and followed particles (ms)",
     veto_threshold_keV="Veto threshold outside the fiducial volume (keV)",
     veto_thresholds="Veto threshold per volume (volume=keV, ...)",

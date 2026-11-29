@@ -357,6 +357,15 @@ def main():
             and chosen == client.get(f"/api/compare?run={plain_id}&run={first_id}").get_json()
             and 'id="chooser"' in html and f'name="reference" value="{plain_id}" checked' in html
             and f'name="run" value="{first_id}" checked' in html)
+        # Companions: auto by default, on, off; a form of an earlier version holds yes or no.
+        lines = {value: [line for line in fmc_json(runs, "macro", "--config", "-", stdin=json.dumps(
+            dict(companions=value)))["macro"].splitlines() if line.startswith("/fastmc/companions ")]
+            for value in ("auto", "on", "off", True, False)}
+        results["companions: auto by default; on and off; yes and no of earlier forms"] = (
+            lines["auto"] == ["/fastmc/companions auto"] and lines["on"] == lines[True] == ["/fastmc/companions true"]
+            and lines["off"] == lines[False] == ["/fastmc/companions false"]
+            and "/fastmc/companions auto" in fmc_json(runs, "macro", "--config", "-", stdin="{}")["macro"]
+            and "error" in fmc_json(runs, "macro", "--config", "-", stdin=json.dumps(dict(companions="maybe"))))
 
         # 7. settings file with another run folder; check of the page Setup
         other = directory / "other_runs"
@@ -483,7 +492,7 @@ def main():
         results["neutron run in the cryostat from the form: finishes, listed, run page"] = bool(
             neutron and neutron["execution"]["state"] == "done"
             and neutron["results"]["selections"]["all"]["rate"] > 0
-            and neutron["settings"]["form"]["companions"] is True
+            and neutron["settings"]["form"]["companions"] == "on"
             and neutron["settings"]["form"]["follow_out"] == "neutron"
             and row and row[0]["source"] == "neutron, 2 MeV"
             and "Event as a whole" in html and "Neutrons" in html

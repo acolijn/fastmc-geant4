@@ -37,13 +37,15 @@ DEFAULT_CONFIG = dict(
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
     track_electrons=False, kernel_rayleigh=False, rayleigh=True,
     neutron_min_energy_keV=10.0, neutron_secondaries=True, neutron_force_elastic=False,
-    follow_out="neutron", companions=False, companion_window_ms=1.0, veto_threshold_keV=0.0,
+    follow_out="neutron", companions="auto", companion_window_ms=1.0, veto_threshold_keV=0.0,
     veto_thresholds="", cluster_sites=False, n=200000, threads=1, seed=1)
 
 MODES = ["kernel", "analog-gamma", "analog-deposits", "analog-neutron"]
 PHYSICS = ["livermore", "option4", "penelope", "standard"]
 PARTICLES = ["gamma", "neutron"]
 FOLLOW_OUT = ["none", "neutron", "all"]
+# Other particles of the event veto or add sites: auto = on for events with a primary neutron.
+COMPANIONS = ["auto", "on", "off"]
 NSCATTER = [1, 2, 3, 4, 5, 6]
 
 # Layers around the LXe cylinder from the inside out, for the drawing: name, thickness in cm, colour.
@@ -113,7 +115,7 @@ def settings_of(config):
         neutron_min_energy_keV=float(get("neutron_min_energy_keV")),
         neutron_secondaries=bool(get("neutron_secondaries")),
         neutron_force_elastic=bool(get("neutron_force_elastic")),
-        follow_out=get("follow_out"), companions=bool(get("companions")),
+        follow_out=get("follow_out"), companions="auto" if get("companions") == "auto" else get("companions") == "on",
         companion_window_ms=float(get("companion_window_ms")),
         veto_threshold_keV=float(get("veto_threshold_keV")),
         veto_thresholds_keV=veto_thresholds(get("veto_thresholds")) or None,
@@ -132,7 +134,7 @@ def settings_of(config):
 def choices():
     """What the form of a new run offers, and its default values."""
     return dict(presets={name: preset["text"] for name, preset in PRESETS.items()}, modes=MODES,
-                physics=PHYSICS, particles=PARTICLES, spectra=energies(), follow_out=FOLLOW_OUT,
+                physics=PHYSICS, particles=PARTICLES, spectra=energies(), follow_out=FOLLOW_OUT, companions=COMPANIONS,
                 nscatter=NSCATTER, defaults=validate({}))
 
 
@@ -153,6 +155,8 @@ def validate(config):
     result = {}
     for key, default in defaults.items():
         value = config.get(key, default)
+        if key == "companions" and not isinstance(value, str):   # runs made when this was yes or no
+            value = "on" if value else "off"
         try:
             if isinstance(default, bool):
                 if isinstance(value, str):
@@ -171,7 +175,7 @@ def validate(config):
         result[key] = value
     for key, allowed in (("preset", PRESETS), ("mode", MODES), ("em", PHYSICS),
                          ("particle", PARTICLES), ("spectrum", energies()),
-                         ("follow_out", FOLLOW_OUT)):
+                         ("follow_out", FOLLOW_OUT), ("companions", COMPANIONS)):
         if result[key] not in allowed:
             raise ValueError(f"setting {key}: {result[key]!r} is not one of {list(allowed)}")
     result["source"] = PRESETS[result["preset"]]["text"]
