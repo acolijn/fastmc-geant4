@@ -42,7 +42,8 @@ DEFAULTS = dict(
     neutron_secondaries=True,      # gammas etc. of forced neutron interactions followed by Geant4
     neutron_force_elastic=False,   # forced neutron interactions elastic, with weight
     follow_out="neutron",          # none | neutron | all: particle after the last site followed
-    companions=False,              # other particles of the event veto or add sites
+    companions="auto",             # other particles of the event veto or add sites: True, False,
+                                   # or "auto" (on for events with a primary neutron)
     cluster_sites=False,           # sites of kernel events clustered as plain Geant4 deposits
     companion_window_ms=1.0,       # time window for companions and followed particles
     veto_threshold_keV=0.0,        # energy outside the FV (per volume) that vetoes an event
@@ -94,7 +95,8 @@ def macro(out, **settings):
                       s["mode"], "deposits"),
                   f"/fastmc/analog/clusterRadius {s['cluster_radius_mm']:g} mm"]
     lines += [f"/fastmc/clusterSites {'true' if s['cluster_sites'] else 'false'}",
-              f"/fastmc/companions {'true' if s['companions'] else 'false'}",
+              "/fastmc/companions " + (s["companions"] if isinstance(s["companions"], str)
+                                       else ("true" if s["companions"] else "false")),
               f"/fastmc/companionWindow {s['companion_window_ms']:g} ms",
               f"/fastmc/vetoThreshold {s['veto_threshold_keV']:g} keV"]
     lines += [f"/fastmc/vetoThreshold {value:g} keV {volume}"

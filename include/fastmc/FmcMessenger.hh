@@ -34,7 +34,8 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/neutron/forceElastic <bool>   forced interactions elastic, with weight (default false)
 ///   /fastmc/followOut none|neutron|all    particle after the last interaction followed by Geant4
 ///   /fastmc/clusterSites <bool>           sites of kernel events clustered as plain Geant4 deposits
-///   /fastmc/companions <bool>             other particles of the event veto or add sites (default false)
+///   /fastmc/companions true|false|auto    other particles of the event veto or add sites
+///                                         (default auto: on for events with a primary neutron)
 ///   /fastmc/companionWindow t unit        time window for companions and followed particles (1 ms)
 ///   /fastmc/vetoThreshold E unit [volume] energy outside the FV that vetoes, for all or one volume
 ///   /fastmc/gamma/trackElectrons <bool>   electrons above the threshold followed by Geant4
@@ -80,7 +81,7 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithABool> fDopplerCmd;
     std::unique_ptr<G4UIcmdWithABool> fRayleighCmd;
     std::unique_ptr<G4UIcmdWithABool> fNeutronSecondariesCmd;
-    std::unique_ptr<G4UIcmdWithABool> fCompanionsCmd;
+    std::unique_ptr<G4UIcmdWithAString> fCompanionsCmd;
     std::unique_ptr<G4UIcmdWithABool> fClusterSitesCmd;
     std::unique_ptr<G4UIcommand> fCompanionWindowCmd;
     std::unique_ptr<G4UIcmdWithAString> fVetoThresholdCmd;

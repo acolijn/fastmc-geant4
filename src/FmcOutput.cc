@@ -38,7 +38,7 @@ std::map<std::string, std::string> Settings()
   s["/fastmc/neutron/forceElastic"] = config.neutronForceElastic ? "true" : "false";
   s["/fastmc/followOut"] = config.followOut;
   s["/fastmc/clusterSites"] = config.clusterSites ? "true" : "false";
-  s["/fastmc/companions"] = config.companions ? "true" : "false";
+  s["/fastmc/companions"] = config.companions;
   s["/fastmc/companionWindow"] = Number(config.companionWindow / ms) + " ms";
   std::string thresholds = Number(config.vetoThreshold / keV) + " keV";
   for (const auto& [volume, value] : config.vetoThresholds) {

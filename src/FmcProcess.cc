@@ -15,6 +15,8 @@
 #include "G4Gamma.hh"
 #include "G4Neutron.hh"
 #include "G4Positron.hh"
+#include "G4PrimaryParticle.hh"
+#include "G4PrimaryVertex.hh"
 #include "G4Run.hh"
 #include "G4RunManager.hh"
 #include "G4PhysicalConstants.hh"
@@ -36,6 +38,22 @@ G4int CurrentRunId()
 {
   const auto* run = G4RunManager::GetRunManager()->GetCurrentRun();
   return run != nullptr ? run->GetRunID() : -1;
+}
+
+// Companions for the event of this thread: set at the start of every event.
+G4ThreadLocal G4bool gCompanions = false;
+
+G4bool EventHasPrimaryNeutron()
+{
+  const auto* event = G4EventManager::GetEventManager()->GetConstCurrentEvent();
+  if (event == nullptr) return false;
+  for (G4int i = 0; i < event->GetNumberOfPrimaryVertex(); ++i) {
+    for (const auto* primary = event->GetPrimaryVertex(i)->GetPrimary(); primary != nullptr;
+         primary = primary->GetNext()) {
+      if (primary->GetParticleDefinition() == G4Neutron::Definition()) return true;
+    }
+  }
+  return false;
 }
 
 G4int CurrentEventId()
@@ -103,11 +121,13 @@ void FmcProcess::StartTracking(G4Track* track)
     lastEvent = event;
     FmcOutput::Instance().FlushThread(G4Threading::G4GetThreadId());
     FmcOutput::Instance().CountPrimary("kernel");
+    const auto& setting = FmcConfig::Instance().companions;
+    gCompanions = setting == "true" || (setting == "auto" && EventHasPrimaryNeutron());
   }
 
   const auto* definition = track->GetDefinition();
   const auto* info = dynamic_cast<const FmcTrackInfo*>(track->GetUserInformation());
-  const bool companions = FmcConfig::Instance().companions;
+  const bool companions = gCompanions;
   if (info != nullptr && info->probe) {
     fRole = Role::Probe;
   }
@@ -425,7 +445,7 @@ void FmcProcess::RunKernel(const G4Track& track, const FmcTrackInfo* info)
       handed.push_back({fEvent.exitParticle, fEvent.exitDirection, fEvent.exitEnergy,
                         fEvent.exitPosition});
     }
-    if (handed.empty() && !config.companions) {
+    if (handed.empty() && !gCompanions) {
       // No followed particle: the event keeps its deposit. With electron
       // tracking the kernel samples above the window (margin), and neutrons
       // are not sampled in a window at all: the window as asked.
@@ -500,7 +520,7 @@ void FmcProcess::TagIgnored(const G4Step& step, const FmcTrackInfo* info, bool a
 
 void FmcProcess::EndWalker(const G4Track& track, FmcTrackInfo* info)
 {
-  if (FmcConfig::Instance().companions && track.GetTrackStatus() == fAlive) {
+  if (gCompanions && track.GetTrackStatus() == fAlive) {
     // Geant4 follows it on, also through the active volumes. No kernel call
     // any more: its events were made before.
     info->probe = true;
@@ -514,7 +534,7 @@ void FmcProcess::EndWalker(const G4Track& track, FmcTrackInfo* info)
 void FmcProcess::RecordCompanion(const G4Track& track, const G4Step& step,
                                  const FmcTrackInfo* info)
 {
-  if (!FmcConfig::Instance().companions) return;
+  if (!gCompanions) return;
   const double deposit = step.GetTotalEnergyDeposit();
   if (deposit <= 0.) return;
   const auto* physical = step.GetPreStepPoint()->GetPhysicalVolume();

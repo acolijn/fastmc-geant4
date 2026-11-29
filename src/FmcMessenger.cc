@@ -236,13 +236,13 @@ FmcMessenger::FmcMessenger()
                                 "which");
   fFollowOutCmd->SetCandidates("none neutron all");
 
-  fCompanionsCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/companions", this);
-  fCompanionsCmd->SetGuidance(
+  fCompanionsCmd = StringCommand(
+    "/fastmc/companions", this,
     "Every particle of the event is followed by Geant4 into the active volumes; its deposits "
-    "veto the kernel events of the other particles or are added to them as sites.");
-  fCompanionsCmd->SetParameterName("use", true);
-  fCompanionsCmd->SetDefaultValue(true);
-  fCompanionsCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+    "veto the kernel events of the other particles or are added to them as sites. "
+    "true, false, or auto: on for events whose primary particles include a neutron.",
+    "use");
+  fCompanionsCmd->SetCandidates("true false auto");
   fClusterSitesCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/clusterSites", this);
   fClusterSitesCmd->SetGuidance(
     "Cluster the sites of every kernel event with /fastmc/analog/clusterRadius.");
@@ -355,7 +355,7 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
     config.clusterSites = G4UIcmdWithABool::GetNewBoolValue(value);
   }
   else if (command == fCompanionsCmd.get()) {
-    config.companions = G4UIcmdWithABool::GetNewBoolValue(value);
+    config.companions = value;
   }
   else if (command == fCompanionWindowCmd.get()) {
     config.companionWindow = ReadLengths(value, 1)[0];

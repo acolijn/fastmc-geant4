@@ -60,7 +60,9 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         directory = Path(directory)
         common = dict(data=args.data, particle="neutron")
-        matched = dict(mode="kernel", neutron_secondaries=False, follow_out="none", **common)
+        # Matched comparisons: the neutron alone (companions are on by default for neutrons).
+        matched = dict(mode="kernel", neutron_secondaries=False, follow_out="none",
+                       companions=False, **common)
 
         # 1. attenuation
         chords = {}
@@ -98,7 +100,8 @@ def main():
         # 5. shielded, follow-out on and off
         shielded = dict(preset="presets/shielded.mac", source="presets/shielded_source.mac",
                         fv=("cylinder", 60.0, 140.0, 0.0, 0.0, 0.0), energy_MeV=2.0,
-                        n=max(2000, args.n_kernel // 20), nscatter=(1,), mode="kernel", **common)
+                        n=max(2000, args.n_kernel // 20), nscatter=(1,), mode="kernel",
+                        companions=False, **common)
         fmcrun.run(args.exe, directory / "s_on.h5", seed=88, **shielded)
         fmcrun.run(args.exe, directory / "s_off.h5", seed=88, follow_out="none", **shielded)
         s_on, s_off = fmc.load(directory / "s_on.h5"), fmc.load(directory / "s_off.h5")

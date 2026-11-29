@@ -99,7 +99,11 @@ class FmcConfig
     /// events of the other particles of the event (outside the fiducial
     /// volume) or is added to them as a site (inside), if it comes within
     /// companionWindow of the event.
-    bool companions = false;
+    /// true, false, or auto (default): on for events whose primary particles
+    /// include a neutron, off otherwise. A neutron makes gammas in the passive
+    /// materials that veto its own events; without the option the neutron
+    /// rate is 15 to 20 % too high in a shielded detector.
+    G4String companions = "auto";
     double companionWindow = 1. * CLHEP::ms;
 
     /// Energy in an active volume outside the fiducial volume vetoes an event

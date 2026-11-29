@@ -61,8 +61,9 @@ def main():
             jobs.append((directory / f"geant4_{i}.h5",
                          dict(mode="analog-deposits", n=args.n_geant4 // args.jobs, seed=120 + i, **base)))
             jobs.append((directory / f"on_{i}.h5",
-                         dict(n=args.n_kernel // args.jobs, seed=140 + i, companions=True, **kernel)))
-        jobs.append((directory / "off.h5", dict(n=args.n_kernel // args.jobs, seed=160, **kernel)))
+                         dict(n=args.n_kernel // args.jobs, seed=140 + i, **kernel)))  # default: auto
+        jobs.append((directory / "off.h5",
+                     dict(n=args.n_kernel // args.jobs, seed=160, companions=False, **kernel)))
         with ThreadPoolExecutor(args.jobs) as pool:
             list(pool.map(lambda job: fmcrun.run(args.exe, job[0], **job[1]), jobs))
         geant4 = fmc.load(sorted(directory.glob("geant4_*.h5")))

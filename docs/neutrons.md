@@ -152,9 +152,11 @@ Two effects of opposite sign had partly cancelled:
 2. **The gammas of inelastic scatters veto the event** (15 to 20 % here). At
    10 MeV a large part of the scatters in titanium, PTFE and water are
    inelastic; their gammas often reach the xenon. Plain Geant4 has this veto.
-   The kernel has it only with `/fastmc/companions true`
+   The kernel has it only with the companions option
    ([Companions](companions.md)). **For neutrons in a real geometry the
    companions option is needed**; without it the rate is an upper limit.
+   Since 29 November 2026 it is on by default for events with a primary
+   neutron (`/fastmc/companions auto`).
 
 With both, the kernel is at 0.94 to 0.98 of plain Geant4 in this sample. A
 larger sample (2.1×10⁷ plain, 1.2×10⁶ kernel primaries) shows what is left:

@@ -69,7 +69,7 @@ low-energy electromagnetic physics (Livermore or `option4`).
 | `/fastmc/neutron/secondaries <bool>` | true | particles of a forced neutron interaction followed by Geant4 |
 | `/fastmc/neutron/forceElastic <bool>` | false | forced neutron interactions elastic, with weight |
 | `/fastmc/followOut none\|neutron\|all` | neutron | particle after the last interaction followed by Geant4 |
-| `/fastmc/companions <bool>` | false | the other particles of the event veto or add sites ([Companions](companions.md)) |
+| `/fastmc/companions true\|false\|auto` | auto | the other particles of the event veto or add sites ([Companions](companions.md)). auto: on for events whose primary particles include a neutron |
 | `/fastmc/companionWindow t unit` | 1 ms | time window for companions and followed particles |
 | `/fastmc/vetoThreshold E unit [volume]` | 0 | energy outside the FV that vetoes, for all volumes or one (followed particles only) |
 | `/fastmc/clusterSites <bool>` | false | sites of kernel events clustered as plain Geant4 deposits |

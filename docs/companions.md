@@ -15,9 +15,20 @@ for the gammas that come with an (α,n) neutron.
 ## The option
 
 ```
-/fastmc/companions true            # default false
+/fastmc/companions auto            # true | false | auto (default)
 /fastmc/companionWindow 1 ms       # default
 ```
+
+`auto` (default since 29 November 2026, decision of the user): on for events
+whose primary particles include a neutron, off otherwise. A neutron makes
+gammas in the passive materials (inelastic scattering, capture) that veto its
+own events; without the option the neutron rate was 15 to 20 % too high in the
+cryostat geometry ([Neutrons](neutrons.md)). For gamma sources the default
+stays off: a single gamma has no companion but the electrons of its own
+scatters (0.7 % in the test below); set `true` for isotopes with more than one
+gamma per decay. `auto` looks at the primary particles only: for a neutron
+source written as an isotope or made by a generator of several particles, set
+`true`.
 
 With the option every particle of the event has two roles in the same event:
 
