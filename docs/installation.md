@@ -125,10 +125,13 @@ First run on worker nodes, 29 November (`stbc:000001`, kernel, 100 000
 primaries in 2 jobs): done. HTCondor on STBC needs the line `+UseOS = "el9"`
 (in `stbc/condor.extra`): the job runs in a container with the system of the
 login node. Event loop 5.1×10⁻⁵ s per primary on a worker (laptop 1.4×10⁻⁵),
-95 MB memory. Against the same two jobs on the laptop: the part of Geant4
-(source position, first attenuation) is identical row by row; the values
-sampled by the kernel differ, so the rates agree within errors
-(2.168 against 2.150 ×10⁻⁵, ± 0.055) but are not identical.
+95 MB memory. Against the same two jobs on the laptop the rates agreed within errors but
+were not identical: two random numbers of the Compton sampling were taken in
+another order by gcc than by clang. After the correction (commit 5091c13) the
+same seed gives the same events on both machines: 12 282 events and 18 423
+sites in the same order, floating-point values equal to rounding (largest
+relative difference 8×10⁻¹³), rate 2.12342459862609×10⁻⁵ on both. The numbers
+of the check run given above are from before this correction.
 
 ## Using the library in your own application
 
