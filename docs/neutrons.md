@@ -98,7 +98,7 @@ energy). The sites of an event with followed particles are clustered deposits
 with the label `edep`; the process names are kept only for events without
 followed particles.
 
-## Decisions taken without the user (to confirm)
+## Decisions (taken overnight, confirmed by the user on 29 November 2026)
 
 1. Outgoing neutron followed by Geant4 by default (`/fastmc/followOut neutron`).
 2. Gammas of inelastic scattering and capture handed to Geant4.
