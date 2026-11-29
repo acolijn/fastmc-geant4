@@ -209,6 +209,64 @@ def geometry(form, backend, size=(4.4, 5.0)):
     return figure, table
 
 
+REFERENCE = "#1f1f1f"   # the reference run of a comparison: points with error bars
+GREY = "#9aa3ad"
+
+
+def _points(axis, edges, values, errors, label=None):
+    """The reference run: a point with error bar per bin."""
+    centres = 0.5 * (edges[1:] + edges[:-1])
+    filled = values > 0
+    axis.errorbar(centres[filled], values[filled], yerr=errors[filled], fmt="o", ms=3.2, color=REFERENCE,
+                  elinewidth=0.9, capsize=0, label=label, zorder=5)
+
+
+def _band(axis, edges, values, low, high, colour, label=None):
+    """Another run: the histogram as a step line, its uncertainty as a light band."""
+    axis.stairs(values, edges, lw=1.4, color=colour, label=label, zorder=3, baseline=None)
+    axis.fill_between(edges, np.append(low, low[-1]), np.append(high, high[-1]), step="post",
+                      color=colour, alpha=0.22, linewidth=0, zorder=2)
+
+
+def _ratio_panel(axis, edges, base, others):
+    """Ratio to the reference: per run a step line with the band of its own error; the
+    error of the reference is the grey band around 1. others: (values, errors, colour)."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        relative = np.where(base[0] > 0, base[1] / base[0], np.nan)
+        axis.fill_between(edges, np.append(1 - relative, (1 - relative)[-1]),
+                          np.append(1 + relative, (1 + relative)[-1]), step="post", color=GREY, alpha=0.35,
+                          linewidth=0, zorder=1, label="error of the reference")
+        spread = [0.1]
+        for values, errors, colour in others:
+            ratio = np.where(base[0] > 0, values / base[0], np.nan)
+            error = np.where(base[0] > 0, errors / base[0], np.nan)
+            _band(axis, edges, ratio, ratio - error, ratio + error, colour)
+            good = np.isfinite(ratio) & (ratio > 0)
+            if good.any():
+                spread.append(float(np.percentile(np.abs(ratio[good] - 1) + error[good], 85)))
+    axis.axhline(1.0, color=REFERENCE, lw=0.9, zorder=4)
+    limit = float(np.clip(1.25 * max(spread), 0.15, 1.0))
+    axis.set_ylim(1 - limit, 1 + limit)
+    axis.set_ylabel("ratio to reference")
+    axis.legend(fontsize=7, frameon=False, loc="upper right")
+
+
+def _legend(axis):
+    """Legend with the reference first."""
+    handles, labels = axis.get_legend_handles_labels()
+    order = sorted(range(len(labels)), key=lambda i: not labels[i].endswith(", reference"))
+    axis.legend([handles[i] for i in order], [labels[i] for i in order], fontsize=7.5, frameon=False)
+
+
+def _tidy(*axes):
+    for axis in axes:
+        axis.grid(True, which="major", color="#e3e7ec", lw=0.6, zorder=0)
+        axis.set_axisbelow(True)
+        for side in ("top", "right"):
+            axis.spines[side].set_visible(False)
+        axis.tick_params(labelsize=8.5)
+
+
 def comparison(result):
     """Overlaid spectra of runs and their ratio to the first one (output of fmcstore.compare)."""
     edges = np.array([np.inf if e is None else e for e in result["edges"]])
@@ -220,33 +278,34 @@ def comparison(result):
     figure, (top, bottom) = plt.subplots(2, 1, figsize=(8, 6), sharex=True,
                                          gridspec_kw={"height_ratios": [3, 2]})
     table = pd.DataFrame({"edep_low_keV": edges[:-1], "edep_high_keV": edges[1:]})
-    base = None
+    base, others = None, []
     for index, run in enumerate(runs):
         values = np.array(run["values"], dtype=float)[:shown] / width
         errors = np.array(run["errors"], dtype=float)[:shown] / width
         colour = COLOURS[index % len(COLOURS)]
         name = f"{run['id']} {run['name'] or ''} ({run['mode']})"
-        _step(top, edges, values, errors, color=colour, label=name)
         table[run["id"]], table[run["id"] + " error"] = values, errors
         if base is None:
             base = (values, errors)
+            _points(top, edges, values, errors, label=name + ", reference")
             continue
+        # On the logarithmic axis the band ends at a tenth of the value where the error is larger.
+        _band(top, edges, values, np.maximum(values - errors, 0.1 * values), values + errors, colour, label=name)
+        others.append((values, errors, colour))
         with np.errstate(divide="ignore", invalid="ignore"):
             ratio = values / base[0]
             error = ratio * np.hypot(errors / values, base[1] / base[0])
-        centres = 0.5 * (edges[1:] + edges[:-1])
-        bottom.errorbar(centres, ratio, yerr=error, fmt=".", ms=4, color=colour, elinewidth=0.8)
         table[run["id"] + " ratio"], table[run["id"] + " ratio error"] = ratio, error
     top.set_yscale("log")
     top.set_ylabel("events per primary per keV")
     sites = "all numbers of sites" if not result["nsites"] else _label(result["nsites"])
-    top.set_title(f"{sites}; reference {runs[0]['id']}", fontsize=9)
-    top.legend(fontsize=7)
-    bottom.axhline(1.0, color="black", lw=1)
-    bottom.set_ylim(0.0, 2.0)
+    top.set_title(f"Summed deposit, {sites}", fontsize=9.5, loc="left")
+    _legend(top)
+    _ratio_panel(bottom, edges, base, others)
     bottom.set_xlim(edges[0], edges[-1])
-    bottom.set_ylabel("ratio to reference")
     bottom.set_xlabel("summed deposit in the fiducial volume (keV)")
+    _tidy(top, bottom)
+    figure.align_ylabels((top, bottom))
     figure.tight_layout()
     return figure, table
 
@@ -277,7 +336,7 @@ def compare_projection(runs, nsites, along):
     axis_index, name, unit = (0, "r$^2$", "cm$^2$") if along == "r2" else (1, "z", "cm")
     figure, (top, bottom) = plt.subplots(2, 1, figsize=(SIZE[0], 6), sharex=True,
                                          gridspec_kw={"height_ratios": [3, 2]})
-    columns, base, skipped = {}, None, []
+    columns, base, others, skipped = {}, None, [], []
     for index, (document, arrays) in enumerate(runs):
         values, squares = _positions(arrays, nsites)
         if values is None:
@@ -288,29 +347,32 @@ def compare_projection(runs, nsites, along):
         density = values.sum(axis=1 - axis_index) / width
         errors = np.sqrt(squares.sum(axis=1 - axis_index)) / width if squares is not None else np.zeros(len(width))
         colour = COLOURS[index % len(COLOURS)]
-        _step(top, edges, density, errors, color=colour, label=_run_name(document))
         key = document["identity"]["id"]
         columns[f"{key} low"], columns[f"{key} high"] = edges[:-1], edges[1:]
         columns[key], columns[f"{key} error"] = density, errors
         if base is None:
             base = (edges, density, errors)
-        elif len(edges) == len(base[0]) and np.allclose(edges, base[0]):
+            _points(top, edges, density, errors, label=_run_name(document) + ", reference")
+            continue
+        _band(top, edges, density, density - errors, density + errors, colour, label=_run_name(document))
+        if len(edges) == len(base[0]) and np.allclose(edges, base[0]):
+            others.append((density, errors, colour))
             with np.errstate(divide="ignore", invalid="ignore"):
                 ratio = density / base[1]
                 error = ratio * np.hypot(errors / density, base[2] / base[1])
-            bottom.errorbar(0.5 * (edges[1:] + edges[:-1]), ratio, yerr=error, fmt=".", ms=4, color=colour,
-                            elinewidth=0.8)
             columns[f"{key} ratio"], columns[f"{key} ratio error"] = ratio, error
     top.set_ylim(bottom=0)
     top.set_ylabel(f"events per primary per {unit}")
     sites = "all numbers of sites" if not nsites else _label(nsites)
     note = f"; not in the summary of {', '.join(skipped)}" if skipped else ""
-    top.set_title(f"{name} of the first site, {sites}{note}", fontsize=9)
-    top.legend(fontsize=7)
-    bottom.axhline(1.0, color="black", lw=1)
-    bottom.set_ylim(0.0, 2.0)
-    bottom.set_ylabel("ratio to reference")
+    top.set_title(f"{name} of the first site, {sites}{note}", fontsize=9.5, loc="left")
+    _legend(top)
+    if base is not None:
+        _ratio_panel(bottom, base[0], base[1:], others)
+        bottom.set_xlim(base[0][0], base[0][-1])
     bottom.set_xlabel(f"{name} of the first site ({unit})")
+    _tidy(top, bottom)
+    figure.align_ylabels((top, bottom))
     figure.tight_layout()
     return figure, pd.DataFrame({key: pd.Series(value) for key, value in columns.items()})
 

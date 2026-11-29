@@ -99,3 +99,8 @@ label.choice { display: inline-flex; align-items: center; gap: 4px; }
 td.soft { color: var(--soft); }
 tr.chosen td { font-weight: 600; }
 table.list caption { text-align: left; padding: 4px 0; color: var(--soft); }
+.chooser { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; }
+.chooser table.list { border: none; }
+.chooser thead th { position: sticky; top: 0; background: var(--ground); z-index: 1; }
+.chooser tbody tr { cursor: pointer; }
+.chooser tbody tr.chosen td { background: #eef4fb; font-weight: normal; }

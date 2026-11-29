@@ -188,3 +188,39 @@ document.querySelectorAll("button[data-confirm]").forEach(function (button) {
     adapt();
   });
 })();
+
+// ---- Compare: chooser of the runs (filter, chosen runs only, a click on a row ticks it)
+(function () {
+  const table = document.getElementById("chooser");
+  if (!table) return;
+  const filter = document.getElementById("chooser-filter");
+  const only = document.getElementById("chooser-chosen");
+  const count = document.getElementById("chooser-count");
+  const rows = Array.from(table.tBodies[0].rows);
+  const chosen = (row) => row.querySelector("input[type=radio]").checked || row.querySelector("input[type=checkbox]").checked;
+  const adapt = function () {
+    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let picked = 0;
+    for (const row of rows) {
+      const text = row.textContent.toLowerCase();
+      const radio = row.querySelector("input[type=radio]"), box = row.querySelector("input[type=checkbox]");
+      box.disabled = radio.checked;          // the reference is not compared with itself
+      if (radio.checked) box.checked = false;
+      row.classList.toggle("chosen", chosen(row));
+      picked += chosen(row) ? 1 : 0;
+      row.hidden = !(chosen(row) || (!only.checked && words.every((word) => text.includes(word))));
+    }
+    count.textContent = picked + " of " + rows.length + " runs chosen";
+  };
+  filter.addEventListener("input", adapt);
+  only.addEventListener("change", adapt);
+  table.addEventListener("change", adapt);
+  table.addEventListener("click", function (event) {
+    if (event.target.tagName === "INPUT") return;
+    const row = event.target.closest("tbody tr");
+    if (!row) return;
+    const box = row.querySelector("input[type=checkbox]");
+    if (!box.disabled) { box.checked = !box.checked; adapt(); }
+  });
+  adapt();
+})();

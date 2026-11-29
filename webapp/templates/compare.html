@@ -7,11 +7,19 @@
 <p>Two finished runs are needed.</p>
 {% else %}
 <form method="get" action="{{ url_for('compare_page') }}" class="selection">
-  <fieldset><legend>Runs (the first one chosen is the reference)</legend>
-    <label>Reference
-      <select name="run">{% for row in finished %}<option value="{{ row.id }}" {{ 'selected' if runs and runs[0] == row.id }}>{{ row.id }} {{ row.name }} ({{ row.mode }}, {{ row.source }})</option>{% endfor %}</select></label>
-    <div class="wide">Others:
-      {% for row in finished %}<label class="check"><input type="checkbox" name="run" value="{{ row.id }}" {{ 'checked' if row.id in runs[1:] }}> {{ row.id }} {{ row.name }} ({{ row.mode }}, {{ row.source }})</label>{% endfor %}</div>
+  <fieldset><legend>Runs</legend>
+    <div class="wide bar"><input type="search" id="chooser-filter" placeholder="Filter: number, name, mode, source, store" size="40">
+      <label class="check"><input type="checkbox" id="chooser-chosen"> chosen runs only</label>
+      <span class="hint" id="chooser-count"></span></div>
+    <div class="wide chooser">
+    <table class="list" id="chooser">
+    <thead><tr><th title="The run the others are divided by">Reference</th><th>Compare</th><th>Run</th><th>Name</th><th>Mode</th><th>Source</th><th>Primaries</th><th>Events per primary</th><th>Date</th></tr></thead>
+    <tbody>{% for row in finished %}
+    <tr><td><input type="radio" name="reference" value="{{ row.id }}" {{ 'checked' if runs and runs[0] == row.id }} aria-label="reference {{ row.id }}"></td>
+      <td><input type="checkbox" name="run" value="{{ row.id }}" {{ 'checked' if row.id in runs[1:] }} aria-label="compare {{ row.id }}"></td>
+      <td>{{ row.id }}</td><td>{{ row.name }}</td><td>{{ row.mode }}</td><td>{{ row.source }}</td>
+      <td class="number">{{ '{:,}'.format(row.primaries) }}</td><td class="number">{{ row.rate|sci(3) }}</td><td>{{ row.date }}</td></tr>
+    {% endfor %}</tbody></table></div>
   </fieldset>
   <fieldset><legend>Selection</legend>
     <label>Number of sites (table of the selection and all figures)

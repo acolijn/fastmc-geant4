@@ -349,6 +349,14 @@ def main():
             and "Selection: 1 or 2 sites" in html and "nsites=-2" in html and len(maps) > 0
             and client.get(f"/figure/comparison_map.png?run={first_id}&run={plain_id}&nsites=-2").status_code == 200
             and "1 or 2 sites" in client.get(f"/run/{first_id}").get_data(as_text=True))
+        # Chooser of the Compare page: the reference is sent on its own and comes first.
+        chosen = client.get(f"/api/compare?reference={plain_id}&run={first_id}&run={plain_id}").get_json()
+        html = client.get(f"/compare?reference={plain_id}&run={first_id}").get_data(as_text=True)
+        results["compare: run chooser with a reference of its own; reference first"] = (
+            [row["id"] for row in chosen["runs"]] == [plain_id, first_id]
+            and chosen == client.get(f"/api/compare?run={plain_id}&run={first_id}").get_json()
+            and 'id="chooser"' in html and f'name="reference" value="{plain_id}" checked' in html
+            and f'name="run" value="{first_id}" checked' in html)
 
         # 7. settings file with another run folder; check of the page Setup
         other = directory / "other_runs"

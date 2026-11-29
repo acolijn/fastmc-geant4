@@ -168,7 +168,9 @@ def create_app(token=None):
 
     def compared_runs():
         runs = request.args.getlist("run") or [r for r in request.args.get("runs", "").split(",") if r]
-        return list(dict.fromkeys(runs))
+        # The chooser of the Compare page sends the reference on its own; it comes first.
+        reference = [request.args["reference"]] if request.args.get("reference") else []
+        return list(dict.fromkeys(reference + runs))
 
     def summary_folders(runs):
         """The client of the first run, and a folder with the summary of every run."""
