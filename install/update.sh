@@ -13,8 +13,11 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 fi
 git pull --ff-only
 echo "after:  $(git rev-parse --short HEAD)"
+# The activation scripts of conda packages read variables that may not be set.
+set +u
 # shellcheck disable=SC1091
 source "$SOFTWARE/setup_fastmc.sh"
+set -u
 cmake -S "$SOFTWARE" -B "$SOFTWARE/build" -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build "$SOFTWARE/build"
 bash "$SOFTWARE/install/check_run.sh"

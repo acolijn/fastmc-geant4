@@ -51,8 +51,10 @@ if [ ! -d "$HOME_DIR/env/conda-meta" ] && [ "$FREE_GB" -lt 15 ]; then
   echo "less than 15 GB free: not enough for the environment and the build" >&2
   exit 1
 fi
+set +u
 # shellcheck disable=SC1091
 source "$CONDA_BASE/etc/profile.d/conda.sh"
+set -u
 
 step "2. Environment $HOME_DIR/env"
 if [ -d "$HOME_DIR/env/conda-meta" ] && [ -x "$HOME_DIR/env/bin/geant4-config" ]; then
@@ -72,8 +74,11 @@ echo "$CONDA_BASE" > "$HOME_DIR/conda_base"
 mkdir -p "$HOME_DIR/runs"
 
 step "3. Build"
+# The activation scripts of conda packages read variables that may not be set.
+set +u
 # shellcheck disable=SC1091
 source "$SOFTWARE/setup_fastmc.sh"
+set -u
 echo "Geant4 $(geant4-config --version), compiler $(${CXX:-c++} --version | head -1)"
 cmake -S "$SOFTWARE" -B "$SOFTWARE/build" -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build "$SOFTWARE/build"
