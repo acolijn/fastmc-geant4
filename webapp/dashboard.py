@@ -213,8 +213,10 @@ def create_app(token=None):
             identity = {key: request.form.get(key, "").strip() for key in identity}
             try:
                 jobs = int(request.form.get("jobs", "1") or 1)
-                document = clients[store].submit(form, jobs=jobs, **identity)
-                return redirect(url_for("run_page", run_id=document["identity"]["id"]))
+                # Another store chosen: the same form again with the choices of that store; no run.
+                if not request.form.get("reload"):
+                    document = clients[store].submit(form, jobs=jobs, **identity)
+                    return redirect(url_for("run_page", run_id=document["identity"]["id"]))
             except ValueError:
                 error = "the number of jobs must be a whole number"
             except StoreError as problem:

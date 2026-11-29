@@ -151,7 +151,13 @@ document.querySelectorAll("button[data-confirm]").forEach(function (button) {
 (function () {
   const store = document.getElementById("store");
   if (store) store.addEventListener("change", function () {
-    window.location = "/new?store=" + encodeURIComponent(store.value);
+    // The form is sent as it is, marked as "no run": what was filled in stays.
+    const form = document.getElementById("new-run");
+    const mark = document.createElement("input");
+    mark.type = "hidden"; mark.name = "reload"; mark.value = "1";
+    form.appendChild(mark);
+    form.noValidate = true;
+    form.submit();
   });
 })();
 

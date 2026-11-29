@@ -507,6 +507,19 @@ def main():
             and client.get(f"/figure/{copy['identity']['id']}/attenuation.png").status_code == 400
             and client.get(f"/figure/{copy['identity']['id']}/spectrum.png").status_code == 200)
 
+        # another store chosen in the form: the values filled in stay, no run is made
+        before = len(fmc_json(runs, "list"))
+        fields = post_data(reader.fields)
+        fields.update(name=["kept name"], energy_MeV=["2.5"], n=["12345"], jobs=["3"], reload=["1"])
+        response = client.post("/new", data=fields)
+        again = FormReader()
+        again.feed(response.get_data(as_text=True))
+        kept = post_data(again.fields)
+        results["form sent again for another store: values kept, no run started"] = (
+            response.status_code == 200 and len(fmc_json(runs, "list")) == before
+            and kept.get("name") == ["kept name"] and kept.get("energy_MeV") == ["2.5"]
+            and kept.get("n") == ["12345"] and kept.get("jobs") == ["3"])
+
         # delete from the run page
         results["delete of a run"] = (
             client.post(f"/run/{copy['identity']['id']}/delete").status_code == 302
