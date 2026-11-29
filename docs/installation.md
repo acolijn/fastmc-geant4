@@ -121,9 +121,14 @@ of events is the same, the weights are not: the results of the two machines
 (macOS arm64 with clang, Linux x86-64 with gcc) are not identical event by
 event, so comparisons between them are statistical.
 
-Not yet done: a job on a worker node (the login node runs AlmaLinux 9, the
-workers Debian 13; the program is built with the conda compilers so that it
-runs on both — to be confirmed by the first job).
+First run on worker nodes, 29 November (`stbc:000001`, kernel, 100 000
+primaries in 2 jobs): done. HTCondor on STBC needs the line `+UseOS = "el9"`
+(in `stbc/condor.extra`): the job runs in a container with the system of the
+login node. Event loop 5.1×10⁻⁵ s per primary on a worker (laptop 1.4×10⁻⁵),
+95 MB memory. Against the same two jobs on the laptop: the part of Geant4
+(source position, first attenuation) is identical row by row; the values
+sampled by the kernel differ, so the rates agree within errors
+(2.168 against 2.150 ×10⁻⁵, ± 0.055) but are not identical.
 
 ## Using the library in your own application
 
