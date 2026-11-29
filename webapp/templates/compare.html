@@ -31,6 +31,19 @@
 <h2>{{ 'All numbers of sites' if not result.nsites else result.nsites ~ (' site' if result.nsites == 1 else ' sites') }},
     summed deposit {{ result.range_keV[0]|fix(0) }} to {{ result.range_keV[1]|fix(0) if result.range_keV[1] is not none else 'no limit' }} keV</h2>
 {% for warning in result.warnings %}<p class="problem">Warning: {{ warning }}.</p>{% endfor %}
+{% if result.per_class %}
+<table class="list">
+<caption>Per number of sites, in this deposit range (events per primary; ratio and difference / error to the reference)</caption>
+<thead><tr><th>Sites</th>{% for row in result.runs %}<th>{{ row.id }}{{ ' (reference)' if loop.first }}</th>{% if not loop.first %}<th>Ratio</th><th>Difference / error</th>{% endif %}{% endfor %}</tr></thead>
+<tbody>{% for line in result.per_class %}
+<tr{% if result.nsites == line.nsites %} class="chosen"{% endif %}><td>{{ line.nsites }}</td>
+  {% for entry in line.runs %}<td class="number {{ 'soft' if not entry.asked }}"{% if not entry.asked %} title="not a class this kernel run was asked for"{% endif %}>{{ entry.rate|sci(3) }} ± {{ entry.error|sci(1) }}</td>
+  {% if not loop.first %}<td class="number">{% if entry.ratio is not none and entry.asked and line.runs[0].asked %}{{ entry.ratio|fix(3) }} ± {{ entry.ratio_error|fix(3) }}{% else %}–{% endif %}</td>
+  <td class="number">{% if entry.pull is not none and entry.asked and line.runs[0].asked %}{{ '%+.2f' % entry.pull }}{% endif %}</td>{% endif %}{% endfor %}</tr>
+{% endfor %}</tbody></table>
+<p class="hint">Grey: a number of sites that the kernel run was not asked for (rows that occur anyway); no ratio is given.</p>
+<h3>{{ 'All numbers of sites together' if not result.nsites else 'Selection: ' ~ result.nsites ~ (' site' if result.nsites == 1 else ' sites') }}</h3>
+{% endif %}
 <table class="list">
 <thead><tr><th>Run</th><th>Name</th><th>Mode</th><th>Primaries</th><th>Events per primary</th><th>Error</th>
   <th>Ratio to reference</th><th>Difference / error</th><th>c²</th><th>Acceleration factor</th><th>CPU time per primary (s)</th></tr></thead>

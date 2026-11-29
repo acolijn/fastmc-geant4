@@ -96,3 +96,6 @@ tr.stale td { opacity: 0.55; }
   padding: 6px 14px; margin: 0 0 -1px; cursor: pointer; color: inherit; font: inherit; }
 .tabs button.on { background: var(--paper); font-weight: 600; border-bottom: 1px solid var(--paper); }
 label.choice { display: inline-flex; align-items: center; gap: 4px; }
+td.soft { color: var(--soft); }
+tr.chosen td { font-weight: 600; }
+table.list caption { text-align: left; padding: 4px 0; color: var(--soft); }

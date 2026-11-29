@@ -317,6 +317,24 @@ def main():
         print(f"compare, 1 site: kernel with another seed {other['rate']:.3e} ± {other['error']:.1e}, "
               f"ratio {other['ratio']:.3f} ± {other['ratio_error']:.3f}, difference / error {other['pull']:+.2f}")
         results["compare: two kernel runs with different seeds agree within 4 errors"] = abs(other["pull"]) < 4
+        # Rows per number of sites; warning when the runs do not hold the same numbers of sites.
+        whole = fmc_json(runs, "compare", number, plain["identity"]["number"])
+        same_classes = fmc_json(runs, "compare", number, started[0].split(":")[1])
+        ok = bool(whole["per_class"])
+        for line in whole["per_class"][:2]:
+            single = fmc_json(runs, "compare", number, plain["identity"]["number"], "--nsites", line["nsites"])
+            for entry, row in zip(line["runs"], single["runs"]):
+                ok &= entry["id"] == row["id"] and close(entry["rate"], row["rate"]) and close(entry["error"], row["error"])
+            ok &= ((line["runs"][1]["pull"] is None and single["runs"][1]["pull"] is None)
+                   or close(line["runs"][1]["pull"], single["runs"][1]["pull"]))
+        html = client.get(f"/compare?run={first_id}&run={plain_id}").get_data(as_text=True)
+        results["compare: rows per number of sites equal the comparison of that number; shown first"] = bool(
+            ok and "Per number of sites" in html
+            and html.index("Per number of sites") < html.index("All numbers of sites together"))
+        results["compare: warning when kernel classes and plain Geant4 are compared, none for like runs"] = (
+            any("same numbers of sites" in warning for warning in whole["warnings"])
+            and not any("same numbers of sites" in warning for warning in same_classes["warnings"])
+            and "do not hold the same numbers of sites" in html)
 
         # 7. settings file with another run folder; check of the page Setup
         other = directory / "other_runs"

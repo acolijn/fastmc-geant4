@@ -1280,6 +1280,18 @@ def deposit_range(low=None, high=None):
     return first, last
 
 
+def _asked_classes(document):
+    """Numbers of interactions a kernel run was asked for (sorted list); None for a run that
+    holds every number of sites (plain Geant4)."""
+    form = document["settings"]["form"]
+    if form.get("mode", "kernel") != "kernel":
+        return None
+    try:
+        return sorted(int(k) for k in form.get("nscatter") or []) or None
+    except (TypeError, ValueError):
+        return None
+
+
 def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=None):
     """Rates of runs in one selection (number of sites, deposit range), the first run as the
     reference: ratio, difference in units of the error, acceleration factor, spectra.
@@ -1288,6 +1300,10 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
     analysis/fmc.py, as a check. bin: width in keV of the bins of the spectra (from the fine
     histogram of the summary files); default: the standard deposit bins. The rates and their
     errors do not depend on it.
+
+    per_class: the rate of every run per number of sites in the same deposit range, with ratio
+    and difference / error to the reference (always from the summary files). A warning says
+    when the runs do not hold the same numbers of sites.
     """
     import numpy as np
 
@@ -1372,7 +1388,40 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
                 row.update(values=np.zeros(last - first), errors=np.zeros(last - first))
     if len({row["git_hash"] for row in rows}) > 1:
         warnings.append("the runs were made with different versions of the software")
-    return clean(dict(source="events" if from_events else "summary", nsites=nsites,
+    # Per number of sites, from the summary files: the like-for-like rows. A kernel run holds the
+    # classes that were asked for (/fastmc/nscatter), a plain Geant4 run every number of sites.
+    loaded = [load_summary(folder) for folder in folders]
+    asked = [_asked_classes(document) for document, _ in loaded]
+    if len({tuple(a) if a else None for a in asked}) > 1:
+        described = "; ".join(f"{document['identity']['id']}: "
+                              + (f"{', '.join(map(str, a))} only (classes of the kernel)" if a else "all")
+                              for (document, _), a in zip(loaded, asked))
+        warnings.insert(0, "the runs do not hold the same numbers of sites (" + described + "): the rates of "
+                        "all events together cannot be compared; compare per number of sites")
+    per_class = []
+    numbers = sorted({int(k) for _, arrays in loaded for k in arrays["classes"] if int(k) > 0})
+    for k in numbers:
+        entries, base = [], None
+        for (document, arrays), a in zip(loaded, asked):
+            n = int(arrays["primaries"])
+            classes = [int(c) for c in arrays["classes"]]
+            entry = dict(id=document["identity"]["id"], rate=0.0, error=0.0, ratio=None, ratio_error=None,
+                         pull=None, asked=not a or k in a)
+            if k in classes:
+                c = classes.index(k)
+                rate = float(arrays["spectrum_w"][c, first:last].sum() / n)
+                squares = float(arrays["pair"][c, first:last, first:last].sum())
+                entry.update(rate=rate, error=float(np.sqrt(max(squares / n - rate**2, 0.0) / n)))
+            if base is None:
+                base = entry
+            elif base["rate"] > 0 and entry["rate"] > 0:
+                ratio = entry["rate"] / base["rate"]
+                entry.update(ratio=ratio, ratio_error=ratio * float(np.hypot(
+                    entry["error"] / entry["rate"], base["error"] / base["rate"])),
+                    pull=fmc.compare(entry, base))
+            entries.append(entry)
+        per_class.append(dict(nsites=k, runs=entries))
+    return clean(dict(source="events" if from_events else "summary", nsites=nsites, per_class=per_class,
                       range_keV=[edges[first], edges[last]], bin_keV=bin if drawn is not None else None,
                       edges=edges[first:last + 1] if drawn is None else drawn,
                       alpha_plain_rate="reference" if plain else "own", runs=rows, warnings=warnings))
