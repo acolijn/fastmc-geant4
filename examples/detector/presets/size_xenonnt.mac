@@ -1,0 +1,23 @@
+# Preset "size-xenonnt": a detector with the target size of XENONnT.
+# Target radius 65 cm, height 150 cm (Table 1 of the XLZD design book,
+# arXiv:2410.17137), liquid xenon of 2.9 g/cm3: 5.8 t.
+# Around the target, the same for the four presets "size-...": 1 cm PTFE,
+# 7 cm LXe skin, 1 cm titanium inner vessel, 5 cm vacuum, 1 cm titanium outer
+# vessel, 50 cm water. Only the target size follows the experiment; the layers
+# are not its design.
+#
+# Active volumes: LXe and LXeSkin (give both with /fastmc/active/add).
+# Fiducial volume with the fiducial mass of that table (4 t) and the same
+# distance to the target surface on all sides (7.83 cm): cylinder with
+# radius 57.17 cm and height 134.34 cm, centred.
+
+/detector/lxeRadius              65 cm
+/detector/lxeHeight              150 cm
+/detector/lxeDensity             2.9 g/cm3
+/detector/ptfeThickness          1 cm
+/detector/skinThickness          7 cm
+/detector/innerVesselThickness   1 cm
+/detector/vacuumGap              5 cm
+/detector/outerVesselThickness   1 cm
+/detector/waterThickness         50 cm
+/detector/vesselMaterial         G4_Ti

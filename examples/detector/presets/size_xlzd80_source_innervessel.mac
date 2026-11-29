@@ -1,0 +1,11 @@
+# Source for the preset "size-xlzd80": uniform in the volume InnerVessel, isotropic.
+# (A cylinder that just contains the vessel, confined to the volume.)
+# Particle and energy are set by the calling macro.
+
+/gps/pos/type      Volume
+/gps/pos/shape     Cylinder
+/gps/pos/centre    0 0 0 cm
+/gps/pos/radius    159 cm
+/gps/pos/halfz     208 cm
+/gps/pos/confine   InnerVessel
+/gps/ang/type      iso

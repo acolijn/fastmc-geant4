@@ -35,7 +35,8 @@ DEFAULT_CONFIG = dict(
     ion_z=27, ion_a=60, spectrum_file="",
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
-    track_electrons=False, kernel_rayleigh=False, rayleigh=True,
+    track_electrons=False, electron_threshold_keV=200.0, window_margin_keV=0.0,
+    kernel_rayleigh=False, rayleigh=True,
     neutron_min_energy_keV=10.0, neutron_secondaries=True, neutron_force_elastic=False,
     follow_out="neutron", companions="auto", companion_window_ms=1.0, veto_threshold_keV=0.0,
     veto_thresholds="", cluster_sites=False, n=200000, threads=1, seed=1)
@@ -53,11 +54,25 @@ SHIELDED_LAYERS = [("PTFE", 0.5, "#e8e8e8"), ("steel", 2.0, "#8c8c8c"), ("water"
 CRYOSTAT_LAYERS = [("PTFE", 1.5, "#e8e8e8"), ("LXe skin", 4.0, "#a9cdea"),
                    ("inner vessel (Ti)", 0.7, "#8c8c8c"), ("vacuum", 5.0, "#ffffff"),
                    ("outer vessel (Ti)", 0.7, "#6f6f6f"), ("water", 50.0, "#d9f0f7")]
+# The presets "size-...": the same layers around targets of four sizes.
+SIZE_LAYERS = [("PTFE", 1.0, "#e8e8e8"), ("LXe skin", 7.0, "#a9cdea"),
+               ("inner vessel (Ti)", 1.0, "#8c8c8c"), ("vacuum", 5.0, "#ffffff"),
+               ("outer vessel (Ti)", 1.0, "#6f6f6f"), ("water", 50.0, "#d9f0f7")]
+# Name: target radius and height, radius and height of the fiducial volume (cm). Target sizes
+# and fiducial masses from Table 1 of the XLZD design book (arXiv:2410.17137); the fiducial
+# volume has the same distance to the target surface on all sides (see the preset macros).
+SIZES = {
+    "size-xenonnt": (65.0, 150.0, 57.17, 134.34),
+    "size-lz": (75.0, 150.0, 67.08, 134.16),
+    "size-xlzd60": (149.0, 297.0, 138.28, 275.55),
+    "size-xlzd80": (149.0, 396.0, 137.31, 372.61),}
 
 
-def _preset(geometry, source, text, active=("LXe",), layers=(), drawn=None):
+def _preset(geometry, source, text, active=("LXe",), layers=(), drawn=None, lxe=None, fiducial=(57.0, 134.0)):
+    """lxe: radius and height of the target in cm; fiducial: the fiducial volume the form proposes."""
+    lxe = lxe or (PAPER["lxe_radius"], PAPER["lxe_height"])
     return dict(geometry=f"presets/{geometry}.mac", source=f"presets/{source}.mac", text=text,
-                active=active, layers=list(layers), drawn=drawn)
+                active=active, layers=list(layers), drawn=drawn, lxe=tuple(lxe), fiducial=tuple(fiducial))
 
 
 # Geometry presets: macro of the geometry, macro of the source, description of the source, the
@@ -75,6 +90,12 @@ PRESETS = {
     "cryostat-ptfe": _preset("cryostat", "cryostat_source_ptfe", "uniform in the PTFE",
                              ("LXe", "LXeSkin"), CRYOSTAT_LAYERS, "PTFE"),
 }
+for _name, (_radius, _height, _fv_radius, _fv_height) in SIZES.items():
+    for _vessel in ("inner", "outer"):
+        PRESETS[f"{_name}-{_vessel}vessel"] = _preset(
+            _name.replace("-", "_"), f"{_name.replace('-', '_')}_source_{_vessel}vessel",
+            f"uniform in the titanium {_vessel} vessel", ("LXe", "LXeSkin"), SIZE_LAYERS,
+            f"{_vessel} vessel (Ti)", lxe=(_radius, _height), fiducial=(_fv_radius, _fv_height))
 
 
 def veto_thresholds(text):
@@ -119,7 +140,9 @@ def settings_of(config):
         companion_window_ms=float(get("companion_window_ms")),
         veto_threshold_keV=float(get("veto_threshold_keV")),
         veto_thresholds_keV=veto_thresholds(get("veto_thresholds")) or None,
-        cluster_sites=bool(get("cluster_sites")))
+        cluster_sites=bool(get("cluster_sites")),
+        electron_threshold_keV=float(get("electron_threshold_keV")),
+        window_margin_keV=float(get("window_margin_keV")))
     if config["spectrum"] == ISOTOPE:
         settings["ion"] = (int(get("ion_z")), int(get("ion_a")))
     elif config["spectrum"] == SPECTRUM_FILE:
@@ -133,7 +156,8 @@ def settings_of(config):
 
 def choices():
     """What the form of a new run offers, and its default values."""
-    return dict(presets={name: preset["text"] for name, preset in PRESETS.items()}, modes=MODES,
+    return dict(presets={name: preset["text"] for name, preset in PRESETS.items()},
+                fiducial={name: list(preset["fiducial"]) for name, preset in PRESETS.items()}, modes=MODES,
                 physics=PHYSICS, particles=PARTICLES, spectra=energies(), follow_out=FOLLOW_OUT, companions=COMPANIONS,
                 nscatter=NSCATTER, defaults=validate({}))
 
@@ -202,9 +226,12 @@ def validate(config):
     if result["companion_window_ms"] <= 0:
         raise ValueError("the time window for companions must be above 0")
     veto_thresholds(result["veto_thresholds"])
-    if not (0 < result["fv_radius"] <= PAPER["lxe_radius"] and 0 < result["fv_height"] <= PAPER["lxe_height"]):
+    lxe_radius, lxe_height = PRESETS[result["preset"]]["lxe"]
+    if not (0 < result["fv_radius"] <= lxe_radius and 0 < result["fv_height"] <= lxe_height):
         raise ValueError("the fiducial volume must fit in the LXe cylinder "
-                         f"(radius {PAPER['lxe_radius']:g} cm, height {PAPER['lxe_height']:g} cm)")
+                         f"(radius {lxe_radius:g} cm, height {lxe_height:g} cm)")
+    if result["electron_threshold_keV"] <= 0 or result["window_margin_keV"] < 0:
+        raise ValueError("electron threshold must be above 0 and the window margin cannot be negative")
     if result["window"] and not 0 <= result["window_min"] < result["window_max"]:
         raise ValueError("recoil window: E min must be below E max")
     if result["mode"] == "kernel" and not result["nscatter"]:
@@ -231,8 +258,8 @@ def source_label(config):
 
 def draw_geometry(config, axis):
     """Cross-section of the geometry, the fiducial volume and the source (r-z plane)."""
-    radius, half = PAPER["lxe_radius"], PAPER["lxe_height"] / 2
     preset = PRESETS[config.get("preset", "paper")]
+    radius, half = preset["lxe"][0], preset["lxe"][1] / 2
     layers = preset["layers"]
     shielded = bool(layers)
     outer_radius, outer_half = radius, half

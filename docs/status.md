@@ -44,6 +44,7 @@ Each step is closed by an automated test.
 | `step6c_companions` | F5, F6 | companions: Co-60 in the steel against plain Geant4 with real deposits; electrons from passive materials; veto threshold |
 | `step9_framework` | F7, F8, F9 | analysis volume smaller than the sampling volume; preset cryostat with neutrons and gammas; source spectrum from a file |
 | `step9p_physics_tables` | physics tables | cross-sections of Geant4 stored with every run: values against the kernel, all run modes, three formats |
+| `step9s_size_presets` | presets of four target sizes | fiducial masses, gamma and neutron runs in every size, sources in inner and outer vessel, electron threshold and window margin in the form |
 | `step7c_neutron_cryostat` | walker rule, companions | neutrons of 10 MeV in the preset cryostat against plain Geant4 with real deposits; kernel starts behind the xenon skin |
 | `step7_neutron` | 7 (F3, F4) | neutrons: attenuation, matched and realistic comparison with plain Geant4 in a large fiducial volume, forced elastic scattering, follow-out in the shielded geometry |
 | `step6r_rayleigh` | Rayleigh option | kernel with Rayleigh scattering against plain Geant4 with Rayleigh scattering: chord close to the surface, large fiducial volume, shielded geometry |

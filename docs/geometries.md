@@ -33,7 +33,27 @@ high-precision data are used per isotope.
 | `paper` | available | bare LXe cylinder, R = 65 cm, h = 150 cm, density 3.0 g/cm3, as in the paper and the Python code. Fiducial volume of the paper: R = 57 cm, h = 134 cm |
 | `shielded` | `presets/shielded.mac`, source `shielded_source.mac` | paper LXe with 5 mm PTFE, 2 cm steel vessel and 50 cm water; source in the steel |
 | `cryostat` | `presets/cryostat.mac`, sources `cryostat_source_innervessel.mac`, `_outervessel.mac`, `_ptfe.mac` | paper LXe, 1.5 cm PTFE, 4 cm LXe skin, 0.7 cm titanium inner vessel, 5 cm vacuum, 0.7 cm titanium outer vessel, 50 cm water. Active volumes `LXe` and `LXeSkin`. Not the dimensions of a real experiment |
-| `xlzd` | planned (step 9) | large detector resembling XLZD in size: about 3 m diameter and height, PTFE, LXe skin, titanium double-wall cryostat with vacuum gap, water |
+| `size-xenonnt`, `size-lz`, `size-xlzd60`, `size-xlzd80` | `presets/size_<name>.mac`, sources `size_<name>_source_innervessel.mac`, `_outervessel.mac` | four target sizes with the same layers: 1 cm PTFE, 7 cm LXe skin, 1 cm titanium inner vessel, 5 cm vacuum, 1 cm titanium outer vessel, 50 cm water; xenon of 2.9 g/cm³. Active volumes `LXe` and `LXeSkin`. See below |
+
+### The four sizes
+
+Target radius, height and fiducial mass are those of Table 1 of the XLZD design
+book (arXiv:2410.17137). Only these follow the experiments; the layers around
+the target are the same for all four and are not the design of any of them.
+The fiducial volume is a centred cylinder with the fiducial mass of that table
+and the same distance to the target surface (the inner face of the PTFE) on
+all sides. The form of the dashboard fills it in when the preset is chosen.
+
+| Preset | Target R x h (cm) | Target mass (t) | Fiducial mass (t) | Fiducial volume R x h (cm) | Distance to the target surface (cm) |
+| --- | --- | --- | --- | --- | --- |
+| `size-xenonnt` | 65 x 150 | 5.8 | 4.0 | 57.17 x 134.34 | 7.83 |
+| `size-lz` | 75 x 150 | 7.7 | 5.5 | 67.08 x 134.16 | 7.92 |
+| `size-xlzd60` | 149 x 297 | 60.1 | 48 | 138.28 x 275.55 | 10.72 |
+| `size-xlzd80` | 149 x 396 | 80.1 | 64 | 137.31 x 372.61 | 11.69 |
+
+`size-xenonnt` is the geometry of the validation and the results of the paper.
+Test `step9s_size_presets`: the fiducial masses, a short gamma run per size and
+source, a neutron run in the largest, and the form.
 
 ## Source
 

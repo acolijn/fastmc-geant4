@@ -121,7 +121,8 @@ const UNFINISHED = ["queued", "starting", "running", "merging"];
     const mode = form.elements.mode.value, kernel = mode === "kernel";
     const acts = {
       scattering_function: kernel, doppler: kernel, kernel_rayleigh: kernel, passive_scatters: kernel,
-      track_electrons: kernel, neutron_min_energy_keV: kernel, neutron_secondaries: kernel,
+      track_electrons: kernel, electron_threshold_keV: kernel, window_margin_keV: kernel,
+      neutron_min_energy_keV: kernel, neutron_secondaries: kernel,
       neutron_force_elastic: kernel, follow_out: kernel, companions: kernel, companion_window_ms: kernel,
       cluster_sites: kernel, rayleigh: mode !== "analog-neutron",
       veto_threshold_keV: kernel || mode === "analog-deposits",
@@ -133,6 +134,11 @@ const UNFINISHED = ["queued", "starting", "running", "merging"];
       "Grey settings do not act in the run mode " + mode + ".";
   };
   form.addEventListener("input", adapt);
+  // Another geometry: the fiducial volume that belongs to it is filled in (it can be changed after).
+  form.elements.preset.addEventListener("change", function () {
+    const fiducial = JSON.parse(form.elements.preset.dataset.fiducial || "{}")[form.elements.preset.value];
+    if (fiducial) { form.elements.fv_radius.value = fiducial[0]; form.elements.fv_height.value = fiducial[1]; }
+  });
   adapt();
 })();
 

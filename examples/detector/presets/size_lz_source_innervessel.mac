@@ -1,0 +1,11 @@
+# Source for the preset "size-lz": uniform in the volume InnerVessel, isotropic.
+# (A cylinder that just contains the vessel, confined to the volume.)
+# Particle and energy are set by the calling macro.
+
+/gps/pos/type      Volume
+/gps/pos/shape     Cylinder
+/gps/pos/centre    0 0 0 cm
+/gps/pos/radius    85 cm
+/gps/pos/halfz     85 cm
+/gps/pos/confine   InnerVessel
+/gps/ang/type      iso

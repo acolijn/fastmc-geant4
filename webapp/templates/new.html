@@ -28,7 +28,7 @@
   </fieldset>
   <fieldset><legend>Geometry and source</legend>
     <label>{{ labels.preset }}
-      <select name="preset">{% for name, source in choices.presets.items() %}<option value="{{ name }}" {{ 'selected' if form.preset == name }}>{{ name }} (source: {{ source }})</option>{% endfor %}</select></label>
+      <select name="preset" data-fiducial='{{ choices.fiducial | tojson }}'>{% for name, source in choices.presets.items() %}<option value="{{ name }}" {{ 'selected' if form.preset == name }}>{{ name }} (source: {{ source }})</option>{% endfor %}</select></label>
     {{ select('particle', choices.particles) }}
     {{ select('spectrum', choices.spectra) }}
     {{ number('energy_MeV', min=0) }}
@@ -67,6 +67,10 @@
       first paper). On: the particle is followed by Geant4 through the passive materials and the kernel is called
       again after every scatter there.</p>
     {{ check('track_electrons') }}
+    {{ number('electron_threshold_keV', min=0) }}
+    {{ number('window_margin_keV', min=0) }}
+    <p class="hint">Followed electrons can lose energy outside the site (bremsstrahlung); the margin lets
+      the kernel accept deposits up to E max + margin, the window itself is applied to the final deposit.</p>
   </fieldset>
   <fieldset id="neutrons"><legend>Neutrons</legend>
     {{ number('neutron_min_energy_keV', min=0) }}
