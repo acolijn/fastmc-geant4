@@ -65,6 +65,7 @@ void FmcAnalogScorer::BeginOfEvent()
   if (!fInitialised || runId != fRunId) {
     Initialise();
     fRunId = runId;
+    FmcOutput::Instance().BuildPhysicsTables(runId);
   }
   fEvent.Clear();
   fEvent.weight = 1.;

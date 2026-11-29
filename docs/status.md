@@ -43,5 +43,6 @@ Each step is closed by an automated test.
 | `step6s_start` | F2 | start rule: Co-60 as radioactive ion against its two gamma lines; primaries counted per decay |
 | `step6c_companions` | F5, F6 | companions: Co-60 in the steel against plain Geant4 with real deposits; electrons from passive materials; veto threshold |
 | `step9_framework` | F7, F8, F9 | analysis volume smaller than the sampling volume; preset cryostat with neutrons and gammas; source spectrum from a file |
+| `step9p_physics_tables` | physics tables | cross-sections of Geant4 stored with every run: values against the kernel, all run modes, three formats |
 | `step7_neutron` | 7 (F3, F4) | neutrons: attenuation, matched and realistic comparison with plain Geant4 in a large fiducial volume, forced elastic scattering, follow-out in the shielded geometry |
 | `step6r_rayleigh` | Rayleigh option | kernel with Rayleigh scattering against plain Geant4 with Rayleigh scattering: chord close to the surface, large fiducial volume, shielded geometry |

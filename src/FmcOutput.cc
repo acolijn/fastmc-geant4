@@ -114,6 +114,14 @@ void FmcOutput::Ensure()
   fStart = std::chrono::steady_clock::now();
 }
 
+void FmcOutput::BuildPhysicsTables(int run)
+{
+  G4AutoLock lock(&gOutputMutex);
+  if (fPhysics.built && fPhysicsRun == run) return;
+  fPhysicsRun = run;
+  fPhysics.Build();
+}
+
 void FmcOutput::CountPrimary(const char* mode)
 {
   G4AutoLock lock(&gOutputMutex);
@@ -304,6 +312,7 @@ void FmcOutput::CloseLocked()
   fInfo.wallSeconds =
     std::chrono::duration<double>(std::chrono::steady_clock::now() - fStart).count();
   fInfo.settings = Settings();
+  fInfo.physics = fPhysics.built ? &fPhysics : nullptr;
   fWriter->Close(fInfo);
   fWriter.reset();
   G4cout << "fastmc: " << fInfo.primaries << " primaries, " << fInfo.kernelCalls

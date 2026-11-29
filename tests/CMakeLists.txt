@@ -119,4 +119,7 @@ if(TARGET detector)
   add_test(NAME step9_framework
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_framework.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step9p_physics_tables
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_physics.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
 endif()

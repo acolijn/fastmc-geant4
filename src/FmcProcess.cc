@@ -58,6 +58,7 @@ void FmcProcess::Initialise()
 {
   const auto& config = FmcConfig::Instance();
   fRunId = CurrentRunId();
+  FmcOutput::Instance().BuildPhysicsTables(fRunId);
   {
     // The physics tables are shared between threads and built once per run,
     // so that settings changed between two runs take effect. Every thread

@@ -111,3 +111,43 @@ interactions, window 0 to 250 keV) written in the three formats.
 | run started again from the settings stored in the file | same events and sites |
 
 Sizes for this run: CSV 6.6 MB, HDF5 about a third of that.
+
+## Cross-sections of Geant4 (group `physics`)
+
+Every run, kernel or plain Geant4, stores the cross-sections that Geant4 uses
+in the tracking, for the physics list and the materials of that run. Nothing
+of fastmc is in these numbers. They are for looking at the physics of a run
+afterwards (tabs on the run page of the dashboard).
+
+| | Gammas | Neutrons |
+| --- | --- | --- |
+| Quantity | attenuation coefficient per process, 1/cm | macroscopic cross-section per process, 1/cm |
+| Processes | `phot`, `compt`, `conv`, `Rayl` | every hadronic process of the neutron (`hadElastic`, `neutronInelastic`, `nCapture`, `nFission`) |
+| Geant4 call | `G4EmCalculator::GetCrossSectionPerVolume` | cross-section store of the process (`ComputeCrossSection`), as for the mean free path |
+| Energies | 1 keV to 20 MeV, 200 per decade | 1 meV to 20 MeV, 100 per decade |
+| Materials | all materials of the geometry, with density (g/cm³) | the same |
+
+Layout:
+
+- HDF5: `physics/gamma/energy`, `physics/gamma/<material>/<process>`, attribute
+  `density` per material; the same under `physics/neutron`.
+- ROOT: tree `physics` with one row per value: `particle`, `material`,
+  `density`, `process`, `energy`, `value`.
+- CSV: file `<name>.physics.csv` with the same columns.
+
+In Python: `fmc.read_physics(path)`.
+
+To know when reading the curves:
+
+- The values are exact Geant4 values at the grid energies. Between two grid
+  energies nothing is drawn but a line: narrow neutron resonances and the
+  exact place of an absorption edge are not resolved.
+- Below about 1 eV to 1 keV the high-precision neutron data are averaged over
+  the thermal motion of the target with random numbers, so these values carry
+  a small statistical noise. The tables are made with a random engine of
+  their own (fixed seed): they are the same in every run, and the random
+  sequence of the run is not touched.
+- Cost: about a second at the start of a run; about 0.3 MB in the file.
+- Test `step9p_physics_tables`: the stored xenon values at 1 MeV times a chord
+  length equal the optical depth the kernel uses (gammas 3.37403, neutrons
+  1.8256), and the three formats agree.

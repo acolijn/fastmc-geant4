@@ -83,6 +83,26 @@ class CsvWriter : public FmcVWriter
         first = false;
       }
       meta << "\n }\n}\n";
+
+      // Cross-sections of Geant4, in a file of their own: one row per value.
+      if (info.physics != nullptr) {
+        std::ofstream physics(fName + ".physics.csv");
+        physics.precision(9);
+        physics << "particle,material,density_g_cm3,process,energy_MeV,value_per_cm\n";
+        const std::pair<const char*, const FmcPhysicsTables::Particle*> particles[] = {
+          {"gamma", &info.physics->gamma}, {"neutron", &info.physics->neutron}};
+        for (const auto& [name, particle] : particles) {
+          for (const auto& material : particle->materials) {
+            for (const auto& curve : material.curves) {
+              for (std::size_t i = 0; i < particle->energy.size(); ++i) {
+                physics << name << "," << material.name << "," << material.density << ","
+                        << curve.process << "," << particle->energy[i] << "," << curve.value[i]
+                        << "\n";
+              }
+            }
+          }
+        }
+      }
     }
 
   private:
@@ -203,10 +223,49 @@ class Hdf5Writer : public FmcVWriter
         TextAttribute(group, key.substr(1), value);
       }
       H5Gclose(group);
+      if (info.physics != nullptr) WritePhysics(*info.physics);
       H5Fclose(fFile);
     }
 
   private:
+    // Group physics: for gamma and neutron the energies (MeV) and per
+    // material a group with one dataset per process (1/cm).
+    void WritePhysics(const FmcPhysicsTables& tables)
+    {
+      const hid_t top = H5Gcreate2(fFile, "physics", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+      TextAttribute(top, "units", "energy in MeV, cross-sections in 1/cm, density in g/cm3");
+      TextAttribute(top, "source",
+                    "Geant4 tracking values: G4EmCalculator::GetCrossSectionPerVolume (gamma), "
+                    "cross-section store of the hadronic processes (neutron)");
+      const std::pair<const char*, const FmcPhysicsTables::Particle*> particles[] = {
+        {"gamma", &tables.gamma}, {"neutron", &tables.neutron}};
+      for (const auto& [name, particle] : particles) {
+        if (particle->energy.empty()) continue;
+        const hid_t group = H5Gcreate2(top, name, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+        Dataset(group, "energy", particle->energy);
+        for (const auto& material : particle->materials) {
+          const hid_t entry =
+            H5Gcreate2(group, material.name.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+          NumberAttribute(entry, "density", material.density);
+          for (const auto& curve : material.curves) Dataset(entry, curve.process, curve.value);
+          H5Gclose(entry);
+        }
+        H5Gclose(group);
+      }
+      H5Gclose(top);
+    }
+
+    static void Dataset(hid_t group, const std::string& name, const std::vector<double>& values)
+    {
+      const hsize_t size = values.size();
+      const hid_t space = H5Screate_simple(1, &size, nullptr);
+      const hid_t dataset = H5Dcreate2(group, name.c_str(), H5T_NATIVE_DOUBLE, space, H5P_DEFAULT,
+                                       H5P_DEFAULT, H5P_DEFAULT);
+      H5Dwrite(dataset, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
+      H5Dclose(dataset);
+      H5Sclose(space);
+    }
+
     static void TextAttribute(hid_t object, const std::string& name, const std::string& value)
     {
       const hid_t type = H5Tcopy(H5T_C_S1);
@@ -463,6 +522,35 @@ class RootWriter : public FmcVWriter
         TNamed(key.c_str(), value.c_str()).Write();
       }
       fFile->cd();
+      if (info.physics != nullptr) {
+        // Cross-sections of Geant4: one row per value.
+        auto* physics = new TTree("physics", "cross-sections of Geant4 (MeV, 1/cm, g/cm3)");
+        std::string particle, material, process;
+        double density = 0., energy = 0., value = 0.;
+        physics->Branch("particle", &particle);
+        physics->Branch("material", &material);
+        physics->Branch("density", &density);
+        physics->Branch("process", &process);
+        physics->Branch("energy", &energy);
+        physics->Branch("value", &value);
+        const std::pair<const char*, const FmcPhysicsTables::Particle*> particles[] = {
+          {"gamma", &info.physics->gamma}, {"neutron", &info.physics->neutron}};
+        for (const auto& [name, table] : particles) {
+          particle = name;
+          for (const auto& entry : table->materials) {
+            material = entry.name;
+            density = entry.density;
+            for (const auto& curve : entry.curves) {
+              process = curve.process;
+              for (std::size_t i = 0; i < table->energy.size(); ++i) {
+                energy = table->energy[i];
+                value = curve.value[i];
+                physics->Fill();
+              }
+            }
+          }
+        }
+      }
       fFile->Write();
       fFile->Close();
       delete fFile;

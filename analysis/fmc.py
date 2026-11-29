@@ -97,6 +97,58 @@ def _text(value):
     return value.decode() if isinstance(value, (bytes, np.bytes_)) else str(value)
 
 
+def read_physics(path):
+    """The cross-sections of Geant4 stored with a run, or None for a file without them.
+
+    Returns {"gamma": table, "neutron": table}; a table is
+    {"energy": array in MeV, "materials": {name: {"density": g/cm3, "curves": {process: array in 1/cm}}}}.
+    These are the values Geant4 uses in the tracking, at the grid energies.
+    """
+    path = Path(path)
+    suffix = path.suffix.lower()
+    result = {}
+    if suffix in (".h5", ".hdf5"):
+        import h5py
+
+        with h5py.File(path, "r") as handle:
+            if "physics" not in handle:
+                return None
+            for particle, group in handle["physics"].items():
+                table = {"energy": group["energy"][()], "materials": {}}
+                for name, entry in group.items():
+                    if name == "energy":
+                        continue
+                    table["materials"][name] = {
+                        "density": float(entry.attrs["density"]),
+                        "curves": {process: data[()] for process, data in entry.items()}}
+                result[particle] = table
+        return result
+    if suffix == ".root":
+        import uproot
+
+        with uproot.open(path) as handle:
+            if "physics" not in handle:
+                return None
+            rows = pd.DataFrame(handle["physics"].arrays(library="np"))
+        rows = rows.rename(columns={"density": "density_g_cm3", "energy": "energy_MeV",
+                                    "value": "value_per_cm"})
+    else:
+        physics = Path(str(path) + ".physics.csv")
+        if not physics.exists():
+            return None
+        rows = pd.read_csv(physics)
+    for particle, part in rows.groupby("particle", sort=False):
+        table = {"energy": None, "materials": {}}
+        for material, block in part.groupby("material", sort=False):
+            curves = {process: curve.value_per_cm.values
+                      for process, curve in block.groupby("process", sort=False)}
+            table["energy"] = block[block.process == block.process.iloc[0]].energy_MeV.values
+            table["materials"][material] = {"density": float(block.density_g_cm3.iloc[0]),
+                                            "curves": curves}
+        result[str(particle)] = table
+    return result
+
+
 def _rows(path):
     """One row per site with the event columns repeated (the layout of the CSV format)."""
     events, sites, _, meta = read_tables(path)

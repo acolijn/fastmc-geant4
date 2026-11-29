@@ -2,6 +2,7 @@
 #define FASTMC_FMCOUTPUT_HH
 
 #include "fastmc/FmcKernel.hh"
+#include "fastmc/FmcPhysicsTables.hh"
 
 #include "G4String.hh"
 #include "G4ThreeVector.hh"
@@ -51,6 +52,7 @@ struct FmcRunInfo
   long incompleteRays = 0;  ///< kernel calls without event: a ray did not reach the world boundary
   double wallSeconds = 0.;
   std::map<std::string, std::string> settings;  ///< macro command -> value
+  const FmcPhysicsTables* physics = nullptr;  ///< cross-sections of Geant4, if built
 };
 
 /// A file format for the weighted events. Three tables, linked by the index
@@ -126,6 +128,11 @@ class FmcOutput
                     const std::string& volume = std::string());
     void FlushThread(int thread);
 
+    /// Builds the tables of the Geant4 cross-sections for the output, once
+    /// per run. Called by every thread at its first use in a run; only the
+    /// first call of a run does the work (about a second).
+    void BuildPhysicsTables(int run);
+
     /// One primary processed (with or without event). mode: kernel,
     /// analog-gamma or analog-deposits.
     void CountPrimary(const char* mode);
@@ -155,6 +162,8 @@ class FmcOutput
       std::map<std::string, double> outside;  // energy outside the fiducial volume, per volume
     };
     std::map<int, std::vector<CompanionDeposit>> fCompanions;  // per thread, of the current event
+    FmcPhysicsTables fPhysics;
+    int fPhysicsRun = -2;
     std::map<long, Deferred> fDeferred;
     long fNextHandle = 0;
 
