@@ -9,6 +9,27 @@
 set -euo pipefail
 DIR=$(cd "$(dirname "$0")" && pwd)
 PORT=${1:-${FASTMC_PORT:-8050}}
+
+# The conda environment fastmc: activated here if the shell does not have it.
+if ! python -c "import flask, matplotlib" >/dev/null 2>&1; then
+  BASE=""
+  if command -v conda >/dev/null 2>&1; then BASE=$(conda info --base 2>/dev/null); fi
+  for CANDIDATE in "$BASE" "$HOME/miniconda3" "$HOME/miniforge3" "$HOME/mambaforge" "$HOME/anaconda3"; do
+    if [ -n "$CANDIDATE" ] && [ -f "$CANDIDATE/etc/profile.d/conda.sh" ]; then
+      set +u
+      # shellcheck disable=SC1091
+      source "$CANDIDATE/etc/profile.d/conda.sh"
+      conda activate fastmc 2>/dev/null || true
+      set -u
+      break
+    fi
+  done
+  if ! python -c "import flask, matplotlib" >/dev/null 2>&1; then
+    echo "The conda environment fastmc is not active and could not be activated." >&2
+    echo "Do:  conda activate fastmc   and start again (environment: environment.yml)." >&2
+    exit 1
+  fi
+fi
 # Documentation (link in the dashboard): built again when a page of docs/ is newer than the site.
 ROOT=$(dirname "$DIR")
 if command -v mkdocs >/dev/null 2>&1; then
