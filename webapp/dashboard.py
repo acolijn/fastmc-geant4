@@ -48,7 +48,7 @@ LABELS = dict(
     nscatter="Numbers of interactions in the fiducial volume",
     scattering_function="Scattering function S(x)", doppler="Shell binding and Doppler broadening",
     kernel_rayleigh="Rayleigh scattering on the photon path of the kernel",
-    passive_scatters="Kernel also after scatters in passive materials",
+    passive_scatters="Include particles scattered in passive materials (edge effects)",
     track_electrons="Electrons above 200 keV followed by Geant4",
     ion_z="Isotope: Z", ion_a="Isotope: A", spectrum_file="Spectrum file (energy in MeV, intensity)",
     neutron_min_energy_keV="No kernel call for neutrons below (keV)",

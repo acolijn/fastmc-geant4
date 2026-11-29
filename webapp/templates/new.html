@@ -63,6 +63,9 @@
     {{ check('doppler') }}
     {{ check('kernel_rayleigh') }}
     {{ check('passive_scatters') }}
+    <p class="hint">Off: only particles that reach the fiducial volume without a scatter on the way (method of the
+      first paper). On: the particle is followed by Geant4 through the passive materials and the kernel is called
+      again after every scatter there.</p>
     {{ check('track_electrons') }}
   </fieldset>
   <fieldset id="neutrons"><legend>Neutrons</legend>
