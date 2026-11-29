@@ -12,7 +12,7 @@
 | 5a | Shell binding and Doppler broadening in the Compton sampler (switchable) | done |
 | 5b | Web application, first version (Streamlit; replaced in step 5d) | done |
 | 5d | Dashboard (Flask), program `fmc`, run document and summary file per run; local runs | done |
-| 5e | Runs on the STBC cluster from the same dashboard: jobs per seed, merge, HTCondor, store over ssh | code done and tested with stand-ins; installation and first jobs on STBC open |
+| 5e | Runs on the STBC cluster from the same dashboard: jobs per seed, merge, HTCondor, store over ssh | code done and tested with stand-ins; installed on STBC 29 November; first job on a worker node open |
 | 5c | Electrons and positrons of the forced interactions followed by Geant4 (switchable) | done |
 | 6 | Scatters in passive materials | done |
 | 7 | Neutrons | built and tested lightly ([Neutrons](neutrons.md)); validation with large plain Geant4 samples open |

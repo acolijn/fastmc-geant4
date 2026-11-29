@@ -113,10 +113,17 @@ Rule for the two checkouts: changes are made on the laptop, pushed to GitHub,
 and pulled on STBC. The dashboard refuses to start runs from a checkout on STBC with
 uncommitted changes.
 
-Not yet done (29 November 2026): the installation itself, and a job on a
-worker node (the login node runs AlmaLinux 9, the workers Debian 13; the
-program is built with the conda compilers so that it runs on both — to be
-confirmed by the first job).
+Installed on 29 November 2026: environment 4.4 GB, Geant4 11.3.2, gcc 15.3,
+data sets identical to those of the laptop. Check run on the login node
+(kernel, 20 000 primaries, seed 5): 12 282 events, 2.217×10⁻⁵ ± 0.13×10⁻⁵ per
+primary; the laptop gives 12 282 events and 2.123×10⁻⁵ ± 0.12×10⁻⁵. The number
+of events is the same, the weights are not: the results of the two machines
+(macOS arm64 with clang, Linux x86-64 with gcc) are not identical event by
+event, so comparisons between them are statistical.
+
+Not yet done: a job on a worker node (the login node runs AlmaLinux 9, the
+workers Debian 13; the program is built with the conda compilers so that it
+runs on both — to be confirmed by the first job).
 
 ## Using the library in your own application
 
