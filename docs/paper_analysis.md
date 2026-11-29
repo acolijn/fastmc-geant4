@@ -11,6 +11,34 @@ Numbers per configuration are also in `studies/paper/paper_summary.json`.
     matched, both samples: 0.998 ± 0.005 at 1 MeV, 0.990 ± 0.004 at 1.5 MeV.
     The numbers below are those of the first production.
 
+## Results on the cluster (29 November 2026)
+
+Same geometry and selection, more primaries (STBC; runs stbc:000017 to 000026),
+code at 3122618, Rayleigh scattering off in the matched Geant4 runs, kernel
+sites clustered in the realistic comparison. Kernel / plain Geant4:
+
+| | plain / kernel primaries | 1 site | 2 sites | 3 sites |
+| --- | --- | --- | --- | --- |
+| 1.5 MeV, matched | 4×10⁹ / 10⁸ | 1.0033 ± 0.0029 | 0.982 ± 0.010 | 1.009 ± 0.041 |
+| 1.0 MeV, matched | 2×10⁹ / 10⁸ | 0.9989 ± 0.0054 | 0.998 ± 0.014 | 1.045 ± 0.045 |
+| 1.5 MeV, realistic, method of the paper | 2×10⁹ / 10⁸ | 0.9963 ± 0.0040 | 0.950 ± 0.013 | 0.909 ± 0.053 |
+| the same with Doppler broadening | 2×10⁹ / 5×10⁷ | 1.0009 ± 0.0041 | 0.966 ± 0.013 | 0.940 ± 0.055 |
+| the same with Doppler and electrons above 10 keV followed (laptop kernel run) | 2×10⁹ / 10⁷ | 1.0031 ± 0.0049 | 0.980 ± 0.014 | 0.972 ± 0.057 |
+
+- **Matched: the method is unbiased within 0.3 % (one site) and 1 % (two
+  sites).** The single-site value 0.990 ± 0.004 at 1.5 MeV of the first
+  production (below) was a fluctuation.
+- **Realistic: the method of the first paper is 5 % low for two sites**
+  (3.7 standard deviations), and fine for one site. The difference is the
+  physics that Geant4 Livermore has and free Compton kinematics with local
+  deposits has not: shell binding with Doppler broadening (+1.6 %) and the
+  transport of the electrons, mainly bremsstrahlung (+0.8 %). With both
+  options the kernel agrees for 1, 2 and 3 sites.
+- Acceleration factor per primary (matched): 673, 7030 and 78 900 for 1, 2, 3
+  sites at 1.5 MeV. CPU time per primary on the same worker: plain Geant4
+  5.2×10⁻⁵ s, kernel 7.7×10⁻⁵ s (three classes), so the gain in CPU time is
+  the acceleration factor divided by 1.5.
+
 ## Set-up
 
 Geometry and selection of JCAP 03 (2021) 071: bare LXe cylinder R = 65 cm,
