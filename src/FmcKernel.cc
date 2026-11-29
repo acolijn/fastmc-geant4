@@ -115,7 +115,6 @@ G4ThreeVector FmcKernel::SampleRayleigh(const G4Material* material, double energ
                  "livermore).";
       G4Exception("FmcKernel::SampleRayleigh", "fastmc012", FatalException, message);
     }
-    fPhoton = std::make_unique<G4DynamicParticle>(G4Gamma::Gamma(), direction, energy);
   }
   auto found = fCouples.find(material);
   if (found == fCouples.end()) {
@@ -127,13 +126,15 @@ G4ThreeVector FmcKernel::SampleRayleigh(const G4Material* material, double energ
     }
     found = fCouples.emplace(material, match).first;
   }
-  fPhoton->SetMomentumDirection(direction);
-  fPhoton->SetKineticEnergy(energy);
+  // On the stack: a G4DynamicParticle kept on the heap by this object would be
+  // returned to the Geant4 allocator of its thread when the program ends,
+  // after that allocator is gone (abort at exit in a few percent of the runs).
+  G4DynamicParticle photon(G4Gamma::Gamma(), direction, energy);
   const G4Element* element =
     (found->second != nullptr && material->GetNumberOfElements() > 1)
       ? fRayleighModel->SelectRandomAtom(found->second, G4Gamma::Gamma(), energy)
       : material->GetElement(0);
-  return fRayleighModel->GetAngularDistribution()->SampleDirection(fPhoton.get(), energy,
+  return fRayleighModel->GetAngularDistribution()->SampleDirection(&photon, energy,
                                                                    element->GetZasInt(), material);
 }
 

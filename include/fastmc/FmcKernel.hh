@@ -224,7 +224,6 @@ class FmcKernel
     FmcRay fNext;
     std::vector<Piece> fPieces;
     G4VEmModel* fRayleighModel = nullptr;  ///< of this thread; not owned
-    std::unique_ptr<G4DynamicParticle> fPhoton;
     std::map<const G4Material*, const G4MaterialCutsCouple*> fCouples;
 };
 

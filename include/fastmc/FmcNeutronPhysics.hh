@@ -78,7 +78,6 @@ class FmcNeutronPhysics
 
     std::vector<G4HadronicProcess*> fProcesses;  ///< of this thread; not owned
     std::vector<std::string> fNames;
-    std::unique_ptr<G4DynamicParticle> fNeutron;
     double fCacheEnergy = -1.;
     std::map<const G4Material*, Cached> fCache;  ///< for fCacheEnergy
 };

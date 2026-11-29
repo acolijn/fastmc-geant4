@@ -25,8 +25,6 @@ FmcNeutronPhysics::FmcNeutronPhysics()
     G4Exception("FmcNeutronPhysics", "fastmc060", FatalException,
                 "The physics list has no hadronic process for neutrons.");
   }
-  fNeutron = std::make_unique<G4DynamicParticle>(G4Neutron::Definition(),
-                                                 G4ThreeVector(0., 0., 1.), 1. * MeV);
 }
 
 FmcNeutronPhysics::~FmcNeutronPhysics() = default;
@@ -51,10 +49,11 @@ const FmcNeutronPhysics::Cached& FmcNeutronPhysics::Evaluate(const G4Material* m
 
   Cached values;
   values.sigma.reserve(fProcesses.size());
-  fNeutron->SetKineticEnergy(energy);
+  // On the stack, not kept by this object: see FmcKernel::SampleRayleigh.
+  G4DynamicParticle neutron(G4Neutron::Definition(), G4ThreeVector(0., 0., 1.), energy);
   for (auto* process : fProcesses) {
     const double sigma =
-      process->GetCrossSectionDataStore()->ComputeCrossSection(fNeutron.get(), material);
+      process->GetCrossSectionDataStore()->ComputeCrossSection(&neutron, material);
     values.sigma.push_back(sigma > 0. ? sigma : 0.);
     values.total += values.sigma.back();
   }
