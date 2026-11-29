@@ -2,6 +2,9 @@
 
 #include "fastmc/FmcConfig.hh"
 #include "fastmc/FmcGammaPhysics.hh"
+#include "fastmc/FmcPhysicsSample.hh"
+
+#include "G4Threading.hh"
 
 #include "G4UIcmdWithABool.hh"
 #include "G4UIcmdWithAString.hh"
@@ -92,6 +95,25 @@ FmcMessenger::FmcMessenger()
   fDumpCmd->SetParameter(new G4UIparameter("material", 's', false));
   fDumpCmd->SetParameter(new G4UIparameter("file", 's', false));
   fDumpCmd->AvailableForStates(G4State_Idle);
+
+  fPhysicsDirectory = std::make_unique<G4UIdirectory>("/fastmc/physics/");
+  fPhysicsDirectory->SetGuidance("Physics of Geant4 for figures; does not change a run.");
+  fSampleCmd = std::make_unique<G4UIcommand>("/fastmc/physics/sample", this);
+  fSampleCmd->SetGuidance("Sample final states of a Geant4 neutron process to a CSV file "
+                          "(own random engine; the run is not touched). Done at the start of the next run "
+                          "with the kernel or the analog scorer on, for example: "
+                          "/fastmc/analog/enable true, /gps/particle geantino, /run/beamOn 1.");
+  for (const char* name : {"particle", "process", "material"}) {
+    fSampleCmd->SetParameter(new G4UIparameter(name, 's', false));
+  }
+  fSampleCmd->SetParameter(new G4UIparameter("energy", 'd', false));
+  fSampleCmd->SetParameter(new G4UIparameter("unit", 's', false));
+  fSampleCmd->SetParameter(new G4UIparameter("n", 'i', false));
+  fSampleCmd->SetParameter(new G4UIparameter("file", 's', false));
+  auto* seed = new G4UIparameter("seed", 'i', true);
+  seed->SetDefaultValue(20261130);
+  fSampleCmd->SetParameter(seed);
+  fSampleCmd->AvailableForStates(G4State_Idle);
 
   fActiveDirectory = std::make_unique<G4UIdirectory>("/fastmc/active/");
   fActiveDirectory->SetGuidance("Active volumes. All other volumes are passive.");
@@ -288,6 +310,21 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
     physics.Build(config.gammaXcom ? FmcGammaPhysics::Source::Xcom
                                    : FmcGammaPhysics::Source::Geant4);
     physics.Dump(material, file);
+  }
+  else if (command == fSampleCmd.get()) {
+    std::istringstream arguments(value);
+    G4String particle, process, material, unit, file;
+    double energy = 0.;
+    long n = 0, seed = 20261130;
+    arguments >> particle >> process >> material >> energy >> unit >> n >> file >> seed;
+    if (particle != "neutron") {
+      G4Exception("FmcMessenger", "fastmc092", JustWarning,
+                  "/fastmc/physics/sample: only neutron for now");
+    }
+    else {
+      FmcRequestSample(process, material, energy * G4UIcommand::ValueOf(unit), n, file, seed);
+      G4cout << "/fastmc/physics/sample: done at the start of the next run" << G4endl;
+    }
   }
   else if (command == fActiveAddCmd.get()) {
     config.activeNames.push_back(value);

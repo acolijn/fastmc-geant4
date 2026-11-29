@@ -122,6 +122,9 @@ if(TARGET detector)
   add_test(NAME step9_framework
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_framework.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step9q_physics_sample
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_physics_sample.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
   add_test(NAME step9s_size_presets
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_sizes.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})

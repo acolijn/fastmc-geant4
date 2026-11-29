@@ -17,6 +17,8 @@ class G4UIcmdWithoutParameter;
 ///   /fastmc/gamma/xsec geant4|xcom        source of the attenuation coefficients
 ///   /fastmc/gamma/comptonGrid accurate|python
 ///   /fastmc/gamma/dump <material> <file>  write attenuation coefficients to CSV
+///   /fastmc/physics/sample neutron <process> <material> <E> <unit> <n> <file> [seed]
+///                                         final states of a Geant4 neutron process to CSV
 ///   /fastmc/active/add <logical volume>   active volume by name
 ///   /fastmc/active/addPattern <pattern>   active volumes by name pattern (* and ?)
 ///   /fastmc/active/addMaterial <material> active volumes by material
@@ -64,6 +66,8 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithAString> fXsecCmd;
     std::unique_ptr<G4UIcmdWithAString> fComptonGridCmd;
     std::unique_ptr<G4UIcommand> fDumpCmd;
+    std::unique_ptr<G4UIdirectory> fPhysicsDirectory;
+    std::unique_ptr<G4UIcommand> fSampleCmd;
     std::unique_ptr<G4UIdirectory> fActiveDirectory;
     std::unique_ptr<G4UIcmdWithAString> fActiveAddCmd;
     std::unique_ptr<G4UIcmdWithAString> fActivePatternCmd;

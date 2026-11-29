@@ -80,6 +80,7 @@ low-energy electromagnetic physics (Livermore or `option4`).
 | `/fastmc/gamma/comptonGrid accurate\|python` | accurate | angular grid of the Compton distribution |
 | `/fastmc/gamma/scatteringFunction <bool>` | true | false: free Klein-Nishina (comparison only) |
 | `/fastmc/gamma/dump <material> <file>` | | write attenuation coefficients to CSV |
+| `/fastmc/physics/sample neutron <process> <material> <E> <unit> <n> <file> [seed]` | seed 20261130 | final states of a Geant4 neutron process (`hadElastic`, `neutronInelastic`, `nCapture`, ...) in a material of the geometry, to CSV; done at the start of the next run with the kernel or the analog scorer on; own random engine (the run is not touched). Columns: `Z,A,recoil_keV,cos_theta,neutron_MeV,n_gamma,gamma_sum_MeV,gamma_MeV,others_MeV` |
 | `/fastmc/output/file <name>` | fastmc_events.h5 | `.h5`, `.root`, or other for CSV |
 | `/fastmc/output/format hdf5\|root\|csv` | from the extension | |
 | `/fastmc/analog/enable <bool>` | false | plain Geant4 reference mode (kernel off) |

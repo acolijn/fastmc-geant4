@@ -1,4 +1,5 @@
 #include "fastmc/FmcOutput.hh"
+#include "fastmc/FmcPhysicsSample.hh"
 
 #include "fastmc/FmcAnalogScorer.hh"
 #include "fastmc/FmcConfig.hh"
@@ -116,6 +117,7 @@ void FmcOutput::Ensure()
 
 void FmcOutput::BuildPhysicsTables(int run)
 {
+  FmcRunPendingSamples();  // requests of /fastmc/physics/sample, in this worker thread
   G4AutoLock lock(&gOutputMutex);
   if (fPhysics.built && fPhysicsRun == run) return;
   fPhysicsRun = run;

@@ -28,6 +28,7 @@ add_library(fastmc
   src/FmcOutput.cc
   src/FmcPhysics.cc
   src/FmcPhysicsTables.cc
+  src/FmcPhysicsSample.cc
   src/FmcProcess.cc
   src/FmcRayTracer.cc
   src/FmcTables.cc
