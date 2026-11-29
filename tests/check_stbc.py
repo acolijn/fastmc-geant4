@@ -161,7 +161,7 @@ def main():
         text = (runs / number / "condor.sub").read_text()
         results["HTCondor: job description"] = all(line in text for line in (
             f"executable = {runs / number / 'job.sh'}", "arguments = $(job)", "request_cpus = 1",
-            "request_memory = 2 GB", '+JobCategory = "medium"', "queue job from (", "  000", "  002"))
+            "request_memory = 2 GB", '+UseOS = "el9"', '+JobCategory = "medium"', "queue job from (", "  000", "  002"))
         batch = wait(runs, number)
         ids = [str(job["batch_id"]) for job in batch["execution"]["jobs"]]
         results["HTCondor: run submitted, jobs get batch identities, run done"] = (
