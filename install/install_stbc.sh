@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # Install fastmc on the STBC cluster (or any Linux machine with conda), from a checkout.
 #
-#   git clone git@github.com:acolijn/fastmc-geant4.git /data/xenon/acolijn/fastmc/fastmc-geant4
-#   /data/xenon/acolijn/fastmc/fastmc-geant4/install/install_stbc.sh
+#   mkdir -p /data/xenon/acolijn/fastmc && cd /data/xenon/acolijn/fastmc
+#   git clone https://github.com/acolijn/fastmc-geant4.git
+#   fastmc-geant4/install/install_stbc.sh
+#
+# Updates afterwards: commit and push on the laptop, then install/update.sh here (git pull, build).
 #
 # Options:  --conda DIR   conda installation to use (default: the conda on PATH, else
 #                         /data/xenon/xams_v2/anaconda/miniforge)
 #           --tests       run the whole test suite after the build (hours)
 #
 # Everything goes into the folder that holds the checkout (<home>):
-#   <home>/env    conda environment by prefix, from environment.yml (Geant4 11.3.2 with its
-#                 data sets, compilers, Python). About 6 GB.
+#   <home>/env    a new conda environment by prefix, from environment-stbc.yml (Geant4 11.3.2
+#                 with its data sets, compilers, Python). Made with the conda installation
+#                 that is already there; conda itself is not installed.
 #   <home>/runs   run folders
 #   <home>/conda_base
+# The downloaded packages are removed at the end.
 # Nothing outside <home> is changed: no other environment, no shell start-up file.
 # The script can be started again; steps that are done are skipped.
 set -euo pipefail
@@ -68,7 +73,8 @@ else
   if [ -x "$CONDA_BASE/bin/mamba" ]; then SOLVER="$CONDA_BASE/bin/mamba"; fi
   # Package cache inside <home>: nothing is written into the conda installation.
   export CONDA_PKGS_DIRS="$HOME_DIR/conda_pkgs"
-  "$SOLVER" env create --yes -p "$HOME_DIR/env" -f "$SOFTWARE/environment.yml"
+  "$SOLVER" env create --yes -p "$HOME_DIR/env" -f "$SOFTWARE/environment-stbc.yml"
+  rm -rf "$HOME_DIR/conda_pkgs"
 fi
 echo "$CONDA_BASE" > "$HOME_DIR/conda_base"
 mkdir -p "$HOME_DIR/runs"

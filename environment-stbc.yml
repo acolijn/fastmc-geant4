@@ -1,0 +1,23 @@
+# Conda environment of fastmc on a cluster (STBC): what is needed to build the library and
+# the example application, to run them, and for the program fmc (run store, summaries,
+# figures). Same Geant4 version and data sets as environment.yml of the laptop.
+# Not here: ROOT, Jupyter, the documentation tools, the dashboard.
+# Created by install/install_stbc.sh as an environment by prefix.
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  # simulation
+  - geant4=11.3.2
+  # build
+  - cxx-compiler
+  - cmake
+  - ninja
+  # program fmc and analysis
+  - python=3.13
+  - numpy
+  - scipy
+  - pandas
+  - hdf5
+  - h5py
+  - matplotlib-base

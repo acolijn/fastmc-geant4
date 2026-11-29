@@ -69,14 +69,13 @@ one folder, here `/data/xenon/acolijn/fastmc`; nothing outside it is changed
 | Folder | Content |
 | --- | --- |
 | `fastmc-geant4/` | the checkout |
-| `env/` | conda environment by prefix, from `environment.yml`: Geant4 11.3.2 with its data sets, compilers, Python. About 6 GB |
-| `conda_pkgs/` | package cache of the installation |
+| `env/` | a new conda environment by prefix, from `environment-stbc.yml`: Geant4 11.3.2 with its data sets, compilers, Python with numpy, scipy, pandas, h5py, matplotlib. No ROOT, no Jupyter, no documentation tools |
 | `runs/` | run folders |
 
 ```bash
 ssh stbc-i1
 mkdir -p /data/xenon/acolijn/fastmc && cd /data/xenon/acolijn/fastmc
-git clone git@github.com:acolijn/fastmc-geant4.git
+git clone https://github.com/acolijn/fastmc-geant4.git
 fastmc-geant4/install/install_stbc.sh
 ```
 
@@ -92,12 +91,14 @@ suite at the end):
    prints its rate;
 5. prints the lines for the store on the laptop.
 
-It can be started again; steps that are done are skipped. The same Geant4
-version, data sets and compiler family as on the laptop come from the same
-`environment.yml`.
+It can be started again; steps that are done are skipped. The environment is
+made with the conda installation that is already on STBC (that of XAMS); conda
+itself is not installed, no existing environment is touched, and CVMFS is not
+used. Geant4 version and data sets are those of the laptop (`geant4=11.3.2`
+in both environment files). The downloaded packages are removed at the end.
 
-Access to GitHub from STBC for `git clone` and `git pull`: the repository is
-private. A read-only deploy key of this repository on STBC is enough.
+The code comes from GitHub and only from there: a change is committed on the
+laptop, pushed to GitHub, and pulled on STBC.
 
 Afterwards:
 
@@ -108,8 +109,8 @@ Afterwards:
 | limits and batch settings | `stbc/site.sh` (jobs per run, per user, memory), `stbc/condor.extra` (job category) |
 | store on the laptop | page Setup: kind `ssh`, host `stbc-i1`, runs `/data/xenon/acolijn/fastmc/runs`, software `/data/xenon/acolijn/fastmc/fastmc-geant4` |
 
-Rule for the two checkouts: changes are made on the laptop, pushed, and pulled
-on STBC. The dashboard refuses to start runs from a checkout on STBC with
+Rule for the two checkouts: changes are made on the laptop, pushed to GitHub,
+and pulled on STBC. The dashboard refuses to start runs from a checkout on STBC with
 uncommitted changes.
 
 Not yet done (29 November 2026): the installation itself, and a job on a
