@@ -242,6 +242,11 @@ class Runner:
     def refresh(self, store, number, document):
         """Mark jobs that the document calls unfinished but that are known to be gone."""
 
+    def ended(self, store, number, job):
+        """True if the process of this job, on another machine, is known to exist no longer
+        (asked for a lock that the job left behind). Not known: False."""
+        return False
+
     def stop(self, store, number, jobs):
         """End the processes of unfinished jobs (list of job entries)."""
         raise NotImplementedError
@@ -418,6 +423,26 @@ class CondorRunner(Runner):
             store.write_job(number, job["job"], state="failed", finished=_now(), error=error,
                             only_if=job["state"])
 
+    def ended(self, store, number, job):
+        """The batch system is asked now, without the kept answer: the job is not in the
+        queue any more, or it is held (ended by the batch system, for instance over its
+        memory limit). A held job is removed from the queue."""
+        if not job.get("batch_id"):
+            return False
+        identity = str(job["batch_id"])
+        try:
+            output = self._run("condor_q", identity.split(".")[0], "-af", "ClusterId", "ProcId", "JobStatus")
+        except FmcError:
+            return False
+        status = {f"{parts[0]}.{parts[1]}": parts[2] for parts in map(str.split, output.splitlines())
+                  if len(parts) >= 3}.get(identity)
+        if status == "5":
+            try:
+                self._run("condor_rm", identity)
+            except FmcError:
+                pass
+        return status in (None, "3", "4", "5")
+
     def stop(self, store, number, jobs):
         identities = [str(job["batch_id"]) for job in jobs if job.get("batch_id")]
         if identities:
@@ -534,28 +559,56 @@ class Store:
         write_atomic(path, json.dumps(clean(present), indent=1))
         return present
 
-    def lock(self, number, wait=0.0):
-        """Take the lock of a run folder (merge, change of name). True if taken."""
+    def lock(self, number, wait=0.0, job=None):
+        """Take the lock of a run folder (merge, change of name). True if taken.
+        The lock is a folder with a note on its owner: host, process and, for a merge at the
+        end of a job, that job. A lock whose owner is gone is taken over (lock_dead)."""
         path = self.folder(number) / ".lock"
         end = time.time() + wait
         while True:
             try:
                 path.mkdir()
+                write_atomic(path / "owner.json", json.dumps(dict(
+                    host=socket.gethostname(), pid=os.getpid(), job=job, time=_now())))
                 return True
             except FileExistsError:
-                try:
-                    if time.time() - path.stat().st_mtime > LOCK_SECONDS:
-                        path.rmdir()
-                        continue
-                except OSError:
+                if self.lock_dead(number):
+                    self.unlock(number)
                     continue
             if time.time() >= end:
                 return False
             time.sleep(0.1)
 
-    def unlock(self, number):
+    def lock_dead(self, number):
+        """True if the lock of a run is left behind by a process that no longer exists:
+        older than LOCK_SECONDS; or its process, on this machine, is gone; or it was taken by
+        a job that the batch system has ended (a merge killed on a worker node)."""
+        path = self.folder(number) / ".lock"
         try:
-            (self.folder(number) / ".lock").rmdir()
+            if time.time() - path.stat().st_mtime > LOCK_SECONDS:
+                return True
+            owner = json.loads((path / "owner.json").read_text())
+        except (OSError, ValueError):
+            return False   # just taken or just released: the age decides
+        if owner.get("host") == socket.gethostname():
+            try:
+                os.kill(int(owner["pid"]), 0)
+            except ProcessLookupError:
+                return True
+            except (PermissionError, ValueError, KeyError, TypeError):
+                pass
+            return False
+        if owner.get("job") is None:
+            return False
+        document = self.read(number)
+        entry = [job for job in document["execution"]["jobs"] if job["job"] == owner["job"]]
+        return bool(entry) and RUNNERS.get(document["execution"]["where"], Runner)().ended(self, number, entry[0])
+
+    def unlock(self, number):
+        path = self.folder(number) / ".lock"
+        try:
+            (path / "owner.json").unlink(missing_ok=True)
+            path.rmdir()
         except OSError:
             pass
 
@@ -623,7 +676,7 @@ class Store:
             jobs = [job["job"] for job in document["execution"]["jobs"] if job["state"] in ("queued", "starting")]
         for job in jobs:
             self.run_job(number, int(job))
-        self.merge(number)
+        self.merge(number, job=int(jobs[-1]) if jobs else None)
         return self.read(number)
 
     def run_job(self, number, job):
@@ -655,7 +708,7 @@ class Store:
         return self.write_job(number, job, only_if="running", finished=_now(),
                               wall_seconds=time.time() - start, **changes)
 
-    def merge(self, number, force=False):
+    def merge(self, number, force=False, job=None):
         """When no job of the run is unfinished: make the summary from the event files of the
         finished jobs and complete the run document. Returns True if this call did it.
         Several jobs can end at the same moment: a lock lets one of them merge."""
@@ -665,7 +718,7 @@ class Store:
             return False
         if execution.get("merged", True) and not force:
             return False
-        if not self.lock(number):
+        if not self.lock(number, job=job):
             return False
         try:
             document = self.read(number)

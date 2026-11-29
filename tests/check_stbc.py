@@ -29,6 +29,7 @@ import argparse
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -172,6 +173,32 @@ def main():
             batch["results"]["selections"] == merged["results"]["selections"]
             and all(same_tables(runs / number / job["events"], single)
                     for job, single in zip(batch["execution"]["jobs"], singles)))
+
+        # A merge killed on a worker node (memory limit): the job is done, the lock is left behind.
+        document = json.loads((runs / number / "run.json").read_text())
+        document["execution"].update(merged=False, state="merging")
+        document["results"] = None
+        (runs / number / "run.json").write_text(json.dumps(document))
+        (runs / number / "summary.npz").unlink()
+        (runs / number / ".lock").mkdir()
+        owner = dict(host="worker.elsewhere", pid=1, job=None)
+        (runs / number / ".lock" / "owner.json").write_text(json.dumps(owner))
+        held = fmc_json(runs, "status", number)["execution"]["state"]   # owner not known: lock stays
+        (runs / number / ".lock" / "owner.json").write_text(json.dumps(dict(owner, job=2)))
+        taken = fmc_json(runs, "status", number)
+        store = fmcstore.Store(runs)
+        (runs / number / ".lock").mkdir()
+        (runs / number / ".lock" / "owner.json").write_text(json.dumps(dict(host=socket.gethostname(), pid=os.getpid())))
+        alive = store.lock(number)
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+        (runs / number / ".lock" / "owner.json").write_text(json.dumps(dict(host=socket.gethostname(), pid=gone.pid)))
+        dead = store.lock(number)
+        store.unlock(number)
+        results["lock left by a killed merge: taken over when its job or process is gone, run merged"] = (
+            held == "merging" and taken["execution"]["state"] == "done"
+            and taken["results"]["selections"] == merged["results"]["selections"]
+            and alive is False and dead is True and not (runs / number / ".lock").exists())
 
         os.environ["FAKE_CONDOR_LOSE"] = "001"
         lost = fmc_json(runs, "submit", "--config", "-", "--jobs", 3, "--where", "condor", stdin=json.dumps(form))

@@ -40,12 +40,14 @@ class Run:
         return mask
 
 
-def read_tables(path):
+def read_tables(path, with_path=True):
     """The tables of one file as data frames: events, sites, path, and the run information.
 
     Formats: .h5 / .hdf5 (HDF5), .root (ROOT), other (CSV with <file>.meta.json).
     The CSV format has events and sites merged in one table and no path table;
     for it, events and path are returned as None and sites is that merged table.
+    with_path=False: the path table is not read and returned as None (it has one row per
+    step of every followed particle and can be a hundred times larger than the others).
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -67,7 +69,8 @@ def read_tables(path):
                     for key, value in handle.attrs.items()}
             meta["settings"] = {"/" + key.replace(".", "/"): _text(value)
                                 for key, value in handle["settings"].attrs.items()}
-            tables = [table(handle[name]) for name in ("events", "sites", "path")]
+            tables = [table(handle[name]) if name != "path" or with_path else None
+                      for name in ("events", "sites", "path")]
         meta["primaries"] = int(meta["primaries"])
         return (*tables, meta)
     if suffix == ".root":
@@ -76,6 +79,9 @@ def read_tables(path):
         with uproot.open(path) as handle:
             tables = []
             for name in ("events", "sites", "path"):
+                if name == "path" and not with_path:
+                    tables.append(None)
+                    continue
                 arrays = handle[name].arrays(library="np")
                 tables.append(pd.DataFrame({
                     column: (values.astype(str) if values.dtype == object else values)
@@ -151,7 +157,7 @@ def read_physics(path):
 
 def _rows(path):
     """One row per site with the event columns repeated (the layout of the CSV format)."""
-    events, sites, _, meta = read_tables(path)
+    events, sites, _, meta = read_tables(path, with_path=False)
     if events is None:
         return sites, meta
     merged = sites.merge(events, on="event", how="left", sort=False)
