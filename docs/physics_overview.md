@@ -72,16 +72,19 @@ every fastmc run stores in its output (group `physics`, see
 `docs/scripts/physics_tables_cryostat.mac` and
 `docs/scripts/physics_tables_shielded.mac` give the materials of the example
 geometries; `docs/scripts/physics_figures.py` turns them into the figures and
-prints the numbers quoted in the tables. The XCOM table and the Hubbell
+prints the numbers quoted in the tables. The sampled neutron final states
+come from `/fastmc/physics/sample` with `docs/scripts/physics_samples.mac`. The XCOM table and the Hubbell
 scattering functions come from the Python FastMC repository.
 
 ```
 cd examples/detector
 ../../build/examples/detector/detector ../../docs/scripts/physics_tables_cryostat.mac
 ../../build/examples/detector/detector ../../docs/scripts/physics_tables_shielded.mac
+../../build/examples/detector/detector ../../docs/scripts/physics_samples.mac
 cd ../..
 python docs/scripts/physics_figures.py \
     --cryostat examples/detector/physics_tables_cryostat.h5 \
     --shielded examples/detector/physics_tables_shielded.h5 \
-    --xcom-dir ../FastMC/data/xenon_cross_section
+    --xcom-dir ../FastMC/data/xenon_cross_section \
+    --samples-dir examples/detector
 ```

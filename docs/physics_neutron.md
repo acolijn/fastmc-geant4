@@ -182,9 +182,12 @@ $$
 $$
 
 Isotropic scattering ($a_l = 0$ for $l \geq 1$) gives a flat spectrum from 0
-to $E_R^{\max}$. For xenon this holds below about 100 keV. At MeV energies the
-forward peak of diffraction ($a_1, a_2, \dots > 0$) pushes the recoils towards
-small energies: the mean recoil is well below $E_R^{\max}/2$.
+to $E_R^{\max}$ with mean $E_R^{\max}/2$. Xenon is never quite isotropic in
+the range of interest: already at 100 keV the forward part ($a_1 > 0$) gives
+$\langle\cos\theta_{\text{lab}}\rangle$ = 0.18, where isotropy in the
+centre-of-mass frame would give $2/(3A)$ = 0.005. At MeV energies diffraction
+on the nucleus ($a_1, a_2, \dots > 0$, with minima in the angular
+distribution) pushes the recoils towards small energies.
 
 **Moderation.** The mean logarithmic energy loss per collision (for isotropic
 scattering in the centre-of-mass frame) is
@@ -221,8 +224,37 @@ Consequences:
   `/fastmc/neutron/minEnergy` (10 keV by default). The neutron is still
   followed by Geant4, because its capture gives gammas.
 
-The recoil spectra and angular distributions that Geant4 samples for xenon
-will be shown here as a figure (open point below).
+**What Geant4 gives.** Final states sampled from the Geant4 processes with
+`/fastmc/physics/sample` (100 000 elastic and 50 000 inelastic scatters per
+energy; macro `docs/scripts/physics_samples.mac`):
+
+![Sampled neutron final states](img/physics_neutron_recoils.png)
+
+*Top left: xenon recoil spectra from elastic scattering, as a fraction of the
+largest recoil; dotted: isotropic in the centre-of-mass frame. Top right:
+direction of the outgoing neutron. Bottom left: energy of a 1 MeV neutron
+after one elastic scatter in xenon (all in the last bin), titanium, PTFE and
+water (flat part: hydrogen). Bottom right: summed energy of the gammas of an
+inelastic scatter on xenon.*
+
+Elastic scattering on xenon:
+
+| $E_n$ (MeV) | $E_R^{\max}$ (keV) | mean $E_R$ (keV) | mean / max | $\langle\cos\theta_{\text{lab}}\rangle$ | $E_R$ < 1 keV | $E_R$ < 10 keV |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.1 | 3.0 | 1.25 | 0.42 | 0.18 | 0.45 | 1 |
+| 0.5 | 15.0 | 4.66 | 0.31 | 0.39 | 0.18 | 0.87 |
+| 1 | 30.0 | 8.45 | 0.28 | 0.44 | 0.12 | 0.71 |
+| 2 | 60.0 | 13.5 | 0.22 | 0.56 | 0.10 | 0.63 |
+| 5 | 150 | 24.5 | 0.16 | 0.68 | 0.12 | 0.62 |
+| 10 | 300 | 25.5 | 0.085 | 0.84 | 0.11 | 0.64 |
+
+The mean recoil saturates near 25 keV above 5 MeV: the forward peak narrows as
+fast as $E_R^{\max}$ grows. Two thirds of all elastic recoils are below 10 keV
+at every energy above 1 MeV, and about one in nine below 1 keV.
+
+Mean logarithmic energy loss for 1 MeV neutrons in Geant4: xenon 0.0085,
+titanium 0.037, PTFE 0.108, water 0.57. For xenon this is below the isotropic
+value 0.015 of the table above, again because of the forward peak.
 
 ## Inelastic scattering
 
@@ -247,6 +279,21 @@ decays by gamma emission or internal conversion.
   gammas, which can reach the xenon and veto the event. In the kernel this
   needs `/fastmc/companions true` (measured: 15 to 20 % of the single-scatter
   rate at 10 MeV in the cryostat geometry).
+
+Inelastic scattering on xenon in Geant4 (sampled, see the figure above):
+
+| $E_n$ (MeV) | mean summed gamma energy (MeV) | mean number of gammas | mean neutron energy after (MeV) |
+| --- | --- | --- | --- |
+| 1 | 0.53 | 1.5 | 0.46 |
+| 2 | 1.05 | 1.8 | 0.93 |
+| 5 | 3.50 | 3.5 | 1.45 |
+| 10 | 4.77 | 4.0 | 2.38 |
+
+At 1 MeV 9 % of the inelastic scatters emit less than 100 keV of gammas (the
+39.6 and 80.2 keV levels). In 0.4 % of the samples at 5 MeV neutron, recoil
+and gammas together exceed the incoming energy by up to 3 MeV: the
+high-precision models do not conserve energy in every event (see "Not
+included, and limits").
 
 In the kernel the gammas and electrons of an inelastic scatter are handed to
 Geant4 as real particles. Their deposits become sites in the fiducial volume
@@ -337,8 +384,6 @@ is less extreme than for gammas, and multiple scatters are common. See
 
 ## Open points
 
-- Figure of the xenon recoil spectra and angular distributions sampled from
-  Geant4 at 0.1 to 10 MeV (needs a sampling command; requested).
 - Validation with large plain Geant4 samples on the cluster: more energies, a
   shielded geometry, an (α,n) spectrum.
 - Capture gammas for veto studies: check the cascade model of the physics

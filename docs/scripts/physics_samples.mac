@@ -1,0 +1,25 @@
+# Sampled Geant4 neutron final states for the recoil figure of docs/physics_neutron.md.
+# Run from examples/detector: ../../build/examples/detector/detector ../../docs/scripts/physics_samples.mac
+# Writes the CSV files into the current directory; then
+#   python docs/scripts/physics_figures.py ... --samples-dir examples/detector
+/control/execute presets/size_xenonnt.mac
+/run/numberOfThreads 1
+/run/initialize
+/fastmc/physics/sample neutron hadElastic LXe 0.1 MeV 100000 el_LXe_0.1MeV.csv
+/fastmc/physics/sample neutron hadElastic LXe 0.5 MeV 100000 el_LXe_0.5MeV.csv
+/fastmc/physics/sample neutron hadElastic LXe 1 MeV 100000 el_LXe_1MeV.csv
+/fastmc/physics/sample neutron hadElastic LXe 2 MeV 100000 el_LXe_2MeV.csv
+/fastmc/physics/sample neutron hadElastic LXe 5 MeV 100000 el_LXe_5MeV.csv
+/fastmc/physics/sample neutron hadElastic LXe 10 MeV 100000 el_LXe_10MeV.csv
+/fastmc/physics/sample neutron neutronInelastic LXe 1 MeV 50000 in_LXe_1MeV.csv
+/fastmc/physics/sample neutron neutronInelastic LXe 2 MeV 50000 in_LXe_2MeV.csv
+/fastmc/physics/sample neutron neutronInelastic LXe 5 MeV 50000 in_LXe_5MeV.csv
+/fastmc/physics/sample neutron neutronInelastic LXe 10 MeV 50000 in_LXe_10MeV.csv
+/fastmc/physics/sample neutron hadElastic G4_WATER 1 MeV 100000 el_G4_WATER_1MeV.csv
+/fastmc/physics/sample neutron hadElastic G4_TEFLON 1 MeV 100000 el_G4_TEFLON_1MeV.csv
+/fastmc/physics/sample neutron hadElastic G4_Ti 1 MeV 100000 el_G4_Ti_1MeV.csv
+/fastmc/analog/enable true
+/fastmc/fv/cylinder 50 100 0 0 0 cm
+/fastmc/output/file physics_samples_dummy.csv
+/gps/particle geantino
+/run/beamOn 1

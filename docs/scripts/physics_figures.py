@@ -10,15 +10,16 @@ Inputs
     They give LXe, PTFE, Ti, water (cryostat) and stainless steel (shielded).
   - NIST XCOM table and Hubbell form factors of xenon from the Python FastMC
     repository (``--xcom-dir``), for comparison and for the Compton figures.
-  - Optional: sampled Geant4 neutron final states (``--samples``), for the
-    recoil spectra. Without it those figures are skipped.
+  - Optional: sampled Geant4 neutron final states (``--samples-dir``), CSV
+    files of ``/fastmc/physics/sample`` made with physics_samples.mac, for the
+    recoil figure. Without it that figure is skipped.
 
 Output: PNG files in docs/img (``physics_*.png``) and a table of numbers on
 standard output that the text of the pages quotes.
 
 Usage
   python docs/scripts/physics_figures.py --cryostat C.h5 --shielded S.h5 \
-      --xcom-dir ../FastMC/data/xenon_cross_section [--samples X.h5] [--out docs/img]
+      --xcom-dir ../FastMC/data/xenon_cross_section [--samples-dir DIR] [--out docs/img]
 """
 
 import argparse
@@ -327,37 +328,72 @@ def fig_kinematics(out):
     return float(np.trapezoid(E * w, E))
 
 
-def fig_recoils(samples, out):
-    """Recoil spectra from sampled Geant4 elastic final states (optional input)."""
-    with h5py.File(samples, "r") as f:
-        base = f["physics/samples/neutron/hadElastic/LXe"]
-        keys = sorted(base.keys(), key=lambda k: float(k.split()[0]) if " " in k else float(k))
-        fig, axs = plt.subplots(1, 2, figsize=(9.6, 3.9))
-        for k, c in zip(keys, ["C0", "C1", "C2", "C3", "C4", "C5"]):
-            g = base[k]
-            er = g["recoil_energy"][:]
-            ct = g["cos_theta"][:] if "cos_theta" in g else None
-            En = float(g.attrs.get("energy", float(k.split()[0]) if " " in k else float(k)))
-            emax = 4 * A_XE / (1 + A_XE) ** 2 * En * 1e3
-            h, edges = np.histogram(er / emax, bins=50, range=(0, 1), density=True)
-            axs[0].step(edges[1:], h, color=c, where="pre", label=f"{En:g} MeV, max {emax:.0f} keV")
-            if ct is not None:
-                h, edges = np.histogram(ct, bins=50, range=(-1, 1), density=True)
-                axs[1].step(edges[1:], h, color=c, where="pre")
-        axs[0].axhline(1.0, color="grey", ls=":", lw=0.8)
-        axs[0].set_xlabel("E$_R$ / E$_R^{max}$")
-        axs[0].set_ylabel("probability density")
-        axs[0].set_title("Xenon recoils from elastic scatters (Geant4)")
-        axs[0].legend(fontsize=7.5)
-        axs[0].set_yscale("log")
-        axs[1].axhline(0.5, color="grey", ls=":", lw=0.8)
-        axs[1].set_xlabel("cos θ of the neutron (lab)")
-        axs[1].set_ylabel("probability density")
-        axs[1].set_title("Angular distribution (dotted: isotropic)")
-        axs[1].set_yscale("log")
-        fig.tight_layout()
-        fig.savefig(os.path.join(out, "physics_neutron_recoils.png"))
-        plt.close(fig)
+def read_samples(path):
+    """CSV of /fastmc/physics/sample: dict of columns (gamma_MeV as list of arrays)."""
+    import csv
+    cols = {k: [] for k in ("Z", "A", "recoil_keV", "cos_theta", "neutron_MeV", "n_gamma", "gamma_sum_MeV", "others_MeV")}
+    with open(path) as fh:
+        rows = csv.DictReader(line for line in fh if not line.startswith("#"))
+        for r in rows:
+            for k in cols:
+                cols[k].append(float(r[k]) if r[k] not in ("", "nan") else np.nan)
+    return {k: np.array(v) for k, v in cols.items()}
+
+
+def fig_recoils(sdir, out):
+    """Recoil spectra, angles, moderation and inelastic gammas from sampled Geant4 final states."""
+    el = [0.1, 0.5, 1, 2, 5, 10]
+    fig, axs = plt.subplots(2, 2, figsize=(9.6, 7.6))
+    print("== Elastic on xenon, Geant4 samples: mean recoil, <cos theta_lab>, fraction E_R < 1 keV ==")
+    for E, c in zip(el, ["C0", "C1", "C2", "C3", "C4", "C5"]):
+        d = read_samples(os.path.join(sdir, f"el_LXe_{E:g}MeV.csv"))
+        er = d["recoil_keV"]
+        emax = 4 * A_XE / (1 + A_XE) ** 2 * E * 1e3
+        h, edges = np.histogram(er / emax, bins=50, range=(0, 1), density=True)
+        axs[0, 0].step(edges[1:], h, color=c, where="pre", label=f"{E:g} MeV (max {emax:.1f} keV)")
+        h, edges = np.histogram(d["cos_theta"], bins=50, range=(-1, 1), density=True)
+        axs[0, 1].step(edges[1:], h, color=c, where="pre", label=f"{E:g} MeV")
+        print(f"{E:5g} MeV  max {emax:7.2f} keV  mean {er.mean():7.3f} keV  mean/max {er.mean()/emax:.3f}  "
+              f"<cos> {np.nanmean(d['cos_theta']):.3f}  f(E_R<1 keV) {np.mean(er < 1):.3f}  f(E_R<10 keV) {np.mean(er < 10):.3f}")
+    axs[0, 0].axhline(1.0, color="grey", ls=":", lw=0.8)
+    axs[0, 0].set_yscale("log")
+    axs[0, 0].set_xlabel("E$_R$ / E$_R^{max}$")
+    axs[0, 0].set_ylabel("probability density")
+    axs[0, 0].set_title("Xenon recoils, elastic (dotted: isotropic in CM)")
+    axs[0, 0].legend(fontsize=7.5)
+    axs[0, 1].axhline(0.5, color="grey", ls=":", lw=0.8)
+    axs[0, 1].set_yscale("log")
+    axs[0, 1].set_xlabel("cos θ of the neutron (lab)")
+    axs[0, 1].set_ylabel("probability density")
+    axs[0, 1].set_title("Elastic on xenon: angular distribution")
+    axs[0, 1].legend(fontsize=7.5)
+    print("== Elastic at 1 MeV in other materials: neutron energy after one scatter ==")
+    for m, lab, c in [("LXe", "xenon", "C0"), ("G4_Ti", "titanium", "C2"), ("G4_TEFLON", "PTFE", "C1"), ("G4_WATER", "water", "C4")]:
+        d = read_samples(os.path.join(sdir, f"el_{m}_1MeV.csv"))
+        h, edges = np.histogram(d["neutron_MeV"], bins=100, range=(0, 1), density=True)
+        axs[1, 0].step(edges[1:], h, color=c, where="pre", label=lab)
+        print(f"{m:10s} mean E' {np.nanmean(d['neutron_MeV']):.3f} MeV  mean ln(E/E') {np.nanmean(np.log(1.0/d['neutron_MeV'])):.4f}")
+    axs[1, 0].set_yscale("log")
+    axs[1, 0].set_xlabel("neutron energy after one elastic scatter (MeV)")
+    axs[1, 0].set_ylabel("probability density (1/MeV)")
+    axs[1, 0].set_title("Moderation: 1 MeV neutrons, one scatter")
+    axs[1, 0].legend(fontsize=7.5, loc="upper left")
+    print("== Inelastic on xenon: gamma sum, neutron energy, recoil ==")
+    for E, c in zip([1, 2, 5, 10], ["C2", "C3", "C4", "C5"]):
+        d = read_samples(os.path.join(sdir, f"in_LXe_{E:g}MeV.csv"))
+        g = d["gamma_sum_MeV"]
+        h, edges = np.histogram(g, bins=120, range=(0, 6), density=True)
+        axs[1, 1].step(edges[1:], h, color=c, where="pre", label=f"{E:g} MeV")
+        print(f"{E:5g} MeV  mean gamma sum {np.mean(g):.3f} MeV  mean n_gamma {np.mean(d['n_gamma']):.2f}  "
+              f"f(sum<100 keV) {np.mean(g < 0.1):.3f}  mean recoil {np.mean(d['recoil_keV']):.2f} keV  mean E' {np.nanmean(d['neutron_MeV']):.3f} MeV")
+    axs[1, 1].set_yscale("log")
+    axs[1, 1].set_xlabel("summed gamma energy (MeV)")
+    axs[1, 1].set_ylabel("probability density (1/MeV)")
+    axs[1, 1].set_title("Inelastic on xenon: gammas emitted")
+    axs[1, 1].legend(fontsize=7.5)
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "physics_neutron_recoils.png"))
+    plt.close(fig)
 
 
 # ---------------------------------------------------------------- numbers for the text
@@ -409,7 +445,7 @@ def main():
     ap.add_argument("--cryostat", required=True, help="output file of physics_tables_cryostat.mac")
     ap.add_argument("--shielded", required=True, help="output file of physics_tables_shielded.mac")
     ap.add_argument("--xcom-dir", required=True, help="FastMC/data/xenon_cross_section")
-    ap.add_argument("--samples", help="file with sampled neutron final states (optional)")
+    ap.add_argument("--samples-dir", help="directory with the CSV files of physics_samples.mac (optional)")
     ap.add_argument("--out", default=os.path.join(here, "..", "img"))
     a = ap.parse_args()
     t = merge(read_tables(a.cryostat), read_tables(a.shielded))
@@ -425,9 +461,9 @@ def main():
     fig_neutron_lengths(t, a.out)
     fig_compare_lengths(t, a.out)
     mean_watt = fig_kinematics(a.out)
-    if a.samples:
-        fig_recoils(a.samples, a.out)
     numbers(t, xc, xS, S, mean_watt)
+    if a.samples_dir:
+        fig_recoils(a.samples_dir, a.out)
 
 
 if __name__ == "__main__":
