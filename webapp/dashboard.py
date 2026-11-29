@@ -23,6 +23,10 @@ UNFINISHED = ("queued", "starting", "running", "merging")
 BIN_WIDTHS = (1, 2, 5, 10, 20, 50, 100)   # keV, bins of drawn spectra (as fmcstore.BIN_WIDTHS)
 DEFAULT_BIN = 10
 MIME = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
+# Tabs of the Run page with the cross-sections of Geant4 stored with the run:
+# key of results.physics, figure kind of fmc, title of the tab.
+PHYSICS_TABS = [("gamma", "attenuation", "Gamma attenuation"),
+                ("neutron", "cross_sections", "Neutron cross-sections")]
 RUN_FIGURES = [("geometry", "Geometry, fiducial volume and source"),
                ("spectrum", "Spectrum of the summed deposit"),
                ("c2", "c² against the number of primaries (must be flat)"),
@@ -228,6 +232,10 @@ def create_app(token=None):
                                jobs=jobs, software=software, where=clients[store].where,
                                stores={name: client.spec for name, client in clients.items()}), (400 if error else 200)
 
+    def unit():
+        """Unit of the cross-section figures: cm (1/cm) or g (cm2/g)."""
+        return "g" if request.args.get("unit") == "g" else "cm"
+
     @app.route("/run/<run_id>")
     def run_page(run_id):
         data = run_data(run_id)
@@ -236,7 +244,7 @@ def create_app(token=None):
                                figures=RUN_FIGURES, groups=SETTING_GROUPS, labels=LABELS,
                                unfinished=UNFINISHED, remote=client.spec["kind"] == "ssh",
                                fetched=request.args.get("fetched"), problem=request.args.get("problem"),
-                               widths=BIN_WIDTHS, bin=bin_width())
+                               widths=BIN_WIDTHS, bin=bin_width(), physics=PHYSICS_TABS, unit=unit())
 
     @app.route("/run/<run_id>/delete", methods=["POST"])
     def delete_run(run_id):
@@ -392,6 +400,8 @@ def create_app(token=None):
             abort(404)
         client, number = client_of(run_id)
         options = dict(bin=bin_width()) if kind == "spectrum" else {}
+        if kind in ("attenuation", "cross_sections"):
+            options = dict(material=request.args.get("material"), unit=unit())
         return send(client.figure(kind, [number], fmt, **options), fmt, f"{kind}-{run_id.replace(':', '-')}")
 
     @app.route("/figure/comparison.<fmt>", defaults=dict(kind="comparison"))

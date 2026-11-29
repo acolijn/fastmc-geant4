@@ -40,7 +40,7 @@ environment variable `FASTMC_TOKEN` is set.
 | --- | --- |
 | **Runs** | table of all runs: number, name, date, mode, source, primaries, state or progress, events per primary with error, acceleration factor, CPU time per primary. Filter, sort by a click on a column title, select runs for a comparison. A click on a run opens its page |
 | **New run** | one form: name, comment, tags, store; geometry and source; physics; fiducial volume; selection; kernel switches; neutrons; event as a whole; primaries, threads, seed. The macro that will be executed and a drawing of the geometry are shown beside the form and follow the form. "New run with these settings" on a run page fills the form from that run |
-| **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures, all of one size (geometry with fiducial volume and source, spectrum, c² against the number of primaries, r² and z of the first site, r²–z map) and the weights p1 to p4 as one row, each with PDF and CSV; all settings in groups; software version; macro; jobs; files with download. Actions: stop a running run, run failed jobs again, change name, comment and tags, fetch to this machine (runs of a store on another machine), delete |
+| **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures, all of one size (geometry with fiducial volume and source, spectrum, c² against the number of primaries, r² and z of the first site, r²–z map) and the weights p1 to p4 as one row, each with PDF and CSV; two more tabs with the cross-sections of Geant4 stored with the run (see below); all settings in groups; software version; macro; jobs; files with download. Actions: stop a running run, run failed jobs again, change name, comment and tags, fetch to this machine (runs of a store on another machine), delete |
 | **Compare** | a reference run and others, in one selection (number of sites, range of the summed deposit): events per primary, ratio to the reference, difference / error, c², acceleration factor, CPU time per primary; overlaid spectra and their ratio, in bins of one width (1 to 100 keV, chosen on the page); r² and z of the first site overlaid, with ratio; r²–z map of the first site per run, one colour scale |
 | **Setup** | the stores, with Save and a Check per store; for a store on another machine the software version there against the one here, and a button that updates the software there |
 
@@ -134,6 +134,28 @@ file and `run.json`, never the event file.
 | `positions_c`, `positions_c2` | the map per selection: sum of weights, sum of squared weights (errors of the r² and z distributions). An event counts with its weight: that of the kernel event, 1 for plain Geant4 |
 | `weight_edges`, `weight_counts` | distributions of log10 of the weight and of p1 to p4 |
 | `c2_primaries`, `c2` | c² from the first primaries of the run |
+| `physics\|<particle>\|energy`, `physics\|<particle>\|<material>\|<process>`, `physics\|<particle>\|<material>\|density` | the cross-sections of Geant4 of the run (group `physics` of the event file, see [Output](output.md)), copied unchanged: energies in MeV, values in 1/cm, density in g/cm³; particle `gamma` or `neutron`. Processes that are zero at every energy and materials below 10⁻¹⁰ g/cm³ (vacuum) are left out. Absent for runs made before 29 November 2026 |
+
+### Tabs with the cross-sections of Geant4
+
+The figures of the Run page are in three tabs: **Results of the run**, **Gamma
+attenuation** and **Neutron cross-sections**. The last two show, per material
+of the geometry, the values Geant4 uses in the tracking of that run: one curve
+per process (gammas: photoelectric, Compton, pair production, Rayleigh;
+neutrons: elastic, inelastic, capture and what else the physics list has) and
+their sum, on logarithmic axes. Xenon is always shown; the other materials are
+shown by a tick. The unit is 1/cm or cm²/g (value divided by the density). For
+a run with a source of one energy of that particle the source energy is marked.
+Each figure has PDF and CSV; the CSV holds the stored values.
+
+The values come from the event file of the run (first job; they are the same
+in every job) through the summary file. Nothing is computed by the dashboard
+or by the kernel: no XCOM table, no model of fastmc. Lines join the stored
+grid energies (862 for gammas from 1 keV to 20 MeV, 1032 for neutrons from
+1 meV to 20 MeV), so absorption edges and narrow neutron resonances between
+two grid energies are not resolved, and neutron values at low energy carry
+small statistical noise from the thermal averaging of Geant4. A run made
+before the tables were stored shows "not stored for this run".
 
 The array `pair` makes the error of a rate in any deposit range exact. For a
 range of bins B the rate is R = Σ_B w / N and the sum of the squared
@@ -204,7 +226,7 @@ bin/fmc [--runs FOLDER] [--store NAME] [--exe PATH] COMMAND ...
 | `list` | one row per run |
 | `summary RUN [--from-events]` | the numbers of the Run page; `--from-events`: computed again from the event file |
 | `compare RUN RUN ... [--nsites K] [--low KEV] [--high KEV] [--from-events]` | the numbers of the Compare page, the first run as reference |
-| `figure KIND [RUN ...] [--format png\|pdf\|csv] [--bin KEV] [--out FILE \| --stdout]` | a figure: `spectrum`, `r2`, `z`, `positions`, `weights`, `c2`, `geometry`, `comparison`, `comparison_r2`, `comparison_z`, `comparison_map` |
+| `figure KIND [RUN ...] [--format png\|pdf\|csv] [--bin KEV] [--out FILE \| --stdout]` | a figure: `spectrum`, `r2`, `z`, `positions`, `weights`, `c2`, `geometry`, `comparison`, `comparison_r2`, `comparison_z`, `comparison_map`; `attenuation` (gammas) and `cross_sections` (neutrons) with `--material NAME` (default: the first, xenon) and `--unit cm\|g` (1/cm or cm²/g) |
 | `cat RUN FILE` | a file of the run folder, to standard output |
 | `delete RUN [RUN ...]` | removes finished runs with their folders; nothing is removed if one of them is not finished |
 | `stop RUN` | ends the unfinished jobs (local: the process; HTCondor: `condor_rm`); jobs that are done are kept and merged |
@@ -314,6 +336,8 @@ Test `step5d_dashboard` (`tests/check_dashboard.py`), 36 checks:
 | request without token, wrong token, no token set | refused (403) |
 | run page against `fmc summary`; figures against `fmc figure` (PNG and CSV, byte for byte) | equal |
 | stored results against `analysis/fmc.py` on the event file | equal |
+| cross-section figures (CSV, every material, gammas and neutrons) against `fmc.read_physics` on the event file | identical values; total = sum of the processes; cm²/g = value / density |
+| run without stored cross-sections | page says so; figure refused with a message |
 | Compare from summary files against Compare from event files, four selections | equal to 1e-9 (rate, error, c², ratio, pull, α, spectra) |
 | settings file with another run folder | new run goes there (`second:000001`) and is listed; comparison between two stores works |
 | no settings file | default store only |

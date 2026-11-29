@@ -82,10 +82,15 @@ rate R of this run and selection: the ratio of the numbers of primaries that giv
 Per kernel call: α divided by the mean number of kernel calls per primary.
 {% if results.classes_not_shown %} Numbers of sites without their own row: {{ results.classes_not_shown|join(', ') }}.{% endif %}</p>
 
-<h2>Figures</h2>
+<h2 id="figures">Figures</h2>
+<p class="tabs" id="tabs">
+  <button type="button" data-tab="results" class="on">Results of the run</button>
+  {% for key, kind, title in physics %}<button type="button" data-tab="{{ key }}">{{ title }}</button>{% endfor %}
+</p>
+<section data-tab="results">
 <p class="bar"><span>Bins of the spectrum:</span>
-  {% for width in widths %}{% if width == bin %}<b>{{ width }} keV</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=width) }}#figures">{{ width }} keV</a>{% endif %}{% endfor %}</p>
-<div class="figures" id="figures">
+  {% for width in widths %}{% if width == bin %}<b>{{ width }} keV</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=width, unit=unit) }}#figures">{{ width }} keV</a>{% endif %}{% endfor %}</p>
+<div class="figures">
 {% for kind, title in figures %}
 <figure class="{{ 'wide' if kind == 'weights' }}">
   <figcaption>{{ title }}
@@ -95,6 +100,35 @@ Per kernel call: α divided by the mean number of kernel calls per primary.
 </figure>
 {% endfor %}
 </div>
+</section>
+{% for key, kind, title in physics %}
+{% set stored = results.physics[key] if results.physics else none %}
+<section data-tab="{{ key }}" hidden>
+{% if not stored %}
+<p class="note">Not stored for this run: the run was made before the application wrote the cross-sections of Geant4 into the event file.</p>
+{% else %}
+<p class="bar"><span>Unit:</span>
+  {% for value, text in [('cm', '1/cm'), ('g', 'cm²/g')] %}{% if value == unit %}<b>{{ text }}</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=bin, unit=value) }}#{{ key }}">{{ text }}</a>{% endif %}{% endfor %}
+  {% if stored.materials|length > 1 %}<span>Other materials of the geometry:</span>
+  {% for material in stored.materials[1:] %}<label class="choice"><input type="checkbox" data-material="{{ key }}-{{ loop.index }}"> {{ material }}</label>{% endfor %}{% endif %}</p>
+<div class="figures">
+{% for material in stored.materials %}
+<figure{% if not loop.first %} data-material="{{ key }}-{{ loop.index0 }}" hidden{% endif %}>
+  <figcaption>{{ material }}
+    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf', material=material, unit=unit) }}">PDF</a>
+    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv', material=material, unit=unit) }}">CSV</a></figcaption>
+  <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png', material=material, unit=unit) }}" alt="{{ title }}, {{ material }}">
+</figure>
+{% endfor %}
+</div>
+<p class="hint">{% if key == 'gamma' %}Attenuation coefficients{% else %}Macroscopic cross-sections{% endif %} as Geant4 uses them in the tracking of this run
+(physics list and materials of the run), stored in the event file at {{ stored.energies }} energies; the total is the sum of the processes.
+Lines join the stored values: {% if key == 'gamma' %}absorption edges{% else %}narrow resonances{% endif %} between two grid energies are not resolved.
+{% if key == 'neutron' %}Values at low energy carry small statistical noise from the thermal averaging of Geant4.{% endif %}
+Nothing of the kernel of fastmc is in these numbers.</p>
+{% endif %}
+</section>
+{% endfor %}
 {% endif %}
 
 <h2>Settings</h2>

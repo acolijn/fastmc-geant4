@@ -451,6 +451,62 @@ def main():
                     for kind in ("spectrum", "positions", "weights", "c2"))
             and client.get("/figure/geometry.png?preset=cryostat-outervessel").status_code == 200)
 
+        # 8. cross-sections of Geant4 stored with the run: tabs of the run page
+        listed = stored["results"].get("physics") or {}
+        tables = fmc.read_physics(folder / "events.h5")
+        html = client.get(f"/run/{first_id}").get_data(as_text=True)
+        results["run page: tabs with the cross-sections of Geant4, xenon first"] = bool(
+            listed.get("gamma") and listed.get("neutron")
+            and listed["gamma"]["materials"][0] == "LXe" and listed["neutron"]["materials"][0] == "LXe"
+            and set(listed["gamma"]["processes"]) == {"phot", "compt", "conv", "Rayl"}
+            and "hadElastic" in listed["neutron"]["processes"]
+            and all(text in html for text in ('data-tab="gamma"', 'data-tab="neutron"', "Gamma attenuation",
+                                              "Neutron cross-sections", "attenuation.png", "cross_sections.png")))
+        same, total, per_gram = True, True, True
+        for kind, particle in (("attenuation", "gamma"), ("cross_sections", "neutron")):
+            table = tables[particle]
+            for material in listed[particle]["materials"]:
+                query = f"?material={material}"
+                rows = list(csv.DictReader(io.StringIO(
+                    client.get(f"/figure/{first_id}/{kind}.csv{query}").get_data(as_text=True))))
+                grams = list(csv.DictReader(io.StringIO(
+                    client.get(f"/figure/{first_id}/{kind}.csv{query}&unit=g").get_data(as_text=True))))
+                entry = table["materials"][material]
+                same &= np.array_equal([float(row["energy_MeV"]) for row in rows], table["energy"])
+                summed = np.zeros(len(rows))
+                for process, values in entry["curves"].items():
+                    if not np.any(values > 0):
+                        same &= process not in rows[0]
+                        continue
+                    same &= np.array_equal([float(row[process]) for row in rows], values)
+                    summed += values
+                total &= np.allclose([float(row["total"]) for row in rows], summed, rtol=1e-12, atol=0)
+                per_gram &= np.allclose([float(row["total"]) for row in grams], summed / entry["density"],
+                                        rtol=1e-12, atol=0)
+        results["cross-section figures: the values of the event file, unchanged"] = bool(same)
+        results["cross-section figures: total = sum of the processes; cm2/g = value / density"] = bool(
+            total and per_gram)
+        results["cross-section figures equal fmc figure; unknown material and unit refused"] = (
+            all(client.get(f"/figure/{first_id}/{kind}.{fmt}?material=LXe").get_data()
+                == fmc_bytes(runs, "figure", kind, number, "--format", fmt, "--stdout", "--material", "LXe")
+                for kind in ("attenuation", "cross_sections") for fmt in ("png", "csv"))
+            and client.get(f"/figure/{first_id}/attenuation.pdf").status_code == 200
+            and client.get(f"/figure/{first_id}/attenuation.png?material=nothing").status_code == 400
+            and "error" in fmc_json(runs, "figure", "attenuation", number, "--unit", "barn", "--stdout"))
+        # A run of an earlier version: summary file and results without the tables.
+        old_folder = runs / copy["identity"]["number"]
+        with np.load(old_folder / "summary.npz") as handle:
+            kept = {key: handle[key] for key in handle.files if not key.startswith("physics|")}
+        np.savez_compressed(old_folder / "summary.npz", **kept)
+        document = json.loads((old_folder / "run.json").read_text())
+        document["results"].pop("physics")
+        (old_folder / "run.json").write_text(json.dumps(document))
+        html = client.get(f"/run/{copy['identity']['id']}").get_data(as_text=True)
+        results["run without stored cross-sections: page says so, figure refused"] = (
+            html.count("Not stored for this run") == 2
+            and client.get(f"/figure/{copy['identity']['id']}/attenuation.png").status_code == 400
+            and client.get(f"/figure/{copy['identity']['id']}/spectrum.png").status_code == 200)
+
         # delete from the run page
         results["delete of a run"] = (
             client.post(f"/run/{copy['identity']['id']}/delete").status_code == 302

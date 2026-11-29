@@ -154,3 +154,31 @@ document.querySelectorAll("button[data-confirm]").forEach(function (button) {
     window.location = "/new?store=" + encodeURIComponent(store.value);
   });
 })();
+
+// ---- Run: tabs of the figures (results, cross-sections of Geant4) and materials shown
+(function () {
+  const tabs = document.getElementById("tabs");
+  if (!tabs) return;
+  const sections = document.querySelectorAll("section[data-tab]");
+  const show = function (name) {
+    tabs.querySelectorAll("button").forEach((button) => button.classList.toggle("on", button.dataset.tab === name));
+    sections.forEach((section) => { section.hidden = section.dataset.tab !== name; });
+  };
+  tabs.querySelectorAll("button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      show(button.dataset.tab);
+      history.replaceState(null, "", "#" + button.dataset.tab);
+    });
+  });
+  const named = window.location.hash.slice(1);
+  if (Array.from(sections).some((section) => section.dataset.tab === named)) {
+    show(named);
+    window.addEventListener("load", () => tabs.scrollIntoView());
+  }
+  document.querySelectorAll("input[data-material]").forEach(function (box) {
+    const figure = document.querySelector('figure[data-material="' + box.dataset.material + '"]');
+    const adapt = () => { figure.hidden = !box.checked; };
+    box.addEventListener("change", adapt);
+    adapt();
+  });
+})();

@@ -857,6 +857,14 @@ class Store:
         except (KeyError, TypeError, ValueError):
             fiducial = None
         results, arrays = summarise(run, int(form.get("threads", 1)), fiducial)
+        # Cross-sections of Geant4: the same in every job file, taken from the first one.
+        fmc, _, _ = _modules()
+        document = self.read(number)
+        first = next(self.folder(number) / job["events"] for job in document["execution"]["jobs"]
+                     if job["state"] == "done")
+        listed, stored = physics_arrays(fmc.read_physics(first))
+        results["physics"] = listed
+        arrays.update(stored)
         if write:
             folder = self.folder(number)
             temporary = folder / f".summary.{os.getpid()}.npz"
@@ -1006,6 +1014,7 @@ def summarise(run, threads=1, fiducial=None):
                             (fiducial = radius and height in cm), else over the events.
       weight_edges[k, :], weight_counts[k, :]   log10 of weight, p1, p2, p3, p4 (weight_names)
       c2_primaries[k], c2[c, k]             c^2 from the first primaries (must be flat)
+    Store.summarise adds the cross-sections of Geant4 stored with the run (physics_arrays).
     """
     import numpy as np
     from scipy import sparse
@@ -1100,6 +1109,73 @@ def summarise(run, threads=1, fiducial=None):
                   weight_names=np.array(names), weight_edges=weight_edges, weight_counts=weight_counts,
                   c2_primaries=c2_primaries, c2=c2)
     return clean(results), arrays
+
+
+VACUUM = 1e-10   # g/cm3: a material below this density is a vacuum, not shown with cross-sections
+
+
+def _xenon_first(names):
+    return sorted(names, key=lambda name: ("xe" not in name.lower(), name.lower()))
+
+
+def physics_arrays(tables):
+    """The cross-sections of Geant4 of a run (fmc.read_physics) as arrays of the summary file.
+
+    Returns (listed, arrays). listed, for the results block: per particle the materials
+    (xenon first) and the processes that have a value; None for an event file without the
+    tables. Arrays, with p = gamma or neutron:
+      physics|p|energy               grid energies in MeV
+      physics|p|<material>|density   g/cm3
+      physics|p|<material>|<process> 1/cm at the grid energies, as Geant4 uses them
+    Processes that are zero at every energy, and materials below VACUUM g/cm3, are left out.
+    """
+    import numpy as np
+
+    if not tables:
+        return None, {}
+    listed, arrays = {}, {}
+    for particle, table in tables.items():
+        materials = {}
+        for name, entry in table["materials"].items():
+            curves = {process: np.asarray(values, dtype=float) for process, values in entry["curves"].items()
+                      if np.any(np.asarray(values) > 0)}
+            if curves and float(entry["density"]) >= VACUUM:
+                materials[name] = (float(entry["density"]), curves)
+        if not materials:
+            continue
+        arrays[f"physics|{particle}|energy"] = np.asarray(table["energy"], dtype=float)
+        processes = []
+        for name in _xenon_first(materials):
+            density, curves = materials[name]
+            arrays[f"physics|{particle}|{name}|density"] = np.array(density)
+            for process, values in curves.items():
+                arrays[f"physics|{particle}|{name}|{process}"] = values
+                if process not in processes:
+                    processes.append(process)
+        listed[particle] = dict(materials=_xenon_first(materials), processes=processes,
+                                energies=len(table["energy"]))
+    return listed or None, arrays
+
+
+def physics_table(arrays, particle):
+    """The table of a particle from the arrays of a summary file (see physics_arrays):
+    {"energy": MeV, "materials": {name: {"density": g/cm3, "curves": {process: 1/cm}}}},
+    or None when the summary file has none."""
+    prefix = f"physics|{particle}|"
+    if prefix + "energy" not in arrays:
+        return None
+    materials = {}
+    for key, values in arrays.items():
+        if not key.startswith(prefix) or key == prefix + "energy":
+            continue
+        name, item = key[len(prefix):].rsplit("|", 1)
+        entry = materials.setdefault(name, dict(density=None, curves={}))
+        if item == "density":
+            entry["density"] = float(values)
+        else:
+            entry["curves"][item] = values
+    return dict(energy=arrays[prefix + "energy"],
+                materials={name: materials[name] for name in _xenon_first(materials)})
 
 
 def load_summary(folder):

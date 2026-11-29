@@ -18,7 +18,9 @@ RUN_KINDS = ("spectrum", "r2", "z", "positions", "c2", "weights")
 SIZE = (7.0, 4.2)        # all figures of a run, in inches; the weights are one row of five
 WIDE = (15.0, 3.2)
 COMPARISONS = ("comparison", "comparison_r2", "comparison_z", "comparison_map")
-KINDS = RUN_KINDS + ("geometry",) + COMPARISONS
+PHYSICS = {"attenuation": "gamma", "cross_sections": "neutron"}   # figure kind -> particle
+UNITS = {"cm": "1/cm", "g": "cm2/g"}
+KINDS = RUN_KINDS + tuple(PHYSICS) + ("geometry",) + COMPARISONS
 FORMATS = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
 COLOURS = ["#1f1f1f", "#2b6ca3", "#c97a12", "#2e8b57", "#b3261e", "#6b4fa0", "#8c6d31", "#3a9aa8",
            "#c2478f"]
@@ -343,6 +345,64 @@ def compare_map(runs, nsites):
     sites = "all numbers of sites" if not nsites else _label(nsites)
     figure.suptitle(f"first site, {sites}; weight of the kernel event, 1 for plain Geant4", fontsize=9)
     return figure, pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+PROCESS_NAMES = {"phot": "photoelectric (phot)", "compt": "Compton (compt)", "conv": "pair production (conv)",
+                 "Rayl": "Rayleigh (Rayl)", "hadElastic": "elastic (hadElastic)",
+                 "neutronInelastic": "inelastic (neutronInelastic)", "nCapture": "capture (nCapture)",
+                 "nFission": "fission (nFission)"}
+
+
+def physics(document, arrays, particle, material=None, unit="cm"):
+    """Cross-sections of Geant4 for one material of the run: one curve per process and their
+    sum, against energy. The values are those stored with the run (group physics of the event
+    file), at the grid energies; nothing is computed here but the sum and, for unit "g",
+    the division by the density."""
+    import fmcstore
+
+    if unit not in UNITS:
+        raise fmcstore.FmcError(f"unknown unit {unit!r} (known: {', '.join(UNITS)})")
+    table = fmcstore.physics_table(arrays, particle)
+    if table is None:
+        raise fmcstore.FmcError(f"run {document['identity']['id']}: cross-sections of Geant4 are not stored "
+                                f"for this run")
+    material = material or next(iter(table["materials"]))
+    if material not in table["materials"]:
+        raise fmcstore.FmcError(f"run {document['identity']['id']} has no material {material!r} "
+                                f"(known: {', '.join(table['materials'])})")
+    entry = table["materials"][material]
+    scale = 1.0 / entry["density"] if unit == "g" else 1.0
+    energy = table["energy"]
+    frame = pd.DataFrame({"energy_MeV": energy})
+    total = np.zeros(len(energy))
+    figure, axis = plt.subplots(figsize=SIZE)
+    for index, (process, values) in enumerate(entry["curves"].items()):
+        values = values * scale
+        total += values
+        frame[process] = values
+        axis.plot(energy, np.where(values > 0, values, np.nan), lw=1.1,
+                  color=COLOURS[(index + 1) % len(COLOURS)], label=PROCESS_NAMES.get(process, process))
+    frame["total"] = total
+    axis.plot(energy, np.where(total > 0, total, np.nan), lw=1.6, color=COLOURS[0], label="total (sum)")
+    form = document["settings"]["form"]
+    if form.get("particle") == particle and form.get("spectrum", "single energy") == "single energy":
+        source = float(form["energy_MeV"])
+        axis.axvline(source, color="#888888", lw=0.9, ls="--", label=f"source, {source:g} MeV")
+    axis.set_xscale("log")
+    axis.set_yscale("log")
+    axis.set_xlim(energy[0], energy[-1])
+    top = float(total.max())
+    axis.set_ylim(top * 1e-7, top * 3)
+    axis.set_xlabel(f"{particle} energy (MeV)")
+    quantity = "attenuation coefficient" if particle == "gamma" else "macroscopic cross-section"
+    axis.set_ylabel(f"{quantity} ({'cm$^2$/g' if unit == 'g' else '1/cm'})")
+    # The electromagnetic physics is a setting of the run; the hadron physics is fixed in the application.
+    physics_list = f", electromagnetic physics {form['em']}" if particle == "gamma" and form.get("em") else ""
+    axis.set_title(f"{_title(document)}:  {material}, {entry['density']:.4g} g/cm$^3${physics_list}", fontsize=9)
+    axis.grid(True, which="major", color="#dddddd", lw=0.5)
+    axis.legend(fontsize=8)
+    figure.tight_layout()
+    return figure, frame
 
 
 def _title(document):

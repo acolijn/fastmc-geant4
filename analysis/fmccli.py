@@ -13,6 +13,7 @@
     summary RUN [--from-events]   the numbers of the Run page
     compare RUN RUN ... [--nsites K] [--low KEV] [--high KEV] [--from-events]
     figure  KIND [RUN ...] [--format png|pdf|csv] [--out FILE | --stdout]
+            KIND attenuation (gammas), cross_sections (neutrons): [--material NAME] [--unit cm|g]
     cat     RUN FILE              a file of the run folder, to standard output
     delete  RUN [RUN ...]         remove finished runs
     stop    RUN                   end the unfinished jobs of a run
@@ -34,6 +35,7 @@ The program does not depend on the dashboard, so it can be called over ssh.
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -101,13 +103,21 @@ def _figure(store, args):
     # Figures of a run are kept in its folder and made again when the summary, or the
     # program that draws them, is newer.
     width = args.bin if args.kind == "spectrum" else None
-    kept = folder / "figures" / f"{args.kind}{f'-{width}keV' if width else ''}.{args.format}"
+    name = f"{args.kind}{f'-{width}keV' if width else ''}"
+    if args.kind in fmcfig.PHYSICS:
+        name += f"-{re.sub(r'[^A-Za-z0-9_.-]', '_', args.material or 'first')}-{args.unit}"
+    kept = folder / "figures" / f"{name}.{args.format}"
     summary = folder / "summary.npz"
     if (kept.exists() and summary.exists() and kept.stat().st_mtime >= summary.stat().st_mtime
             and kept.stat().st_mtime >= Path(fmcfig.__file__).stat().st_mtime):
         return kept.read_bytes(), kept
-    options = dict(width=width) if width else {}
-    data = fmcfig.render(*fmcfig.RUN_FIGURES[args.kind](*fmcstore.load_summary(folder), **options), args.format)
+    if args.kind in fmcfig.PHYSICS:
+        data = fmcfig.render(*fmcfig.physics(*fmcstore.load_summary(folder), fmcfig.PHYSICS[args.kind],
+                                             args.material, args.unit), args.format)
+    else:
+        options = dict(width=width) if width else {}
+        data = fmcfig.render(*fmcfig.RUN_FIGURES[args.kind](*fmcstore.load_summary(folder), **options),
+                             args.format)
     kept.parent.mkdir(exist_ok=True)
     temporary = kept.with_name(f".{kept.name}.{os.getpid()}.tmp")
     temporary.write_bytes(data)
@@ -158,6 +168,8 @@ def main(argv=None):
             sub.add_argument("--out")
             sub.add_argument("--stdout", action="store_true")
             sub.add_argument("--config")
+            sub.add_argument("--material", help="attenuation, cross_sections: material (default: the first)")
+            sub.add_argument("--unit", default="cm", help="attenuation, cross_sections: cm (1/cm) or g (cm2/g)")
         sub.add_argument("runs", nargs="*")
         sub.add_argument("--nsites", type=int)
         sub.add_argument("--low", type=float)
