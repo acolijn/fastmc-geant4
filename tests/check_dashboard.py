@@ -281,10 +281,10 @@ def main():
                   "2": fmc.score(run, run.select(nsites=2))}
         results["numbers equal analysis/fmc.py on the event file"] = (
             again == stored["results"] and all(
-                stored["results"]["selections"][key][name] == direct[key][name]
+                close(stored["results"]["selections"][key][name], direct[key][name])
                 for key in direct for name in ("rate", "error", "c2", "vov", "weight_efficiency", "largest_share"))
-            and headline["alpha"] == fmc.alpha(direct["all"])[0]
-            and headline["alpha_call"] == fmc.alpha(direct["all"])[0] / 2.0)
+            and close(headline["alpha"], fmc.alpha(direct["all"])[0])
+            and close(headline["alpha_call"], fmc.alpha(direct["all"])[0] / 2.0))
         print(f"run {first_id}: {headline['rate']:.4e} ± {headline['error']:.1e} events per primary, "
               f"acceleration factor {headline['alpha']:.0f} per primary, {headline['alpha_call']:.0f} per kernel call, "
               f"{stored['results']['cpu_per_primary_s']:.2e} s per primary")

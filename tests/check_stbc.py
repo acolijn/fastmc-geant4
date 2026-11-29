@@ -133,6 +133,20 @@ def main():
         results["merged results equal analysis/fmc.py on the files together"] = (
             together.primaries == 60000 and abs(stored["rate"] - by_hand["rate"]) <= 1e-12 * by_hand["rate"]
             and abs(stored["error"] - by_hand["error"]) <= 1e-9 * by_hand["error"])
+        # The summary is made file by file: same numbers as from all files loaded together,
+        # also the variance of the variance, c^2 against the number of primaries and the pair sums.
+        whole = fmcstore.summarise(together, 1, (57.0, 134.0))
+        with np.load(folder / "summary.npz") as handle:
+            kept = {key: handle[key] for key in handle.files}
+        results["summary made file by file equals the summary of all files together"] = bool(
+            # A bin holds weights of very different size: the order of the sum shows at 1e-16 of the largest.
+            all(np.allclose(kept[key], value, rtol=1e-9, equal_nan=True,
+                            atol=1e-12 * float(np.nanmax(np.abs(np.asarray(value, dtype=float)), initial=0.0)))
+                for key, value in whole[1].items() if key != "weight_names")
+            and all(abs(merged["results"]["selections"][key][name] - numbers[name]) <= 1e-9 * abs(numbers[name])
+                    for key, numbers in whole[0]["selections"].items()
+                    for name in ("rate", "error", "c2", "vov", "weight_efficiency", "largest_share", "alpha")
+                    if numbers[name]))
         one = fmc_json(runs, "submit", "--config", "-", "--wait", stdin=json.dumps(dict(form, seed=99)))
         a, b = one["results"]["selections"]["all"], merged["results"]["selections"]["all"]
         pull = (a["rate"] - b["rate"]) / np.hypot(a["error"], b["error"])

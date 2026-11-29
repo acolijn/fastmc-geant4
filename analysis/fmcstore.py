@@ -902,21 +902,33 @@ class Store:
         """Make the summary of a run from its event files; returns the results block."""
         import numpy as np
 
-        run = self.events(number)
-        form = self.read(number)["settings"]["form"]
+        fmc, _, _ = _modules()
+        document = self.read(number)
+        form = document["settings"]["form"]
+        paths = [self.folder(number) / job["events"] for job in document["execution"]["jobs"]
+                 if job["state"] == "done"]
+        if not paths:
+            raise FmcError(f"run {document['identity']['id']} has no finished job")
+        missing = [str(path) for path in paths if not path.exists()]
+        if missing:
+            raise FmcError(f"event file missing: {', '.join(missing)}")
         # Position bins from the fiducial volume of the form (a centred cylinder), so that
         # runs with the same fiducial volume have the same bins and can be divided.
         try:
             fiducial = (float(form["fv_radius"]), float(form["fv_height"]))
         except (KeyError, TypeError, ValueError):
             fiducial = None
-        results, arrays = summarise(run, int(form.get("threads", 1)), fiducial)
+        # One job file at a time: the memory needed is that of one file, whatever the run.
+        total, position = None, None
+        for path in paths:
+            part = fmc.load([path])
+            if position is None:
+                position = position_edges(part, fiducial)
+            total = combine(total, partial(part, *position))
+            del part
+        results, arrays = finish(total, int(form.get("threads", 1)))
         # Cross-sections of Geant4: the same in every job file, taken from the first one.
-        fmc, _, _ = _modules()
-        document = self.read(number)
-        first = next(self.folder(number) / job["events"] for job in document["execution"]["jobs"]
-                     if job["state"] == "done")
-        listed, stored = physics_arrays(fmc.read_physics(first))
+        listed, stored = physics_arrays(fmc.read_physics(paths[0]))
         results["physics"] = listed
         arrays.update(stored)
         if write:
@@ -1035,7 +1047,7 @@ def _version_in_log(log):
 
 
 # --------------------------------------------------------------------------- summary
-def selection_numbers(fmc, run, mask, calls_per_primary):
+def selection_numbers(fmc, run, mask, calls_per_primary):   # kept for studies; the summary uses _numbers
     """Numbers of one selection: analysis/fmc.py score, acceleration factor per primary and
     per kernel call."""
     numbers = fmc.score(run, mask)
@@ -1045,6 +1057,222 @@ def selection_numbers(fmc, run, mask, calls_per_primary):
     if calls_per_primary > 0:
         numbers.update(alpha_call=value / calls_per_primary, alpha_call_error=error / calls_per_primary)
     return numbers
+
+
+POINTS = 10                 # points of c^2 against the number of primaries
+WEIGHT_NAMES = ["weight", "p1", "p2", "p3", "p4"]
+WEIGHT_FINE = (-60.0, 20.0, 1600)   # log10 of a weight: range and bins of the sums per job file
+WEIGHT_BINS = 60            # bins of the weight histograms of the summary
+
+
+def position_edges(run, fiducial=None):
+    """Edges of the r^2 and z bins (40 each): over the fiducial cylinder (radius and height in
+    cm), else over the events of this run."""
+    import numpy as np
+
+    events = run.events
+    if fiducial:
+        return np.linspace(0.0, fiducial[0] ** 2, 41), np.linspace(-fiducial[1] / 2, fiducial[1] / 2, 41)
+    if len(events):
+        low, high = float(events.z.min()), float(events.z.max())
+        return (np.linspace(0.0, float(events.r2.max()) * 1.0001 + 1e-9, 41),
+                np.linspace(low - 1e-6, high + 1e-6, 41))
+    return np.linspace(0, 1, 41), np.linspace(0, 1, 41)
+
+
+def partial(run, r2_edges, z_edges):
+    """The sums of one part of a run (an fmc.Run, usually one job file) from which the summary
+    is made. Every item adds up over parts with different primaries, so a run of any size
+    is summarised file by file (combine, finish) without holding all events in memory.
+
+    Per selection k (0 all events, k > 0 that number of sites, -k of UP_TO 1 to k sites):
+    histograms, pair sums and position maps as in the summary file, and of the per-primary
+    scores x the count, the sums of x, x^2, x^3, x^4, the largest x, the number of events and
+    the sums of the weights and squared weights; for c^2 against the number of primaries the
+    sums over the first tenths of the primaries of every file.
+    """
+    import numpy as np
+    from scipy import sparse
+
+    events, meta = run.events, run.meta
+    edges = np.array(EDGES)
+    bins = len(edges) - 1
+    fine_edges = np.arange(0.0, FINE_MAX + 1.0)
+    result = dict(
+        primaries=int(run.primaries), events=len(events), mode=meta[0].get("mode"),
+        kernel_calls=float(sum(m.get("kernel_calls", 0.0) for m in meta)),
+        wall=float(sum(m.get("wall_seconds", 0.0) for m in meta)),
+        r2_edges=r2_edges, z_edges=z_edges, selections={},
+        weights=np.zeros((len(WEIGHT_NAMES), WEIGHT_FINE[2])))
+    # Shares of the primaries of every file for c^2 against the number of primaries.
+    counts = np.array([m["primaries"] for m in meta], dtype=np.int64)
+    result["c2_n"] = np.array([float(sum(count * k // POINTS for count in counts)) for k in range(1, POINTS + 1)])
+    if not len(events):
+        return result
+    sites = events.nsites.values
+    weight = events.weight.values
+    edep = events.edep.values
+    primary_index = np.unique(events.primary.values, return_inverse=True)[1]
+    rows = int(primary_index.max()) + 1
+    column = np.clip(np.searchsorted(edges, edep, side="right") - 1, 0, bins - 1)
+    # A site on the surface of the fiducial volume belongs to the outer bin.
+    r2 = np.clip(events.r2.values, r2_edges[0], np.nextafter(r2_edges[-1], 0))
+    z = np.clip(events.z.values, z_edges[0], np.nextafter(z_edges[-1], 0))
+    ids = events.primary.values
+    file_index, number = ids >> 40, ids & ((1 << 40) - 1)
+    share = np.full(len(events), POINTS, dtype=np.int64)   # first tenth in which the primary of the event is
+    for k in range(POINTS, 0, -1):
+        share[number < counts[file_index] * k // POINTS] = k - 1
+    present = sorted(int(k) for k in np.unique(sites))
+    for k in [0] + present + [-u for u in UP_TO]:
+        mask = np.ones(len(events), dtype=bool) if k == 0 else (sites == k if k > 0 else (sites >= 1) & (sites <= -k))
+        w = weight[mask]
+        entry = dict(
+            spectrum_w=np.histogram(edep[mask], bins=edges, weights=w)[0],
+            spectrum_w2=np.histogram(edep[mask], bins=edges, weights=w**2)[0],
+            fine_w=np.histogram(edep[mask], bins=fine_edges, weights=w)[0],
+            fine_w2=np.histogram(edep[mask], bins=fine_edges, weights=w**2)[0],
+            positions=np.histogram2d(r2[mask], z[mask], bins=[r2_edges, z_edges], weights=w)[0],
+            positions2=np.histogram2d(r2[mask], z[mask], bins=[r2_edges, z_edges], weights=w**2)[0])
+        scores = sparse.coo_matrix((w, (primary_index[mask], column[mask])), shape=(rows, bins)).tocsr()
+        entry["pair"] = (scores.T @ scores).toarray()
+        x = np.bincount(primary_index[mask], weights=w, minlength=rows)
+        hit = np.bincount(primary_index[mask], minlength=rows) > 0
+        x = x[hit]
+        entry["moments"] = np.array([len(x), x.sum(), (x**2).sum(), (x**3).sum(), (x**4).sum(),
+                                     len(w), w.sum(), (w**2).sum()])
+        entry["largest"] = float(x.max()) if len(x) else 0.0
+        # Sums of x and x^2 over the primaries of the first k tenths of every file.
+        first = np.full(rows, POINTS, dtype=np.int64)
+        first[primary_index[mask]] = share[mask]
+        first = first[hit]
+        s1 = np.bincount(first, weights=x, minlength=POINTS + 1)[:POINTS]
+        s2 = np.bincount(first, weights=x**2, minlength=POINTS + 1)[:POINTS]
+        entry["c2_s1"], entry["c2_s2"] = np.cumsum(s1), np.cumsum(s2)
+        result["selections"][k] = entry
+    low, high, fine = WEIGHT_FINE
+    for index, name in enumerate(WEIGHT_NAMES):
+        values = events[name].values
+        values = np.clip(np.log10(values[values > 0]), low, np.nextafter(high, low))
+        result["weights"][index] = np.histogram(values, bins=fine, range=(low, high))[0]
+    return result
+
+
+def combine(total, part):
+    """Add the sums of a part of a run (partial) to those of the parts before it."""
+    if total is None:
+        return part
+    for key in ("primaries", "events", "kernel_calls", "wall", "weights", "c2_n"):
+        total[key] = total[key] + part[key]
+    for k, entry in part["selections"].items():
+        kept = total["selections"].get(k)
+        if kept is None:
+            total["selections"][k] = entry
+            continue
+        for key, value in entry.items():
+            kept[key] = max(kept[key], value) if key == "largest" else kept[key] + value
+    return total
+
+
+def _numbers(fmc, n, entry, calls_per_primary):
+    """Numbers of one selection from its sums; the same quantities as fmc.score of the
+    whole run, the acceleration factor per primary and per kernel call."""
+    import numpy as np
+
+    count, s1, s2, s3, s4, events, w1, w2 = (entry["moments"] if entry is not None else np.zeros(8))
+    numbers = {"primaries": n, "events": int(events), "primaries_with_event": int(count)}
+    if count == 0:
+        numbers.update(rate=0.0, error=0.0, c2=np.inf, c2_error=np.inf, vov=np.inf, weight_efficiency=0.0,
+                       largest_share=0.0, fraction=0.0, alpha=0.0, alpha_error=0.0)
+    else:
+        rate = s1 / n
+        variance = (s2 / n - rate**2) / n
+        c2 = n * variance / rate**2
+        # Variance of the variance, primaries without an event included.
+        m2 = s2 - n * rate**2
+        m4 = s4 - 4 * rate * s3 + 6 * rate**2 * s2 - 3 * n * rate**4
+        vov = m4 / m2**2 - 1.0 / n
+        numbers.update(rate=rate, error=np.sqrt(max(variance, 0.0)), c2=c2, c2_error=c2 * np.sqrt(max(vov, 0.0)),
+                       vov=vov, fraction=count / n, weight_efficiency=w1**2 / (events * w2),
+                       largest_share=entry["largest"] / s1)
+        numbers["alpha"], numbers["alpha_error"] = fmc.alpha(numbers)
+    numbers.update(alpha_call=None, alpha_call_error=None)
+    if calls_per_primary > 0:
+        numbers.update(alpha_call=numbers["alpha"] / calls_per_primary,
+                       alpha_call_error=numbers["alpha_error"] / calls_per_primary)
+    return numbers
+
+
+def _weight_histogram(counts):
+    """WEIGHT_BINS bins over the filled part of the fine histogram of log10 of a weight."""
+    import numpy as np
+
+    low, high, fine = WEIGHT_FINE
+    edges = np.linspace(low, high, fine + 1)
+    if not counts.sum():
+        return np.linspace(0.0, 1.0, WEIGHT_BINS + 1), np.zeros(WEIGHT_BINS)
+    # The lowest 0.01 % of the entries do not set the range (a few events have a weight of
+    # almost zero); they are counted in the first bin.
+    counts = counts.copy()
+    lowest = int(np.searchsorted(np.cumsum(counts), 1e-4 * counts.sum(), side="right"))
+    counts[lowest] += counts[:lowest].sum()
+    counts[:lowest] = 0
+    filled = np.nonzero(counts)[0]
+    group = -(-(int(filled[-1]) - int(filled[0]) + 1) // WEIGHT_BINS)   # fine bins per bin, rounded up
+    centre = (int(filled[0]) + int(filled[-1]) + 1) // 2
+    start = min(max(centre - group * WEIGHT_BINS // 2, 0), fine - group * WEIGHT_BINS)
+    chosen = counts[start:start + group * WEIGHT_BINS].reshape(WEIGHT_BINS, group).sum(axis=1)
+    return edges[start:start + group * WEIGHT_BINS + 1:group], chosen
+
+
+def finish(total, threads=1):
+    """Results block and arrays of the summary file from the sums of a run (partial, combine)."""
+    import numpy as np
+
+    fmc, _, _ = _modules()
+    n = total["primaries"]
+    calls_per_primary = total["kernel_calls"] / n if n else 0.0
+    present = sorted(k for k in total["selections"] if k > 0)
+    # Classes: all (0), every number of sites present (up to MAX_CLASSES), and the combined
+    # selections 1 to k sites (-k), which a kernel run of classes 1..k and a plain run share.
+    classes = [0] + present[:MAX_CLASSES] + ([-k for k in UP_TO] if present else [])
+    edges = np.array(EDGES)
+    bins = len(edges) - 1
+    shape = dict(spectrum_w=(bins,), spectrum_w2=(bins,), fine_w=(FINE_MAX,), fine_w2=(FINE_MAX,),
+                 pair=(bins, bins), positions=(40, 40), positions2=(40, 40))
+    stacked = {key: np.zeros((len(classes), *size)) for key, size in shape.items()}
+    c2 = np.full((len(classes), POINTS), np.nan)
+    selections = {}
+    for c, k in enumerate(classes):
+        entry = total["selections"].get(k)
+        selections["all" if k == 0 else str(k)] = _numbers(fmc, n, entry, calls_per_primary)
+        if entry is None:
+            continue
+        for key in shape:
+            stacked[key][c] = entry[key]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            c2[c] = np.where(entry["c2_s1"] > 0, total["c2_n"] * entry["c2_s2"] / entry["c2_s1"] ** 2 - 1.0, np.nan)
+    weight_edges = np.zeros((len(WEIGHT_NAMES), WEIGHT_BINS + 1))
+    weight_counts = np.zeros((len(WEIGHT_NAMES), WEIGHT_BINS))
+    for index in range(len(WEIGHT_NAMES)):
+        weight_edges[index], weight_counts[index] = _weight_histogram(total["weights"][index])
+    wall = total["wall"]
+    results = dict(
+        mode=total["mode"], primaries=n, events=total["events"], kernel_calls=total["kernel_calls"],
+        kernel_calls_per_primary=calls_per_primary, wall_seconds=wall, threads=threads,
+        # CPU time per primary of the event loop (initialisation excluded): wall time of the
+        # run as the application measured it, times the number of threads.
+        cpu_per_primary_s=wall * threads / n if n else None,
+        classes=classes[1:], classes_not_shown=present[MAX_CLASSES:],
+        selections=selections)
+    arrays = dict(schema=SCHEMA, edges=edges, classes=np.array(classes), primaries=n,
+                  spectrum_w=stacked["spectrum_w"], spectrum_w2=stacked["spectrum_w2"], pair=stacked["pair"],
+                  fine_edges=np.arange(0.0, FINE_MAX + 1.0), fine_w=stacked["fine_w"], fine_w2=stacked["fine_w2"],
+                  r2_edges=total["r2_edges"], z_edges=total["z_edges"], positions=stacked["positions"][0],
+                  positions_c=stacked["positions"], positions_c2=stacked["positions2"],
+                  weight_names=np.array(WEIGHT_NAMES), weight_edges=weight_edges, weight_counts=weight_counts,
+                  c2_primaries=total["c2_n"], c2=c2)
+    return clean(results), arrays
 
 
 def summarise(run, threads=1, fiducial=None):
@@ -1070,101 +1298,7 @@ def summarise(run, threads=1, fiducial=None):
       c2_primaries[k], c2[c, k]             c^2 from the first primaries (must be flat)
     Store.summarise adds the cross-sections of Geant4 stored with the run (physics_arrays).
     """
-    import numpy as np
-    from scipy import sparse
-
-    fmc, _, _ = _modules()
-    events, n = run.events, run.primaries
-    meta = run.meta
-    kernel_calls = float(sum(m.get("kernel_calls", 0.0) for m in meta))
-    wall = float(sum(m.get("wall_seconds", 0.0) for m in meta))
-    calls_per_primary = kernel_calls / n if n else 0.0
-    present = sorted(int(k) for k in events.nsites.unique())
-    # Classes: all (0), every number of sites present (up to MAX_CLASSES), and the combined
-    # selections 1 to k sites (-k), which a kernel run of classes 1..k and a plain run share.
-    classes = [0] + present[:MAX_CLASSES] + ([-k for k in UP_TO] if present else [])
-
-    edges = np.array(EDGES)
-    bins = len(edges) - 1
-    spectrum_w = np.zeros((len(classes), bins))
-    spectrum_w2 = np.zeros_like(spectrum_w)
-    fine_edges = np.arange(0.0, FINE_MAX + 1.0)
-    fine_w = np.zeros((len(classes), FINE_MAX))
-    fine_w2 = np.zeros_like(fine_w)
-    pair = np.zeros((len(classes), bins, bins))
-    points = 10
-    c2 = np.full((len(classes), points), np.nan)
-    c2_primaries = np.zeros(points)
-    selections = {}
-    primary_index = np.unique(events.primary.values, return_inverse=True)[1] if len(events) else None
-    for c, k in enumerate(classes):
-        mask = run.select(nsites=sites_of(k)) if k else np.ones(len(events), dtype=bool)
-        selections["all" if k == 0 else str(k)] = selection_numbers(fmc, run, mask, calls_per_primary)
-        if not mask.any():
-            continue
-        selected = events[mask]
-        weights = selected.weight.values
-        spectrum_w[c] = np.histogram(selected.edep.values, bins=edges, weights=weights)[0]
-        spectrum_w2[c] = np.histogram(selected.edep.values, bins=edges, weights=weights**2)[0]
-        fine_w[c] = np.histogram(selected.edep.values, bins=fine_edges, weights=weights)[0]
-        fine_w2[c] = np.histogram(selected.edep.values, bins=fine_edges, weights=weights**2)[0]
-        column = np.clip(np.searchsorted(edges, selected.edep.values, side="right") - 1, 0, bins - 1)
-        scores = sparse.coo_matrix((weights, (primary_index[mask], column)),
-                                   shape=(primary_index.max() + 1, bins)).tocsr()
-        pair[c] = (scores.T @ scores).toarray()
-        cumulative = fmc.cumulative_c2(run, mask, points)
-        c2_primaries = np.array([row[0] for row in cumulative], dtype=float)
-        c2[c] = [row[1] if np.isfinite(row[1]) else np.nan for row in cumulative]
-
-    # Positions of the first site, and the weight factors.
-    if fiducial:
-        r2_edges = np.linspace(0.0, fiducial[0] ** 2, 41)
-        z_edges = np.linspace(-fiducial[1] / 2, fiducial[1] / 2, 41)
-    elif len(events):
-        r2_edges = np.linspace(0.0, float(events.r2.max()) * 1.0001 + 1e-9, 41)
-        low, high = float(events.z.min()), float(events.z.max())
-        z_edges = np.linspace(low - 1e-6, high + 1e-6, 41)
-    else:
-        r2_edges, z_edges = np.linspace(0, 1, 41), np.linspace(0, 1, 41)
-    positions_c = np.zeros((len(classes), 40, 40))
-    positions_c2 = np.zeros_like(positions_c)
-    for c, k in enumerate(classes):
-        chosen = events[run.select(nsites=sites_of(k))] if k else events
-        if len(chosen):
-            # A site on the surface of the fiducial volume belongs to the outer bin.
-            r2 = np.clip(chosen.r2.values, r2_edges[0], np.nextafter(r2_edges[-1], 0))
-            z = np.clip(chosen.z.values, z_edges[0], np.nextafter(z_edges[-1], 0))
-            for target, weights in ((positions_c, chosen.weight.values), (positions_c2, chosen.weight.values**2)):
-                target[c] = np.histogram2d(r2, z, bins=[r2_edges, z_edges], weights=weights)[0]
-    positions = positions_c[0]
-    names = ["weight", "p1", "p2", "p3", "p4"]
-    weight_edges = np.zeros((len(names), 61))
-    weight_counts = np.zeros((len(names), 60))
-    for index, name in enumerate(names):
-        values = events[name].values if len(events) else np.array([])
-        values = np.log10(values[values > 0])
-        low, high = (float(values.min()), float(values.max())) if len(values) else (0.0, 1.0)
-        if high - low < 1e-6:
-            low, high = low - 0.5, high + 0.5
-        weight_edges[index] = np.linspace(low, high, 61)
-        weight_counts[index] = np.histogram(values, bins=weight_edges[index])[0]
-
-    results = dict(
-        mode=meta[0].get("mode"), primaries=n, events=len(events), kernel_calls=kernel_calls,
-        kernel_calls_per_primary=calls_per_primary, wall_seconds=wall, threads=threads,
-        # CPU time per primary of the event loop (initialisation excluded): wall time of the
-        # run as the application measured it, times the number of threads.
-        cpu_per_primary_s=wall * threads / n if n else None,
-        classes=classes[1:], classes_not_shown=present[MAX_CLASSES:],
-        selections=selections)
-    arrays = dict(schema=SCHEMA, edges=edges, classes=np.array(classes), primaries=n,
-                  spectrum_w=spectrum_w, spectrum_w2=spectrum_w2, pair=pair,
-                  fine_edges=fine_edges, fine_w=fine_w, fine_w2=fine_w2,
-                  r2_edges=r2_edges, z_edges=z_edges, positions=positions,
-                  positions_c=positions_c, positions_c2=positions_c2,
-                  weight_names=np.array(names), weight_edges=weight_edges, weight_counts=weight_counts,
-                  c2_primaries=c2_primaries, c2=c2)
-    return clean(results), arrays
+    return finish(partial(run, *position_edges(run, fiducial)), threads)
 
 
 VACUUM = 1e-10   # g/cm3: a material below this density is a vacuum, not shown with cross-sections
