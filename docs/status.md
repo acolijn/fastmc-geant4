@@ -15,7 +15,7 @@
 | 5e | Runs on the STBC cluster from the same dashboard: jobs per seed, merge, HTCondor, store over ssh | code done and tested with stand-ins; installation and first jobs on STBC open |
 | 5c | Electrons and positrons of the forced interactions followed by Geant4 (switchable) | done |
 | 6 | Scatters in passive materials | done |
-| 7 | Neutrons | open |
+| 7 | Neutrons | built and tested lightly ([Neutrons](neutrons.md)); validation with large plain Geant4 samples open |
 | 8 | Importance splitting and combined mode | open |
 | 9 | Large detector preset and an independent geometry | open |
 | 10 | Multithreading checks, documentation, release | open |

@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 from flask import (Flask, Response, abort, jsonify, make_response, redirect, render_template,
-                   request, url_for)
+                   request, send_from_directory, url_for)
 
 import stores
 from stores import StoreError
@@ -336,6 +336,22 @@ def create_app(token=None):
             raise StoreError(f"store {store!r}: only the software of a store on another machine is updated here")
         clients[store].update(start=True, tests=bool(request.form.get("tests")))
         return redirect(url_for("setup_page", check=1))
+
+    # ------------------------------------------------------------------ documentation
+    @app.route("/docs/", defaults=dict(name=""))
+    @app.route("/docs/<path:name>")
+    def documentation(name):
+        """The documentation of fastmc: the web site built by MkDocs from docs/ (folder site/).
+        start_dashboard.sh builds it when a page of docs/ is newer."""
+        site = Path(__file__).resolve().parents[1] / "site"
+        if not (site / "index.html").exists():
+            raise StoreError("the documentation is not built: run `mkdocs build` in the folder of fastmc "
+                             "(start_dashboard.sh does it at the start)")
+        if name == "" or name.endswith("/") or (site / name).is_dir():
+            if name and not name.endswith("/"):
+                return redirect(url_for("documentation", name=name + "/"))
+            name += "index.html"
+        return send_from_directory(site, name)
 
     # ------------------------------------------------------------------ JSON
     @app.route("/api/runs")

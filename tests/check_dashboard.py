@@ -230,6 +230,12 @@ def main():
         results[f"{len(routes)} pages and routes answer"] = not failed
         if failed:
             print("routes with an error:", failed)
+        site = ROOT / "site" / "index.html"
+        results["link to the documentation; pages of the built site are served"] = (
+            'href="/docs/"' in client.get("/").get_data(as_text=True)
+            and client.get("/docs/").status_code == (200 if site.exists() else 400)
+            and client.get("/docs/webapp").status_code in ((302, 308) if site.exists() else (400,))
+            and client.get("/docs/../webapp/dashboard.py").status_code in (400, 404))
         results["errors are reported, not raised"] = (
             client.get("/run/local:999999").status_code == 400
             and client.get("/api/run/nowhere:000001").status_code == 400

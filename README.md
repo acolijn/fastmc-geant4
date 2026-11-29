@@ -12,8 +12,9 @@ to arbitrary detector geometries, to scatters in passive materials and to neutro
 transport kernel with recoil window and several interactions, scatters in
 passive materials, shell binding and Doppler broadening, electron tracking,
 output as HDF5, ROOT or CSV, a plain Geant4 reference mode, an analysis module
-and a dashboard for runs (program `fmc`). 14 automated tests. Neutrons, importance splitting and
-the XLZD-like geometry are not built yet. Documentation: `docs/` (MkDocs).
+and a dashboard for runs (program `fmc`), on a laptop and on an HTCondor cluster. Neutrons are
+built and tested lightly, not yet validated with large samples. 21 automated tests. Importance
+splitting and the XLZD-like geometry are not built yet. Documentation: `docs/` (MkDocs).
 
 ## Quick start
 

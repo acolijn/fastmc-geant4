@@ -19,6 +19,10 @@ webapp/start_dashboard.sh          # port 8050; other port: webapp/start_dashboa
 webapp/stop_dashboard.sh           # stops the dashboard on port 8050, so the port is free
 ```
 
+The link "Documentation" in the dashboard opens these pages. They are the web
+site that MkDocs builds from `docs/` (folder `site/`); `start_dashboard.sh`
+builds it again when a page of `docs/` is newer.
+
 `stop_dashboard.sh` stops only a process that runs the dashboard; runs that
 were started go on. A summary file made before 29 November 2026 has no 1 keV
 histogram and no maps per selection: `bin/fmc summarise RUN` makes it again
@@ -298,7 +302,7 @@ Installation there: [Installation](installation.md#on-the-stbc-cluster).
 
 ## Validation (step 5d)
 
-Test `step5d_dashboard` (`tests/check_dashboard.py`), 33 checks:
+Test `step5d_dashboard` (`tests/check_dashboard.py`), 36 checks:
 
 | Check | Result |
 | --- | --- |
@@ -319,6 +323,9 @@ Test `step5d_dashboard` (`tests/check_dashboard.py`), 33 checks:
 | settings that do not go together (eight cases) | refused |
 | form of a run document of an earlier version | same macro |
 | neutron run in the preset cryostat started from the form | finishes, is listed, run page and figures answer |
+| run without any event | run page answers |
+| spectrum drawn in bins of 1, 5, 10, 50 keV | bins of one width; summed rate equal to that of the run |
+| link to the documentation | pages of the built site are served |
 
 ## Validation (step 5e)
 

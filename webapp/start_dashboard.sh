@@ -9,6 +9,14 @@
 set -euo pipefail
 DIR=$(cd "$(dirname "$0")" && pwd)
 PORT=${1:-${FASTMC_PORT:-8050}}
+# Documentation (link in the dashboard): built again when a page of docs/ is newer than the site.
+ROOT=$(dirname "$DIR")
+if command -v mkdocs >/dev/null 2>&1; then
+  if [ ! -f "$ROOT/site/index.html" ] || [ -n "$(find "$ROOT/docs" "$ROOT/mkdocs.yml" -newer "$ROOT/site/index.html" -print -quit)" ]; then
+    echo "building the documentation ..."
+    (cd "$ROOT" && mkdocs build -q) || echo "documentation not built (mkdocs failed); the dashboard starts without it"
+  fi
+fi
 export FASTMC_TOKEN=${FASTMC_TOKEN:-$(python -c 'import secrets; print(secrets.token_urlsafe(24))')}
 echo "fastmc dashboard: http://127.0.0.1:${PORT}/?token=${FASTMC_TOKEN}"
 exec python "$DIR/dashboard.py" --port "$PORT"
