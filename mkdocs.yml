@@ -32,6 +32,7 @@ nav:
   - Dashboard and fmc: webapp.md
   - Study, large fiducial volume: geant4_comparison.md
   - Physics:
+      - Overview: physics_overview.md
       - Gamma physics: physics_gamma.md
       - Neutron physics: physics_neutron.md
   - Development:

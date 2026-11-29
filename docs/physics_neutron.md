@@ -5,12 +5,14 @@ For neutrons it has none: cross-sections and final states are taken from the
 Geant4 physics list of the application, so that the kernel and plain Geant4
 use the same neutron physics by construction. This page describes that
 physics, what matters of it for a liquid xenon detector, and what is left out.
-How the kernel uses it is on the page [Neutrons](neutrons.md).
+How the kernel uses it is on the page [Neutrons](neutrons.md); the overview
+of the chapter is on [Physics overview](physics_overview.md).
 
-Numbers marked "typical" are rounded values from evaluated nuclear data, given
-for orientation. Numbers marked "measured" come from the tests of this
-repository. A figure of the cross-sections as Geant4 gives them is still to be
-made (see "Open points").
+All curves and numbers on this page are Geant4 values (physics list
+`Shielding`, high-precision neutron models with G4NDL below 20 MeV), read from
+the `physics` group of a run output file, unless marked otherwise. Numbers
+marked "measured" come from the tests of this repository. Script:
+`docs/scripts/physics_figures.py`.
 
 ## Why neutrons are a background
 
@@ -23,37 +25,178 @@ make something else, so the background is the small remainder, and its
 estimate needs the rate of single scatters and of the events that are
 rejected.
 
-Sources are (α,n) reactions and spontaneous fission of U-238 in the detector
-materials, with energies up to about 10 MeV, and neutrons made by muons.
+## Sources
 
-## Processes
+Neutrons in the detector materials come from two reactions on the uranium and
+thorium chains:
 
-| Process | What happens in xenon | Seen as |
-| --- | --- | --- |
-| Elastic scattering | the nucleus recoils, the neutron goes on with slightly less energy | nuclear recoil |
-| Inelastic scattering | the nucleus is left in an excited state and emits gammas; a recoil as well | nuclear recoil plus electronic energy at or near the same place |
-| Capture | the neutron is absorbed; a gamma cascade of several MeV in total | electronic energy, often far from the capture point |
-| (n,2n), (n,p), (n,α) | thresholds of several MeV; small for the sources above | further neutrons or light ions |
+- **Spontaneous fission of U-238.** The spectrum is close to a Watt spectrum,
 
-Process fractions in liquid xenon at 1 MeV, typical: elastic about 0.75,
-inelastic about 0.25, capture below 0.01. In the test of step 7 the events
-with exactly one interaction in a large fiducial volume have the fractions
-0.726, 0.244 and 0.030 (plain Geant4; kernel 0.722, 0.252, 0.026). Capture is
-higher there than its share of the cross-section because a capture ends the
-neutron, while after a scatter the neutron must still leave without a second
-interaction.
+  $$
+  \frac{dN}{dE} \propto e^{-E/a}\,\sinh\sqrt{bE},
+  $$
+
+  with $a$ = 0.648 MeV and $b$ = 6.81 /MeV for U-238 (mean energy 1.69 MeV,
+  computed from these parameters). About two neutrons per fission, emitted
+  together with several gammas.
+- **(α,n) reactions.** The alphas of the chains react with light nuclei of
+  the material (F in PTFE, C, O, Al, B in glass). Yield and spectrum depend on
+  the material, with energies up to about 10 MeV; they are computed with
+  dedicated codes (SOURCES-4A, NeuCBOT) and given to fastmc as a spectrum file
+  ([Sources](sources.md)).
+
+Muon-induced neutrons have energies up to GeV and are outside the scope of
+this page.
+
+![Recoil limits and fission spectrum](img/physics_neutron_kinematics.png)
+
+*Left: largest recoil energy for neutrons on various nuclei; grey band:
+recoils of a dark matter search. Right: Watt spectrum of U-238 spontaneous
+fission (formula above, not a Geant4 value).*
+
+## Cross-sections
+
+The macroscopic cross-section $\Sigma$ (1/cm) and the mean free path follow
+from the cross-sections per atom as for gammas:
+
+$$
+\Sigma = \sum_{\text{isotopes } j} n_j\,\sigma_j(E),\qquad
+\lambda = \frac{1}{\Sigma},\qquad
+P_{\text{none}} = e^{-\int \Sigma\,dl}.
+$$
+
+The difference with gammas is that $\sigma_j$ depends on the isotope, not only
+on the element, and that it has resonances.
+
+![Neutron cross-sections of natural xenon](img/physics_neutron_xs_xe.png)
+
+*Cross-sections per atom of natural xenon. Top: 1 meV to 20 MeV; dotted: the
+1/v law through the thermal capture cross-section. Bottom: 10 keV to 20 MeV.
+The curve is drawn through the grid points (100 per decade): narrow
+resonances are not fully resolved.*
+
+Per atom of natural xenon (Geant4):
+
+| Energy | elastic (b) | inelastic (b) | capture (b) | mean free path in LXe, 3.0 g/cm³ (cm) |
+| --- | --- | --- | --- | --- |
+| 0.0253 eV (thermal) | 4.7 | 0 | 24.9 | 2.5 |
+| 1 keV | 7.0 | 0 | 1.4 | 8.7 |
+| 100 keV | 5.5 | 0.20 | 0.12 | 12.5 |
+| 1 MeV | 5.5 | 1.11 | 0.023 | 10.9 |
+| 2 MeV | 4.4 | 1.74 | 0.016 | 11.8 |
+| 5 MeV | 2.0 | 2.48 | 0.003 | 16.1 |
+| 10 MeV | 2.4 | 2.26 | 0.0007 | 15.5 |
+| 14 MeV | 2.7 | 2.14 | 0.0007 | 15.1 |
+
+At the real density of 2.86 g/cm³ the mean free path is 5 % longer. Between
+about 3.5 and 8 MeV inelastic scattering is more likely than elastic
+scattering.
+
+The regions of the curve:
+
+- **Thermal and epithermal (below 1 eV).** Elastic scattering is nearly
+  constant, close to the potential-scattering value $4\pi R^2$ with
+  $R \approx 1.35\,A^{1/3}$ fm ≈ 6.9 fm, which gives 6.0 b. Capture follows
+  the $1/v$ law: the probability of the neutron being near the nucleus is
+  proportional to the time it spends there.
+- **Resolved resonances (10 eV to about 20 keV).** The compound nucleus
+  formed by the neutron has discrete levels. Near a level at $E_r$ the
+  capture cross-section of one isotope has the Breit–Wigner form
+
+  $$
+  \sigma_{\gamma}(E) = \pi \bar\lambda^2\, g\, \frac{\Gamma_n \Gamma_\gamma}
+  {(E - E_r)^2 + \Gamma^2/4},
+  $$
+
+  with $\bar\lambda$ the reduced wavelength of the neutron in the
+  centre-of-mass frame, $g$ a spin factor, and $\Gamma_n$, $\Gamma_\gamma$,
+  $\Gamma$ the neutron, gamma and total widths. The elastic cross-section has
+  the same resonances, with interference against potential scattering.
+- **Unresolved and continuum region (above about 20 keV).** Resonances overlap
+  and the cross-sections become smooth. Inelastic scattering starts at the
+  first excited level (39.6 keV in Xe-129, threshold $E_x(A+1)/A$ = 39.9 keV).
+- **Above a few MeV** elastic scattering becomes strongly forward-peaked
+  (diffraction on the nucleus) and inelastic scattering to many levels takes
+  a large share.
+
+The thermal motion of the target nuclei is included (Doppler broadening of
+the resonances at the temperature of the material, 165 K for liquid xenon in
+the example geometry, $kT$ = 14 meV).
+
+### Other materials
+
+![Mean free path of neutrons](img/physics_neutron_mfp.png)
+
+*Mean free path of neutrons in the materials of the example geometries.*
+
+| Energy | liquid xenon | PTFE | titanium | stainless steel | water |
+| --- | --- | --- | --- | --- | --- |
+| thermal | 2.5 | 3.2 | 1.7 | 0.87 | 0.47 |
+| 100 keV | 12.5 | 0.72 | 1.8 | 1.7 | 1.0 |
+| 1 MeV | 10.9 | 4.2 | 6.2 | 4.3 | 1.8 |
+| 2 MeV | 11.8 | 4.4 | 4.7 | 3.3 | 4.1 |
+| 10 MeV | 15.5 | 8.1 | 6.5 | 3.8 | 9.4 |
+
+(cm.) Water has the shortest path at all energies below a few MeV because of
+hydrogen (20 b at 1 eV). Titanium, steel and PTFE show strong resonance
+structure from 1 keV to 1 MeV.
 
 ## Elastic scattering and the recoil energy
 
-For a nucleus of mass number $A$ and a scattering angle $\theta^*$ in the
-centre-of-mass frame, the recoil energy is
+**Kinematics.** Take a neutron of mass 1 and energy $E_n$ on a nucleus of mass
+$A$ at rest (masses in neutron masses). In the centre-of-mass frame both
+particles keep their speed and only turn, by the angle $\theta^*$. Back in the
+lab frame the recoil energy of the nucleus and the energy of the neutron are
 
 $$
-E_R = E_n\,\frac{2A}{(1+A)^2}\,(1-\cos\theta^*),
-\qquad E_R^{max} = \frac{4A}{(1+A)^2}\,E_n .
+E_R = E_n\,\frac{2A}{(1+A)^2}\,(1-\cos\theta^*),\qquad
+E_n' = E_n\,\frac{A^2 + 2A\cos\theta^* + 1}{(1+A)^2},
 $$
 
-| Nucleus | $E_R^{max}/E_n$ | Mean logarithmic energy loss per collision $\xi$ | Collisions from 2 MeV to 10 keV |
+so that $E_R + E_n' = E_n$. The largest recoil, at $\theta^* = 180^\circ$, and
+the smallest neutron energy after the scatter are
+
+$$
+E_R^{\max} = \frac{4A}{(1+A)^2}\,E_n,\qquad
+E_n'^{\min} = \alpha E_n,\quad \alpha = \left(\frac{A-1}{A+1}\right)^2 .
+$$
+
+The scattering angle of the neutron in the lab follows from
+$\tan\theta_{\text{lab}} = \sin\theta^* / (\cos\theta^* + 1/A)$; for xenon
+$\theta_{\text{lab}} \approx \theta^*$.
+
+**Recoil spectrum.** $E_R$ is linear in $\cos\theta^*$, so the recoil spectrum
+has the shape of the angular distribution in the centre-of-mass frame. The
+evaluated data give that distribution as a Legendre series,
+
+$$
+\frac{d\sigma}{d\Omega^*} = \frac{\sigma_{\text{el}}}{4\pi}
+\sum_{l} (2l+1)\, a_l(E_n)\, P_l(\cos\theta^*),\qquad a_0 = 1,
+$$
+
+and therefore
+
+$$
+\frac{d\sigma}{dE_R} = \frac{\sigma_{\text{el}}}{E_R^{\max}}
+\sum_l (2l+1)\, a_l(E_n)\, P_l\!\left(1 - \frac{2E_R}{E_R^{\max}}\right).
+$$
+
+Isotropic scattering ($a_l = 0$ for $l \geq 1$) gives a flat spectrum from 0
+to $E_R^{\max}$. For xenon this holds below about 100 keV. At MeV energies the
+forward peak of diffraction ($a_1, a_2, \dots > 0$) pushes the recoils towards
+small energies: the mean recoil is well below $E_R^{\max}/2$.
+
+**Moderation.** The mean logarithmic energy loss per collision (for isotropic
+scattering in the centre-of-mass frame) is
+
+$$
+\xi = \left\langle \ln\frac{E_n}{E_n'} \right\rangle
+= 1 + \frac{\alpha \ln\alpha}{1-\alpha} \approx \frac{2}{A + 2/3},
+$$
+
+and the number of collisions to go from $E_0$ to $E$ is $\ln(E_0/E)/\xi$.
+
+| Nucleus | $E_R^{max}/E_n$ | $\xi$ | Collisions from 2 MeV to 10 keV |
 | --- | --- | --- | --- |
 | H | 1.00 | 1.00 | 5 |
 | C | 0.28 | 0.158 | 34 |
@@ -62,9 +205,6 @@ $$
 | Ti | 0.080 | 0.041 | 130 |
 | Fe | 0.069 | 0.035 | 150 |
 | Xe | 0.030 | 0.015 | 350 |
-
-($\xi \approx 2/(A + 2/3)$ for heavy nuclei; the number of collisions is
-$\ln(E_0/E)/\xi$, for isotropic scattering in the centre-of-mass frame.)
 
 Consequences:
 
@@ -81,43 +221,14 @@ Consequences:
   `/fastmc/neutron/minEnergy` (10 keV by default). The neutron is still
   followed by Geant4, because its capture gives gammas.
 
-At MeV energies elastic scattering on xenon is not isotropic: forward angles
-dominate (diffraction on the nucleus), so small recoils are favoured and the
-mean recoil is well below half the maximum. The angular distributions come
-from the evaluated data, per isotope.
-
-## Cross-section and mean free path
-
-Measured with the kernel and with plain Geant4 (test `step7_neutron`, liquid
-xenon of 3.0 g/cm³ as in the paper geometry):
-
-| Neutron energy | Macroscopic cross-section | Mean free path | Per atom |
-| --- | --- | --- | --- |
-| 1 MeV | 0.0913 /cm | 11.0 cm | 6.6 b |
-| 5 MeV | 0.0618 /cm | 16.2 cm | 4.5 b |
-
-At the real density of 2.86 g/cm³ the mean free path is 5 % longer. For
-comparison, a 1 MeV gamma has an attenuation length of about 6 cm in liquid
-xenon and a 2.6 MeV gamma of about 9 cm.
-
-Consequences for the method:
-
-- The fiducial volume is only a few mean free paths from the wall. The
-  transport weight $p_1$ is much less extreme than for gammas, and the gain of
-  the kernel is expected to be smaller. It has not been measured yet.
-- Several scatters in the detector are common. The ratio of single to multiple
-  scatters is used in experiments to measure the neutron background, so the
-  classes with 2 and 3 interactions matter as much as the single scatters.
-
-In the keV to 100 keV range the cross-sections of the xenon isotopes have
-many resonances. They change the path of slowed-down neutrons and the capture
-rate, not the recoils of interest.
+The recoil spectra and angular distributions that Geant4 samples for xenon
+will be shown here as a figure (open point below).
 
 ## Inelastic scattering
 
-The nucleus is left in an excited state. The neutron loses the excitation
-energy on top of the recoil, and the state decays by gamma emission or
-internal conversion.
+The nucleus is left in an excited state of energy $E_x$. The threshold is
+$E_x (A+1)/A$; the neutron loses $E_x$ on top of the recoil, and the state
+decays by gamma emission or internal conversion.
 
 | Isotope | Abundance | Lowest levels |
 | --- | --- | --- |
@@ -132,6 +243,10 @@ internal conversion.
   or a deposit outside the fiducial volume.
 - The two isomers decay days later. In the simulation their decay is outside
   the time window of the event.
+- Inelastic scatters in the materials around the xenon (Ti, Fe, F) also emit
+  gammas, which can reach the xenon and veto the event. In the kernel this
+  needs `/fastmc/companions true` (measured: 15 to 20 % of the single-scatter
+  rate at 10 MeV in the cryostat geometry).
 
 In the kernel the gammas and electrons of an inelastic scatter are handed to
 Geant4 as real particles. Their deposits become sites in the fiducial volume
@@ -140,15 +255,20 @@ carried by nuclei (`edep_nr`), so that pure nuclear recoils can be selected.
 
 ## Capture
 
-Typical thermal capture cross-sections: natural xenon about 24 b, dominated
+Thermal capture cross-section of natural xenon in Geant4: 24.9 b, dominated
 by Xe-131 (about 85 b) and Xe-129 (about 21 b); Xe-124 is large (about 165 b)
-but rare; Xe-136 is small (about 0.26 b). At MeV energies capture is of the
-order of millibarns. A neutron is therefore captured in xenon only after it
-has been slowed down elsewhere, or it is captured in the materials around it:
-on hydrogen (one gamma of 2.22 MeV), titanium, iron, or a loaded veto.
+but rare; Xe-136 is small (about 0.26 b) (isotope values typical, from
+evaluated data). At MeV energies capture is a few tens of mb and less. A
+neutron is therefore captured in xenon only after it has been slowed down
+elsewhere, or it is captured in the materials around it: on hydrogen (one
+gamma of 2.22 MeV), titanium, iron, or a loaded veto.
 
-- The capture gammas, several MeV in total, are the signal of a neutron veto,
-  and a background in the electronic-recoil range.
+The capture releases the neutron separation energy of the new nucleus as a
+gamma cascade: 9.3 MeV for capture on Xe-129, 8.9 MeV on Xe-131, 4.0 MeV on
+Xe-136.
+
+- The capture gammas are the signal of a neutron veto, and a background in
+  the electronic-recoil range.
 - Capture makes radioactive xenon isotopes: Xe-125, Xe-127, Xe-133, Xe-135,
   and Xe-137 (half-life 3.8 min, beta decay with 4.2 MeV), which is a
   background for the search for neutrinoless double beta decay of Xe-136.
@@ -156,6 +276,13 @@ on hydrogen (one gamma of 2.22 MeV), titanium, iron, or a loaded veto.
 
 A capture ends the chain of forced interactions: it can only be the last
 interaction of a kernel event.
+
+Measured (test of step 7, events with exactly one interaction in a large
+fiducial volume): elastic 0.726, inelastic 0.244, capture 0.030 (plain
+Geant4; kernel 0.722, 0.252, 0.026), against cross-section shares at 1 MeV of
+0.83, 0.17 and 0.003. Inelastic and capture are higher than their share because the
+event ends there, or the gammas stay near, while after an elastic scatter the
+neutron must still leave without a second interaction.
 
 ## Neutrons that come back
 
@@ -168,7 +295,21 @@ leaves the xenon; a return gives a further site or a veto.
 Measured (test of step 7, small sample, geometry `shielded`, 2 MeV neutrons
 from the steel, one forced interaction): with the outgoing neutron followed,
 the rate is 0.58 of that with the straight-line weight. About four neutrons in
-ten come back. There is no plain Geant4 reference for this number yet.
+ten come back.
+
+## Comparison with gammas
+
+| | Gammas, 1.3 MeV | Neutrons, 1 to 10 MeV |
+| --- | --- | --- |
+| Mean free path in LXe | 6.8 cm | 11 to 16 cm |
+| Deposit per interaction | 0 to 1118 keV (Compton), all at once (photoabsorption) | 0 to 30–300 keV (elastic) |
+| Fraction of low-energy deposits | small (0.6 % of scatters below 10 keV) | most recoils are in the search range |
+| Energy after interaction | much less | almost all (elastic) |
+| What the kernel saves | transport to a deep point and the rare low deposit | transport only |
+
+So the gain of the kernel for neutrons comes only from the transport, which
+is less extreme than for gammas, and multiple scatters are common. See
+[Neutrons](neutrons.md) for how the kernel handles them.
 
 ## Where the data come from
 
@@ -176,8 +317,6 @@ ten come back. There is no plain Geant4 reference for this number yet.
   the high-precision neutron package (`G4ParticleHP`) with the evaluated data
   library G4NDL, per isotope: cross-sections, angular distributions, and the
   energies of the outgoing particles.
-- The thermal motion of the target nuclei is included (Doppler broadening of
-  the cross-sections, at the temperature of the material).
 - The kernel sums the macroscopic cross-sections of all hadronic processes of
   the neutron for the transport weights, chooses the process in proportion to
   its cross-section, and lets the real Geant4 process make the final state at
@@ -198,11 +337,9 @@ ten come back. There is no plain Geant4 reference for this number yet.
 
 ## Open points
 
-- Figure of the cross-sections (total, elastic, inelastic, capture) of natural
-  xenon against energy, read from Geant4, to replace the typical numbers on
-  this page.
+- Figure of the xenon recoil spectra and angular distributions sampled from
+  Geant4 at 0.1 to 10 MeV (needs a sampling command; requested).
 - Validation with large plain Geant4 samples on the cluster: more energies, a
   shielded geometry, an (α,n) spectrum.
-- The acceleration factor for neutrons.
 - Capture gammas for veto studies: check the cascade model of the physics
   list (correlated gammas, total energy).

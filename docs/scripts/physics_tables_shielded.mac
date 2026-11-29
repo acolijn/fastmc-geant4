@@ -1,0 +1,13 @@
+# Geant4 cross-section tables of the materials of preset shielded, for docs/scripts/physics_figures.py.
+# Run from examples/detector: ../../build/examples/detector/detector ../../docs/scripts/physics_tables_shielded.mac
+/control/execute presets/shielded.mac
+/fastmc/active/add LXe
+/fastmc/fv/cylinder 20 20 0 0 0 cm
+/fastmc/enable false
+/fastmc/analog/enable true
+/run/numberOfThreads 1
+/run/initialize
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+/fastmc/output/file physics_tables_shielded.h5
+/run/beamOn 10

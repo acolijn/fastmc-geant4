@@ -1,11 +1,275 @@
 # Gamma physics
 
+This page first describes the interactions of gammas of 10 keV to 10 MeV in
+the materials of a liquid xenon detector, with the formulas and the numbers
+that Geant4 gives. It then describes how fastmc computes them inside the
+kernel and how that was checked. The overview of the chapter is on
+[Physics overview](physics_overview.md).
+
+All curves on this page are Geant4 values (physics list `Shielding` with the
+Livermore electromagnetic option, as in the example application), read from
+the `physics` group of a run output file, unless the caption says otherwise.
+Script: `docs/scripts/physics_figures.py`.
+
+## Interactions of gammas with matter
+
+Four processes matter between 10 keV and 10 MeV:
+
+| Process | What happens | Energy left in the material | Direction of the gamma |
+| --- | --- | --- | --- |
+| Photoabsorption | the gamma is absorbed by a bound electron, which leaves the atom | all of it (electron plus the X-rays and Auger electrons of the vacancy) | gamma ends |
+| Compton (incoherent) scattering | the gamma scatters on one electron, which recoils | the electron energy $T$, from 0 to the Compton edge | changed |
+| Rayleigh (coherent) scattering | the gamma scatters on the atom as a whole | none | changed, mostly forward |
+| Pair production | above $2m_ec^2$ = 1.022 MeV the gamma converts into an electron and a positron | $E - 2m_ec^2$ as kinetic energy; the positron annihilates into two gammas of 511 keV | gamma ends |
+
+![Mass attenuation coefficient of xenon](img/physics_gamma_attenuation_xe.png)
+
+*Mass attenuation coefficient $\mu/\rho$ of xenon per process. Lines: Geant4.
+Points: NIST XCOM. The total agrees within 0.5 % between 50 keV and 10 MeV
+(0.9976 at 1 MeV, 1.0055 at 200 keV). The Rayleigh part differs by up to
+10 % below 100 keV (different form factors), where it is a small part of the
+total.*
+
+### Attenuation
+
+A narrow beam of gammas in a material loses intensity as
+
+$$
+I(s) = I_0\, e^{-\mu s},\qquad
+\mu = \sum_{\text{processes}} \mu_i = \frac{\rho N_A}{A}\,\sigma_{\text{tot}},
+$$
+
+with $\sigma_{\text{tot}}$ the cross-section per atom and $\rho N_A/A$ the
+number of atoms per volume (for a compound, the sum over its elements). The
+probability that a gamma crosses a path through several materials without
+interaction is
+
+$$
+P_{\text{none}} = e^{-\tau},\qquad \tau = \int \mu(\vec r)\,dl ,
+$$
+
+the optical depth $\tau$. The distance to the first interaction has the
+density $\mu\, e^{-\mu s}$ with mean $\lambda = 1/\mu$, the mean free path.
+These two formulas are the core of the kernel: $e^{-\tau}$ and its
+complement are the weights $p_1$ and $p_4$, and the interaction point is
+drawn from the truncated density (see [The kernel](kernel.md)).
+
+The mass attenuation coefficient $\mu/\rho$ hardly depends on the material
+above a few hundred keV, where Compton scattering dominates: it is then
+proportional to the number of electrons per mass, $Z/A$, which is 0.41 for
+xenon, 0.46 for titanium and iron, 0.48 for PTFE and 0.56 for water. At low
+energy it depends strongly on $Z$ through photoabsorption.
+
+![Mean free path of gammas](img/physics_gamma_mfp.png)
+
+*Mean free path of gammas in the materials of the example geometries. Dotted
+lines: gamma lines of the table below.*
+
+Mean free path (cm) for common background lines, all processes:
+
+| Line | Energy (keV) | liquid xenon (3.0 g/cm³) | PTFE | titanium | stainless steel | water |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pb-212 | 238.6 | 1.25 | 4.07 | 1.87 | 0.98 | 7.76 |
+| Tl-208 | 583.2 | 3.95 | 5.80 | 2.89 | 1.60 | 11.0 |
+| Bi-214 | 609.3 | 4.09 | 5.91 | 2.95 | 1.64 | 11.3 |
+| Co-60 | 1173.2 | 6.38 | 8.07 | 4.06 | 2.27 | 15.3 |
+| Co-60 | 1332.5 | 6.85 | 8.61 | 4.33 | 2.42 | 16.4 |
+| K-40 | 1460.8 | 7.18 | 9.03 | 4.54 | 2.53 | 17.2 |
+| Bi-214 | 1764.5 | 7.83 | 9.97 | 4.98 | 2.77 | 19.0 |
+| Tl-208 | 2614.5 | 8.84 | 12.3 | 5.95 | 3.29 | 23.4 |
+
+At the real liquid xenon density of 2.86 g/cm³ the lengths are 5 % longer.
+
+### Which process happens
+
+![Process fractions in liquid xenon](img/physics_gamma_fractions_xe.png)
+
+| Energy (keV) | photoabsorption | Compton | Rayleigh | pair production |
+| --- | --- | --- | --- | --- |
+| 50 | 0.963 | 0.009 | 0.029 | 0 |
+| 100 | 0.888 | 0.054 | 0.058 | 0 |
+| 238.6 | 0.572 | 0.343 | 0.085 | 0 |
+| 500 | 0.215 | 0.730 | 0.055 | 0 |
+| 1000 | 0.075 | 0.902 | 0.023 | 0 |
+| 2614.5 | 0.021 | 0.821 | 0.005 | 0.153 |
+| 5000 | 0.009 | 0.574 | 0.001 | 0.416 |
+
+Photoabsorption dominates below about 300 keV in xenon, Compton scattering
+from 300 keV to 5 MeV, pair production above.
+
+### Photoabsorption
+
+The cross-section per atom falls steeply with energy and rises steeply with
+the atomic number, roughly
+
+$$
+\sigma_{\text{pe}} \propto \frac{Z^{n}}{E^{3.5}},\qquad n \approx 4 \text{ to } 5,
+$$
+
+with jumps at the binding energies of the shells: the K edge of xenon at
+34.56 keV and the L edges between 4.8 and 5.5 keV. About 80 % of the
+absorptions above the K edge take place on the two K electrons. The
+photoelectron gets $E - B$, with $B$ the binding energy; the vacancy is filled
+by a K X-ray of 29.5 to 34 keV (fluorescence yield about 0.89) or by Auger
+electrons. In liquid xenon a K X-ray travels about 0.4 mm before absorption,
+so the whole energy is normally one site.
+
+### Compton scattering
+
+For a free electron at rest, energy and momentum conservation give the energy
+$E'$ of the scattered gamma and the energy $T$ of the electron,
+
+$$
+\frac{E'}{E} = P = \frac{1}{1 + k(1-\cos\theta)},\qquad
+T = E - E' ,\qquad k = \frac{E}{m_ec^2}.
+$$
+
+The largest deposit is at $\theta = 180^\circ$, the Compton edge
+
+$$
+T_{\max} = E\,\frac{2k}{1+2k}
+$$
+
+(115 keV at 238.6 keV, 1118 keV at 1332.5 keV, 2382 keV at 2614.5 keV). The
+differential cross-section per electron is the Klein–Nishina formula
+
+$$
+\left(\frac{d\sigma}{d\Omega}\right)_{\text{KN}} = \frac{r_e^2}{2}\,P^2
+\left(P + \frac{1}{P} - \sin^2\theta\right),
+$$
+
+with $r_e$ = 2.818 fm the classical electron radius. Integrated over angles,
+
+$$
+\sigma_{\text{KN}} = 2\pi r_e^2 \left\{ \frac{1+k}{k^2}
+\left[\frac{2(1+k)}{1+2k} - \frac{\ln(1+2k)}{k}\right]
++ \frac{\ln(1+2k)}{2k} - \frac{1+3k}{(1+2k)^2}\right\},
+$$
+
+which goes to the Thomson value $8\pi r_e^2/3$ = 0.665 b at low energy and
+falls roughly as $\ln(2k)/k$ at high energy. At high energy the gamma
+scatters forward, and the deposit spectrum is flat at low $T$ with a rise to
+the edge:
+
+$$
+\frac{d\sigma}{dT} = 2\pi\,\frac{d\sigma}{d\Omega}\,\frac{m_ec^2}{E'^2}.
+$$
+
+**Bound electrons.** The electrons of xenon are bound. For a small momentum
+transfer the atom cannot be ionised and the scatter is suppressed. This is
+described by the incoherent scattering function $S(x, Z)$, which goes from 0
+at $x = 0$ to $Z$ at large $x$:
+
+$$
+\frac{d\sigma}{d\Omega} = \left(\frac{d\sigma}{d\Omega}\right)_{\text{KN}} S(x, Z),
+\qquad x = \frac{\sin(\theta/2)}{\lambda} = \frac{E}{hc}\sin\frac{\theta}{2},
+$$
+
+with $hc$ = 12.398 keV Å. Small angles give small deposits, so $S$ removes
+most of the smallest deposits, exactly the region of a dark matter search.
+
+![Compton angle distribution and scattering functions](img/physics_gamma_compton_angle.png)
+
+*Left: angular distribution per electron, free (dashed) and with $S(x)/Z$
+(solid). Right: incoherent scattering function $S(x)/Z$ and coherent form
+factor $[F(x)/Z]^2$ of xenon (Hubbell et al. 1975), as used by the kernel.*
+
+![Compton deposit spectra](img/physics_gamma_compton_spectrum.png)
+
+*Deposit spectra per atom of xenon. Right: the low-deposit region on a
+logarithmic scale, free Klein–Nishina (dashed) and with $S(x)$ (solid).*
+
+Fraction of Compton scatters with a deposit below $T$, with $S(x)$ and
+(in brackets) for free electrons:
+
+| Gamma energy (keV) | $T$ < 1 keV | $T$ < 10 keV | $T$ < 100 keV | $\sigma$ bound / free |
+| --- | --- | --- | --- | --- |
+| 238.6 | 6.2×10⁻³ (1.2×10⁻²) | 0.093 (0.112) | 0.818 (0.825) | 0.962 |
+| 609.3 | 1.3×10⁻³ (2.6×10⁻³) | 0.021 (0.026) | 0.233 (0.241) | 0.989 |
+| 1332.5 | 4.1×10⁻⁴ (7.9×10⁻⁴) | 6.4×10⁻³ (7.9×10⁻³) | 0.075 (0.078) | 0.996 |
+| 2614.5 | 1.5×10⁻⁴ (3.0×10⁻⁴) | 2.4×10⁻³ (3.0×10⁻³) | 0.029 (0.030) | 0.998 |
+
+Binding halves the rate of deposits below 1 keV and lowers that below 10 keV
+by about 20 %; it hardly changes the total cross-section above 500 keV.
+
+**Doppler broadening.** The bound electron also moves. At a fixed angle the
+deposit is then not one value but is smeared around the free value. In the
+impulse approximation the double-differential cross-section is
+
+$$
+\frac{d^2\sigma}{d\Omega\,dE'} \approx \left(\frac{d\sigma}{d\Omega}\right)_{\text{KN}}
+\sum_{\text{shells } i} n_i\, J_i(p_z)\,\frac{dp_z}{dE'}\;
+\Theta(E - E' - B_i),
+$$
+
+with $n_i$ the number of electrons in shell $i$, $B_i$ its binding energy,
+$J_i$ its Compton profile, and $p_z$ the projection of the electron momentum
+on the momentum transfer,
+
+$$
+p_z = -\,m_ec\;\frac{E E'(1-\cos\theta) - m_ec^2 (E - E')}
+{m_ec^2\,\sqrt{E^2 + E'^2 - 2EE'\cos\theta}} .
+$$
+
+$p_z = 0$ gives back the free Compton formula. The step function makes the
+steps in the deposit spectrum at the shell binding energies (1, 5 and 35 keV
+in xenon). Integrated over $E'$, the sum gives back $S(x)$ approximately.
+fastmc has this as an option; see "Shell binding and Doppler broadening"
+below.
+
+### Rayleigh scattering
+
+The gamma scatters on the atom as a whole, without energy transfer:
+
+$$
+\frac{d\sigma}{d\Omega} = \frac{r_e^2}{2}\,(1+\cos^2\theta)\,F(x, Z)^2 ,
+$$
+
+with the atomic form factor $F$, which goes from $Z$ at $x = 0$ to 0 at large
+$x$. At MeV energies $F$ confines the scatter to a few degrees. Rayleigh
+scattering leaves no energy; it only changes the direction and so the path
+to the fiducial volume. It is 2 % of the interactions at 1 MeV and 8 % at
+239 keV in xenon. The kernel can include it; see
+[Rayleigh scattering](rayleigh.md).
+
+### Pair production
+
+Above $2m_ec^2$ the gamma can convert in the field of a nucleus (threshold
+1.022 MeV) or of an electron (threshold $4m_ec^2$ = 2.04 MeV, a factor about
+$1/Z$ smaller). The cross-section grows with $Z^2$ and, at high energy, as
+$\ln(2k)$. The electron and positron deposit $E - 2m_ec^2$ near the point of
+conversion; the two annihilation gammas of 511 keV leave in opposite
+directions and usually make further sites or escape. In the kernel a
+conversion is treated as full absorption unless electrons are followed.
+
+## What this means for backgrounds
+
+- **Self-shielding.** A gamma from outside reaches a depth $z$ in the xenon
+  without interaction with probability $e^{-z/\lambda}$, with $\lambda$ = 7 cm
+  at 1.3 MeV. After 30 cm only 1.3 % is left, after 60 cm 0.016 %. The
+  fiducial volume is chosen deep enough that these few gammas are the
+  background, which is what makes it expensive to simulate.
+- **A background event is one low-energy Compton scatter and an escape.** The
+  gamma must reach the fiducial volume, scatter there once at a small angle
+  (deposit below about 10 keV for a dark matter search: 0.6 % of the
+  scatters at 1.3 MeV), and leave without a further interaction. Each of the
+  three steps is improbable; the kernel forces all three and keeps their
+  probabilities as weights.
+- **Photoabsorption does not give low-energy single sites** above a few
+  hundred keV: it takes the whole energy.
+- **Rayleigh scattering** changes paths only by small angles at MeV
+  energies; it matters little for the rate but can be switched on.
+- **Higher energies penetrate further.** The lines of Tl-208 (2.6 MeV) and
+  Bi-214 (1.76, 2.2 MeV) dominate the background deep in the xenon.
+
+## How fastmc computes it
+
 Inside the fiducial volume the kernel uses the physics of the Python FastMC
 code and of the paper: photoelectric absorption, and Compton scattering on
-bound electrons. This page describes what is implemented (step 1) and how it
+bound electrons. This part describes what is implemented (step 1) and how it
 was checked.
 
-## Compton scattering with the scattering function
+### Compton scattering with the scattering function
 
 The differential cross-section per atom is the Klein-Nishina cross-section
 times the incoherent scattering function $S(x, Z)$ of Hubbell et al.
@@ -37,7 +301,7 @@ $1-\cos\theta = m_e c^2\,(1/(E-T) - 1/E)$.
 Tables are built once for 1 keV to 20 MeV (50 per decade) and interpolated in
 energy. The class has no Geant4 dependence and is read-only after construction.
 
-### Angular grid
+#### Angular grid
 
 | Grid | Definition | Use |
 | --- | --- | --- |
@@ -62,7 +326,7 @@ For the selection of the paper (deposit below 250 keV, gammas of 1 to 1.5 MeV)
 the two grids agree to better than 0.1 %. For keV windows the accurate grid is
 needed. The physics formula is the same in both.
 
-### Effect of the scattering function
+#### Effect of the scattering function
 
 Probability of a deposit below $T$ with $S(x)$, relative to free
 Klein-Nishina, for xenon and gamma energies from 0.2 to 2.6 MeV:
@@ -74,7 +338,7 @@ Klein-Nishina, for xenon and gamma energies from 0.2 to 2.6 MeV:
 Not included, as in the paper: Doppler broadening, the smearing of $T$ at a
 fixed angle by the momentum of the bound electron.
 
-## Attenuation
+### Attenuation coefficients in the kernel
 
 Class `FmcGammaPhysics` gives the attenuation coefficients per material, split
 as in the Python code:
@@ -84,7 +348,8 @@ as in the Python code:
 | incoherent | Compton scattering |
 | absorption | photoelectric effect plus pair production, both treated as full absorption |
 
-Rayleigh (coherent) scattering is left out, as in the Python code.
+Rayleigh (coherent) scattering is left out by default, as in the Python code
+(option: [Rayleigh scattering](rayleigh.md)).
 
 | Source | Command | Definition |
 | --- | --- | --- |
@@ -106,7 +371,7 @@ The XCOM option therefore reproduces the Python code, including this
 interpolation effect, and is meant for comparison only. Physics results use
 the Geant4 coefficients.
 
-## Validation (step 1)
+### Validation (step 1)
 
 | Test | Check | Result |
 | --- | --- | --- |
@@ -124,7 +389,7 @@ confirms both the formula and the scattering function table.
 Run the tests with `ctest` in the build directory, or the scripts in `tests/`
 directly to see the tables.
 
-## Shell binding and Doppler broadening (study V3)
+### Shell binding and Doppler broadening (study V3)
 
 The kernel fixes the deposit by the scattering angle. In reality the electron
 is bound and moves: a shell contributes only when the deposit exceeds its
@@ -165,7 +430,7 @@ Findings:
 
 Reproduce with `studies/doppler/` (program `compton_models`, script `analyse.py`).
 
-## Shell binding and Doppler broadening in the kernel (step 5a)
+### Shell binding and Doppler broadening in the kernel (step 5a)
 
 Switch: `/fastmc/gamma/doppler true`. Default `false`: the deposit is fixed by
 the angle, exactly the method of the paper and of the Python code.
@@ -186,7 +451,7 @@ same data from the Geant4 data set G4EMLOW: shell occupancies, binding
 energies, and the Compton profiles of Biggs et al. The deposit $E - E'$
 includes the binding energy.
 
-### With a recoil window
+#### With a recoil window
 
 The deposit is no longer a function of the angle, so a deposit limit cannot be
 turned into an angle limit exactly. The kernel draws the angle in a range that
@@ -205,7 +470,7 @@ missed. In xenon only the two K-shell electrons reach such momenta.
 The price is that some kernel calls give no event: for a window of 0 to
 250 keV the widened range is 0 to 360 keV.
 
-### Validation
+#### Validation
 
 Test `step5a_doppler`. Probability of a deposit in a window for one Compton
 scatter in liquid xenon, fastmc with the option on divided by Geant4
