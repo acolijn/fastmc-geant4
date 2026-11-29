@@ -25,6 +25,8 @@ DEFAULT_BIN = 10
 MIME = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
 # Tabs of the Run page with the cross-sections of Geant4 stored with the run:
 # key of results.physics, figure kind of fmc, title of the tab.
+# Selections on the number of sites offered on the Compare page (0: all; -k: 1 to k sites together).
+SITES = [0, 1, 2, -2, 3, -3, 4]
 PHYSICS_TABS = [("gamma", "attenuation", "Gamma attenuation"),
                 ("neutron", "cross_sections", "Neutron cross-sections")]
 RUN_FIGURES = [("geometry", "Geometry, fiducial volume and source"),
@@ -68,6 +70,14 @@ LABELS = dict(
     n="Primaries", threads="Threads", seed="Random seed")
 
 
+def fmcstore_label(k):
+    """Text of a selection on the number of sites; the classes are those of the summary of fmc:
+    k sites, or 1 to -k sites together."""
+    if k < 0:
+        return "1 or 2 sites" if k == -2 else f"1 to {-k} sites"
+    return f"{k} site{'s' if k > 1 else ''}"
+
+
 def create_app(token=None):
     app = Flask(__name__)
     app.config["TOKEN"] = token if token is not None else os.environ.get("FASTMC_TOKEN", "")
@@ -76,6 +86,8 @@ def create_app(token=None):
         return lambda value, digits=3: text(value, digits) if isinstance(value, (int, float)) else "–"
     app.jinja_env.filters["sci"] = number(lambda value, digits: f"{value:.{digits}e}")
     app.jinja_env.filters["fix"] = lambda value, digits=1: number(lambda v, d: f"{v:,.{d}f}")(value, digits)
+    app.jinja_env.filters["sites"] = lambda key: ("all events" if key in ("all", 0, None) else
+                                                 fmcstore_label(int(key)))
     app.jinja_env.filters["size"] = lambda value: (f"{value / 1e6:.2f} MB" if value >= 1e5
                                                    else f"{value / 1e3:.1f} kB")
 
@@ -295,7 +307,8 @@ def create_app(token=None):
         if len(runs) >= 2:
             result = comparison(runs, chosen)
         return render_template("compare.html", page="compare", finished=finished, runs=runs,
-                               chosen=chosen, result=result, errors=errors, widths=BIN_WIDTHS)
+                               chosen=chosen, result=result, errors=errors, widths=BIN_WIDTHS,
+                               sites=SITES)
 
     @app.route("/setup", methods=["GET", "POST"])
     def setup_page():

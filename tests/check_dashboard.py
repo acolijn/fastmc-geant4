@@ -295,7 +295,8 @@ def main():
         # 6. compare: summary files against event files
         ok, shown = True, None
         for selection in ([], ["--nsites", 1, "--high", 250], ["--low", 50, "--high", 200],
-                          ["--nsites", 2, "--low", 20, "--high", 100]):
+                          ["--nsites", 2, "--low", 20, "--high", 100], ["--nsites", "<=2"],
+                          ["--nsites", "<=3", "--high", 250]):
             a = fmc_json(runs, "compare", number, plain["identity"]["number"], *selection)
             b = fmc_json(runs, "compare", number, plain["identity"]["number"], *selection, "--from-events")
             ok &= a["source"] == "summary" and b["source"] == "events" and a["range_keV"] == b["range_keV"]
@@ -335,6 +336,19 @@ def main():
             any("same numbers of sites" in warning for warning in whole["warnings"])
             and not any("same numbers of sites" in warning for warning in same_classes["warnings"])
             and "do not hold the same numbers of sites" in html)
+        # Combined selection "1 or 2 sites": the sum of the two classes, for the table and the figures.
+        both = fmc_json(runs, "compare", number, plain["identity"]["number"], "--nsites", "<=2")
+        parts = [fmc_json(runs, "compare", number, plain["identity"]["number"], "--nsites", k) for k in (1, 2)]
+        html = client.get(f"/compare?run={first_id}&run={plain_id}&nsites=-2").get_data(as_text=True)
+        maps = list(csv.DictReader(io.StringIO(client.get(
+            f"/figure/comparison_z.csv?run={first_id}&run={plain_id}&nsites=-2").get_data(as_text=True))))
+        results["compare: selection 1 or 2 sites = sum of the classes; chosen on the page for table and figures"] = bool(
+            both["nsites"] == -2 and both["label"] == "1 or 2 sites"
+            and all(close(both["runs"][i]["rate"], parts[0]["runs"][i]["rate"] + parts[1]["runs"][i]["rate"])
+                    for i in (0, 1))
+            and "Selection: 1 or 2 sites" in html and "nsites=-2" in html and len(maps) > 0
+            and client.get(f"/figure/comparison_map.png?run={first_id}&run={plain_id}&nsites=-2").status_code == 200
+            and "1 or 2 sites" in client.get(f"/run/{first_id}").get_data(as_text=True))
 
         # 7. settings file with another run folder; check of the page Setup
         other = directory / "other_runs"

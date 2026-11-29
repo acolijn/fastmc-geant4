@@ -14,7 +14,9 @@
       {% for row in finished %}<label class="check"><input type="checkbox" name="run" value="{{ row.id }}" {{ 'checked' if row.id in runs[1:] }}> {{ row.id }} {{ row.name }} ({{ row.mode }}, {{ row.source }})</label>{% endfor %}</div>
   </fieldset>
   <fieldset><legend>Selection</legend>
-    <label>Number of sites (empty: all) <input type="number" name="nsites" min="1" step="1" value="{{ chosen.nsites or '' }}"></label>
+    <label>Number of sites (table of the selection and all figures)
+      <select name="nsites">{% for k in sites %}<option value="{{ k or '' }}" {{ 'selected' if (chosen.nsites or 0) == k }}>{{ 'all' if not k else k|sites }}</option>{% endfor %}
+      {% if chosen.nsites and chosen.nsites not in sites %}<option value="{{ chosen.nsites }}" selected>{{ chosen.nsites|sites }}</option>{% endif %}</select></label>
     <label>Summed deposit from (keV) <input type="number" name="low" min="0" step="any" value="{{ chosen.low if chosen.low is not none else '' }}"></label>
     <label>to (keV, empty: no limit) <input type="number" name="high" min="0" step="any" value="{{ chosen.high if chosen.high is not none else '' }}"></label>
     <label>Bins of the figure (keV)
@@ -28,7 +30,7 @@
 
 {% if result %}
 {% set query = {'run': runs, 'nsites': chosen.nsites or '', 'low': chosen.low if chosen.low is not none else '', 'high': chosen.high if chosen.high is not none else '', 'bin': chosen.bin if chosen.bin is not none else 0} %}
-<h2>{{ 'All numbers of sites' if not result.nsites else result.nsites ~ (' site' if result.nsites == 1 else ' sites') }},
+<h2>{{ 'All numbers of sites' if not result.nsites else result.nsites|sites|capitalize }},
     summed deposit {{ result.range_keV[0]|fix(0) }} to {{ result.range_keV[1]|fix(0) if result.range_keV[1] is not none else 'no limit' }} keV</h2>
 {% for warning in result.warnings %}<p class="problem">Warning: {{ warning }}.</p>{% endfor %}
 {% if result.per_class %}
@@ -36,13 +38,15 @@
 <caption>Per number of sites, in this deposit range (events per primary; ratio and difference / error to the reference)</caption>
 <thead><tr><th>Sites</th>{% for row in result.runs %}<th>{{ row.id }}{{ ' (reference)' if loop.first }}</th>{% if not loop.first %}<th>Ratio</th><th>Difference / error</th>{% endif %}{% endfor %}</tr></thead>
 <tbody>{% for line in result.per_class %}
-<tr{% if result.nsites == line.nsites %} class="chosen"{% endif %}><td>{{ line.nsites }}</td>
+<tr{% if result.nsites == line.nsites %} class="chosen"{% endif %}><td>{{ line.nsites|sites }}</td>
   {% for entry in line.runs %}<td class="number {{ 'soft' if not entry.asked }}"{% if not entry.asked %} title="not a class this kernel run was asked for"{% endif %}>{{ entry.rate|sci(3) }} ± {{ entry.error|sci(1) }}</td>
   {% if not loop.first %}<td class="number">{% if entry.ratio is not none and entry.asked and line.runs[0].asked %}{{ entry.ratio|fix(3) }} ± {{ entry.ratio_error|fix(3) }}{% else %}–{% endif %}</td>
   <td class="number">{% if entry.pull is not none and entry.asked and line.runs[0].asked %}{{ '%+.2f' % entry.pull }}{% endif %}</td>{% endif %}{% endfor %}</tr>
 {% endfor %}</tbody></table>
-<p class="hint">Grey: a number of sites that the kernel run was not asked for (rows that occur anyway); no ratio is given.</p>
-<h3>{{ 'All numbers of sites together' if not result.nsites else 'Selection: ' ~ result.nsites ~ (' site' if result.nsites == 1 else ' sites') }}</h3>
+<p class="hint">Grey: a number of sites that the kernel run was not asked for (rows that occur anyway); no ratio is given.
+The selection chosen above (bold row) is the one of the table below and of all figures: with "1 or 2 sites" a kernel run of
+classes 1 and 2 and a plain Geant4 run show the same events.</p>
+<h3>{{ 'All numbers of sites together' if not result.nsites else 'Selection: ' ~ result.nsites|sites }}</h3>
 {% endif %}
 <table class="list">
 <thead><tr><th>Run</th><th>Name</th><th>Mode</th><th>Primaries</th><th>Events per primary</th><th>Error</th>

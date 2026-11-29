@@ -52,7 +52,9 @@ def _log_scale(positive):
 
 
 def _label(k):
-    return "all" if k == 0 else f"{k} site{'s' if k > 1 else ''}"
+    import fmcstore
+
+    return fmcstore.sites_label(k)
 
 
 def _shown_bins(*spectra):
@@ -91,6 +93,8 @@ def spectrum(document, arrays, width=None):
     figure, axis = plt.subplots(figsize=SIZE)
     table = pd.DataFrame({"edep_low_keV": edges[:-1], "edep_high_keV": edges[1:]})
     for c, k in enumerate(arrays["classes"]):
+        if int(k) < 0:   # combined selections: not drawn
+            continue
         values = sums[c, :shown] / n / width
         errors = np.sqrt(squares[c, :shown]) / n / width
         _step(axis, edges, values, errors, color=COLOURS[c % len(COLOURS)], label=_label(int(k)))
@@ -182,6 +186,8 @@ def c2(document, arrays):
     figure, axis = plt.subplots(figsize=SIZE)
     table = pd.DataFrame({"primaries": arrays["c2_primaries"]})
     for c, k in enumerate(arrays["classes"]):
+        if int(k) < 0:   # combined selections: not drawn
+            continue
         axis.plot(arrays["c2_primaries"], arrays["c2"][c], ".-", color=COLOURS[c % len(COLOURS)],
                   label=_label(int(k)))
         table[_label(int(k))] = arrays["c2"][c]

@@ -55,6 +55,7 @@ EDGES = ([float(e) for e in range(0, 50)] + [float(e) for e in range(50, 500, 10
 # rebin it to a width that is a whole number of keV (BIN_WIDTHS).
 FINE_MAX = 3000
 BIN_WIDTHS = (1, 2, 5, 10, 20, 50, 100)
+UP_TO = (2, 3)      # combined selections "1 to k sites", stored as class -k
 MAX_CLASSES = 8     # numbers of sites with their own histograms (the smallest ones present)
 # States of a job: queued (in a batch system), starting (local process not yet in the event
 # loop), running, done, failed, stopped. A run also has: merging (jobs ended, summary not yet
@@ -1051,7 +1052,7 @@ def summarise(run, threads=1, fiducial=None):
 
     Results: the numbers of the Run page, for all events and per number of sites.
     Arrays (summary.npz), with c = index of the selection (classes[c] = number of sites,
-    0 = all events) and b = bin of the summed deposit:
+    0 = all events, -k = 1 to k sites together, for k of UP_TO) and b = bin of the summed deposit:
       edges                 edges of the deposit bins in keV (EDGES)
       classes, primaries
       spectrum_w[c, b]      sum of weights
@@ -1079,7 +1080,9 @@ def summarise(run, threads=1, fiducial=None):
     wall = float(sum(m.get("wall_seconds", 0.0) for m in meta))
     calls_per_primary = kernel_calls / n if n else 0.0
     present = sorted(int(k) for k in events.nsites.unique())
-    classes = [0] + present[:MAX_CLASSES]
+    # Classes: all (0), every number of sites present (up to MAX_CLASSES), and the combined
+    # selections 1 to k sites (-k), which a kernel run of classes 1..k and a plain run share.
+    classes = [0] + present[:MAX_CLASSES] + ([-k for k in UP_TO] if present else [])
 
     edges = np.array(EDGES)
     bins = len(edges) - 1
@@ -1095,7 +1098,7 @@ def summarise(run, threads=1, fiducial=None):
     selections = {}
     primary_index = np.unique(events.primary.values, return_inverse=True)[1] if len(events) else None
     for c, k in enumerate(classes):
-        mask = run.select(nsites=k) if k else np.ones(len(events), dtype=bool)
+        mask = run.select(nsites=sites_of(k)) if k else np.ones(len(events), dtype=bool)
         selections["all" if k == 0 else str(k)] = selection_numbers(fmc, run, mask, calls_per_primary)
         if not mask.any():
             continue
@@ -1126,7 +1129,7 @@ def summarise(run, threads=1, fiducial=None):
     positions_c = np.zeros((len(classes), 40, 40))
     positions_c2 = np.zeros_like(positions_c)
     for c, k in enumerate(classes):
-        chosen = events[run.select(nsites=k)] if k else events
+        chosen = events[run.select(nsites=sites_of(k))] if k else events
         if len(chosen):
             # A site on the surface of the fiducial volume belongs to the outer bin.
             r2 = np.clip(chosen.r2.values, r2_edges[0], np.nextafter(r2_edges[-1], 0))
@@ -1280,6 +1283,24 @@ def deposit_range(low=None, high=None):
     return first, last
 
 
+def sites_of(k):
+    """Numbers of sites of a class of the summary: k > 0 that number, k < 0 the numbers 1 to
+    -k together, 0 or None all (None is returned)."""
+    if not k:
+        return None
+    return int(k) if k > 0 else list(range(1, -int(k) + 1))
+
+
+def sites_label(k):
+    """Text for a class of the summary."""
+    if not k:
+        return "all"
+    k = int(k)
+    if k < 0:
+        return "1 or 2 sites" if k == -2 else f"1 to {-k} sites"
+    return f"{k} site{'s' if k > 1 else ''}"
+
+
 def _asked_classes(document):
     """Numbers of interactions a kernel run was asked for (sorted list); None for a run that
     holds every number of sites (plain Geant4)."""
@@ -1313,7 +1334,7 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
     first, last = deposit_range(low, high)
     edges = np.array(EDGES)
     rows, reference = [], None
-    drawn, no_fine = None, []
+    drawn, no_fine, no_class = None, [], []
     for folder in folders:
         document, arrays = load_summary(folder)
         if not np.array_equal(arrays["edges"], edges):
@@ -1322,10 +1343,10 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
         if from_events:
             run = fmc.load([Path(folder) / job["events"] for job in document["execution"]["jobs"]
                             if job.get("state", "done") == "done"])
-            numbers = fmc.score(run, run.select(nsites=nsites, edep=(edges[first], edges[last])))
+            numbers = fmc.score(run, run.select(nsites=sites_of(nsites), edep=(edges[first], edges[last])))
             rate, error = numbers["rate"], numbers["error"]
             values, errors = fmc.histogram(run, "edep", edges[first:last + 1],
-                                           run.select(nsites=nsites) if nsites else None)
+                                           run.select(nsites=sites_of(nsites)) if nsites else None)
         else:
             classes = list(arrays["classes"])
             if (nsites or 0) in classes:
@@ -1338,6 +1359,8 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
             else:
                 rate, error = 0.0, 0.0
                 values = errors = np.zeros(last - first)
+                if (nsites or 0) < 0:
+                    no_class.append(document["identity"]["id"])
             if bin:
                 fine = rebinned(arrays, classes.index(nsites or 0) if (nsites or 0) in classes else None,
                                 bin, edges[first], edges[last])
@@ -1372,6 +1395,9 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
         rate = reference["rate"] if plain else row["rate"]
         row["alpha"] = fmc.c2_plain(rate) / row["c2"] if row["c2"] and rate > 0 else None
     warnings = []
+    if no_class:
+        warnings.append(f"no selection '{sites_label(nsites)}' in the summary of {', '.join(no_class)} "
+                        "(made before it existed): shown as zero; make the summary again with `fmc merge RUN`")
     if no_fine:
         # One spectrum on other bins cannot be drawn with the others: all on the standard bins.
         drawn = None
@@ -1399,14 +1425,15 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
         warnings.insert(0, "the runs do not hold the same numbers of sites (" + described + "): the rates of "
                         "all events together cannot be compared; compare per number of sites")
     per_class = []
-    numbers = sorted({int(k) for _, arrays in loaded for k in arrays["classes"] if int(k) > 0})
+    found = {int(k) for _, arrays in loaded for k in arrays["classes"] if int(k) != 0}
+    numbers = sorted(k for k in found if k > 0) + sorted((k for k in found if k < 0), reverse=True)
     for k in numbers:
         entries, base = [], None
         for (document, arrays), a in zip(loaded, asked):
             n = int(arrays["primaries"])
             classes = [int(c) for c in arrays["classes"]]
             entry = dict(id=document["identity"]["id"], rate=0.0, error=0.0, ratio=None, ratio_error=None,
-                         pull=None, asked=not a or k in a)
+                         pull=None, asked=not a or set(np.atleast_1d(sites_of(k)).tolist()) <= set(a))
             if k in classes:
                 c = classes.index(k)
                 rate = float(arrays["spectrum_w"][c, first:last].sum() / n)
@@ -1420,8 +1447,8 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=No
                     entry["error"] / entry["rate"], base["error"] / base["rate"])),
                     pull=fmc.compare(entry, base))
             entries.append(entry)
-        per_class.append(dict(nsites=k, runs=entries))
-    return clean(dict(source="events" if from_events else "summary", nsites=nsites, per_class=per_class,
+        per_class.append(dict(nsites=k, label=sites_label(k), runs=entries))
+    return clean(dict(source="events" if from_events else "summary", nsites=nsites, label=sites_label(nsites), per_class=per_class,
                       range_keV=[edges[first], edges[last]], bin_keV=bin if drawn is not None else None,
                       edges=edges[first:last + 1] if drawn is None else drawn,
                       alpha_plain_rate="reference" if plain else "own", runs=rows, warnings=warnings))

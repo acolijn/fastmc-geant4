@@ -66,7 +66,7 @@
   <th>f (primaries with an event)</th><th>Weight efficiency</th><th>Largest-weight share</th><th>Variance of the variance</th></tr></thead>
 <tbody>
 {% for key, numbers in results.selections.items() %}
-<tr><td>{{ 'all events' if key == 'all' else key ~ (' site' if key == '1' else ' sites') }}</td>
+<tr><td>{{ key|sites }}</td>
   <td class="number">{{ numbers.rate|sci(4) }}</td><td class="number">{{ numbers.error|sci(1) }}</td>
   <td class="number">{{ numbers.c2|fix(1) }}</td>
   <td class="number">{{ numbers.alpha|fix(0) }} ± {{ numbers.alpha_error|fix(0) }}</td>

@@ -11,7 +11,7 @@
     status  RUN                   the run document (run.json) with the present state
     list                          one row per run
     summary RUN [--from-events]   the numbers of the Run page
-    compare RUN RUN ... [--nsites K] [--low KEV] [--high KEV] [--from-events]
+    compare RUN RUN ... [--nsites K|<=K] [--low KEV] [--high KEV] [--from-events]
     figure  KIND [RUN ...] [--format png|pdf|csv] [--out FILE | --stdout]
             KIND attenuation (gammas), cross_sections (neutrons): [--material NAME] [--unit cm|g]
     cat     RUN FILE              a file of the run folder, to standard output
@@ -65,6 +65,12 @@ def _folder(store, item):
     if not folder.is_dir():
         raise FmcError(f"not a run number and not a folder: {item}")
     return folder
+
+
+def _sites(text):
+    """Number of sites of a selection: K, or <=K (also -K) for the numbers 1 to K together."""
+    text = text.strip()
+    return -int(text[2:]) if text.startswith("<=") else int(text)
 
 
 def _figure(store, args):
@@ -171,7 +177,7 @@ def main(argv=None):
             sub.add_argument("--material", help="attenuation, cross_sections: material (default: the first)")
             sub.add_argument("--unit", default="cm", help="attenuation, cross_sections: cm (1/cm) or g (cm2/g)")
         sub.add_argument("runs", nargs="*")
-        sub.add_argument("--nsites", type=int)
+        sub.add_argument("--nsites", type=_sites, help="K, or <=K (also -K) for 1 to K sites together")
         sub.add_argument("--low", type=float)
         sub.add_argument("--high", type=float)
         sub.add_argument("--from-events", action="store_true")
