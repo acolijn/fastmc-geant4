@@ -51,6 +51,12 @@ settings: [Neutrons](neutrons.md), [Sources](sources.md),
 | Neutrons (shown for neutrons and isotopes) | no kernel call below an energy (10 keV); particles of forced interactions followed by Geant4 (on); forced interactions elastic (off) |
 | Event as a whole | particle after the last site followed by Geant4: none, neutron (default), all; companions (off) and their time window (1 ms); veto threshold outside the fiducial volume, one value and per volume (`LXeSkin=100, Water=200`); kernel sites clustered like plain Geant4 deposits (off) |
 
+Settings that do not act in the chosen run mode are shown grey in the form
+(their values are kept): in the plain Geant4 modes all kernel switches, the
+neutron settings, follow-out, companions and clustered sites; the veto
+thresholds act in `kernel` and `analog-deposits`; Rayleigh scattering in
+Geant4 in all modes but `analog-neutron`.
+
 Settings that do not go together are refused with a message: gamma lines for
 neutrons, `analog-neutron` without neutrons, `analog-gamma` with neutrons, a
 spectrum file that does not exist. A run document of an earlier version has

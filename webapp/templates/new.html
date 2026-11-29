@@ -45,6 +45,7 @@
     <p class="hint">kernel: accelerated. analog-gamma: plain Geant4, sites from the gamma interactions.
       analog-deposits: plain Geant4, real deposits clustered. analog-neutron: plain Geant4, sites from
       the interactions of the primary neutron.</p>
+    <p class="note" id="mode-note"></p>
   </fieldset>
   <fieldset><legend>Fiducial volume (cylinder, centred)</legend>
     {{ number('fv_radius', min=0) }}
@@ -54,7 +55,7 @@
     {{ check('window') }}
     {{ number('window_min', min=0) }}
     {{ number('window_max', min=0) }}
-    <div class="wide">{{ labels.nscatter }} (kernel):
+    <div class="wide" id="nscatter">{{ labels.nscatter }} (kernel):
       {% for k in choices.nscatter %}<label class="check"><input type="checkbox" name="nscatter" value="{{ k }}" {{ 'checked' if k in form.nscatter }}> {{ k }}</label>{% endfor %}</div>
   </fieldset>
   <fieldset><legend>Kernel switches</legend>

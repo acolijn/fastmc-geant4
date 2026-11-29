@@ -76,7 +76,8 @@ progress { width: 320px; vertical-align: middle; }
 
 /* Form of a new run: fields that do not apply. */
 [hidden] { display: none !important; }
-fieldset label.off { opacity: 0.45; }
+fieldset label.off, fieldset div.off { opacity: 0.45; }
+#mode-note:empty { display: none; }
 
 /* Figures of a run: two of the same size side by side; the weights over the full width. */
 .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

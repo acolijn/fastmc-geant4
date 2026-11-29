@@ -117,6 +117,20 @@ const UNFINISHED = ["queued", "starting", "running", "merging"];
       row(name).classList.toggle("off", !form.elements.window.checked);
     }
     document.getElementById("neutrons").hidden = form.elements.particle.value !== "neutron" && !isotope;
+    // Settings that do not act in the chosen run mode: grey, value kept and sent.
+    const mode = form.elements.mode.value, kernel = mode === "kernel";
+    const acts = {
+      scattering_function: kernel, doppler: kernel, kernel_rayleigh: kernel, passive_scatters: kernel,
+      track_electrons: kernel, neutron_min_energy_keV: kernel, neutron_secondaries: kernel,
+      neutron_force_elastic: kernel, follow_out: kernel, companions: kernel, companion_window_ms: kernel,
+      cluster_sites: kernel, rayleigh: mode !== "analog-neutron",
+      veto_threshold_keV: kernel || mode === "analog-deposits",
+      veto_thresholds: kernel || mode === "analog-deposits",
+    };
+    for (const [name, on] of Object.entries(acts)) row(name).classList.toggle("off", !on);
+    document.getElementById("nscatter").classList.toggle("off", !kernel);
+    document.getElementById("mode-note").textContent = kernel ? "" :
+      "Grey settings do not act in the run mode " + mode + ".";
   };
   form.addEventListener("input", adapt);
   adapt();
