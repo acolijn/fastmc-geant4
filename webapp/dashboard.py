@@ -19,10 +19,13 @@ import stores
 from stores import StoreError
 
 COOKIE = "fastmc_token"
+UNFINISHED = ("queued", "starting", "running", "merging")
 MIME = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
-RUN_FIGURES = [("spectrum", "Spectrum of the summed deposit"), ("positions", "Position of the first site"),
-               ("weights", "Weights: event weight and the factors p1 to p4"),
-               ("c2", "c² against the number of primaries (must be flat)")]
+RUN_FIGURES = [("spectrum", "Spectrum of the summed deposit"),
+               ("c2", "c² against the number of primaries (must be flat)"),
+               ("r2", "r² of the first site"), ("z", "z of the first site"),
+               ("positions", "Position of the first site: r² against z"),
+               ("weights", "Weights: event weight and the factors p1 to p4")]
 SETTING_GROUPS = [
     ("Geometry and source", ["preset", "source", "particle", "spectrum", "energy_MeV", "ion_z", "ion_a",
                              "spectrum_file"]),
@@ -61,8 +64,11 @@ LABELS = dict(
 def create_app(token=None):
     app = Flask(__name__)
     app.config["TOKEN"] = token if token is not None else os.environ.get("FASTMC_TOKEN", "")
-    app.jinja_env.filters["sci"] = lambda value, digits=3: "–" if value is None else f"{value:.{digits}e}"
-    app.jinja_env.filters["fix"] = lambda value, digits=1: "–" if value is None else f"{value:,.{digits}f}"
+    # A number that is not there (None, or a key that an older run document does not have): a dash.
+    def number(text):
+        return lambda value, digits=3: text(value, digits) if isinstance(value, (int, float)) else "–"
+    app.jinja_env.filters["sci"] = number(lambda value, digits: f"{value:.{digits}e}")
+    app.jinja_env.filters["fix"] = lambda value, digits=1: number(lambda v, d: f"{v:,.{d}f}")(value, digits)
     app.jinja_env.filters["size"] = lambda value: (f"{value / 1e6:.2f} MB" if value >= 1e5
                                                    else f"{value / 1e3:.1f} kB")
 
@@ -106,7 +112,9 @@ def create_app(token=None):
             try:
                 rows += client.list()
             except StoreError as error:
+                # A store that does not answer: its runs as last seen, marked.
                 errors[name] = str(error)
+                rows += client.last_known()
         rows.sort(key=lambda row: (row.get("date") or "", row["id"]), reverse=True)
         return rows, errors
 
@@ -174,34 +182,46 @@ def create_app(token=None):
             raise StoreError(f"unknown store {store!r}")
         choices = clients[store].choices()
         form, error, copied = dict(choices["defaults"]), None, request.args.get("copy")
-        identity = dict(name="", comment="", tags="")
+        identity, jobs = dict(name="", comment="", tags=""), 1
         if copied:
             client, number = client_of(copied)
             document = client.status(number)
-            form.update(document["settings"]["form"])
+            form.update({key: value for key, value in document["settings"]["form"].items() if key in form})
             identity = dict(name=document["identity"]["name"], comment="",
                             tags=", ".join(document["identity"].get("tags", [])))
+            jobs = len(document["execution"]["jobs"])
         if request.method == "POST":
             form = form_of(request.form, choices["defaults"])
             identity = {key: request.form.get(key, "").strip() for key in identity}
             try:
-                document = clients[store].submit(form, **identity)
+                jobs = int(request.form.get("jobs", "1") or 1)
+                document = clients[store].submit(form, jobs=jobs, **identity)
                 return redirect(url_for("run_page", run_id=document["identity"]["id"]))
+            except ValueError:
+                error = "the number of jobs must be a whole number"
             except StoreError as problem:
                 error = str(problem)
+        try:
+            software = clients[store].version_problem()
+        except StoreError as problem:
+            software = dict(warning=None, refuse=str(problem))
         try:
             macro = clients[store].macro(form)["macro"]
         except StoreError as problem:
             macro, error = "", error or str(problem)
         return render_template("new.html", page="new", choices=choices, form=form, identity=identity,
                                macro=macro, error=error, copied=copied, store=store, labels=LABELS,
+                               jobs=jobs, software=software, where=clients[store].where,
                                stores={name: client.spec for name, client in clients.items()}), (400 if error else 200)
 
     @app.route("/run/<run_id>")
     def run_page(run_id):
         data = run_data(run_id)
+        client, _ = client_of(run_id)
         return render_template("run.html", page="runs", run=data["run"], summary=data["summary"],
-                               figures=RUN_FIGURES, groups=SETTING_GROUPS, labels=LABELS)
+                               figures=RUN_FIGURES, groups=SETTING_GROUPS, labels=LABELS,
+                               unfinished=UNFINISHED, remote=client.spec["kind"] == "ssh",
+                               fetched=request.args.get("fetched"), problem=request.args.get("problem"))
 
     @app.route("/run/<run_id>/delete", methods=["POST"])
     def delete_run(run_id):
@@ -209,10 +229,43 @@ def create_app(token=None):
         client.delete(number)
         return redirect(url_for("runs_page"))
 
+    @app.route("/runs/delete", methods=["POST"])
+    def delete_runs():
+        """Delete the selected runs of the Runs page; per store all or none."""
+        chosen = {}
+        for run_id in request.form.getlist("run"):
+            client, number = client_of(run_id)
+            chosen.setdefault(client.name, (client, []))[1].append(number)
+        for client, numbers in chosen.values():
+            client.delete(*numbers)
+        return redirect(url_for("runs_page"))
+
+    @app.route("/run/<run_id>/<action>", methods=["POST"])
+    def run_action(run_id, action):
+        """Stop, resubmit, edit (name, comment, tags) or fetch a run."""
+        client, number = client_of(run_id)
+        extra = {}
+        if action == "stop":
+            client.stop(number)
+        elif action == "resubmit":
+            client.resubmit(number)
+        elif action == "edit":
+            client.edit(number, request.form.get("name", "").strip(), request.form.get("comment", "").strip(),
+                        request.form.get("tags", "").strip())
+        elif action == "fetch":
+            result = client.fetch(number)
+            if result["ok"]:
+                extra["fetched"] = f"{result['files']} files, {result['bytes'] / 1e6:.1f} MB in {result['folder']}; checksums equal"
+            else:
+                extra["problem"] = f"files that differ after the copy: {', '.join(result['different'])}"
+        else:
+            abort(404)
+        return redirect(url_for("run_page", run_id=run_id, **extra))
+
     @app.route("/compare")
     def compare_page():
         rows, errors = all_runs()
-        finished = [row for row in rows if row["state"] == "done"]
+        finished = [row for row in rows if row["state"] in ("done", "incomplete") and row.get("rate") is not None]
         runs, chosen, result = compared_runs(), selection(), None
         if len(runs) >= 2:
             result = comparison(runs, chosen)
@@ -234,6 +287,8 @@ def create_app(token=None):
                             env=request.form.get(f"env_{index}", "").strip())
                 if spec["kind"] == "ssh":
                     spec["host"] = request.form.get(f"host_{index}", "").strip()
+                if request.form.get(f"run_{index}"):
+                    spec["run"] = request.form[f"run_{index}"]
                 entries[name] = spec
             try:
                 stores.save_settings(dict(default=request.form.get("default", ""), stores=entries))
@@ -241,16 +296,32 @@ def create_app(token=None):
             except StoreError as problem:
                 message = str(problem)
         settings, from_file = stores.load_settings()
-        checks = {}
+        checks, updates = {}, {}
         if request.args.get("check"):
+            try:
+                local = stores.here().version()
+            except StoreError:
+                local = {}
             for name, client in stores.clients()[0].items():
                 try:
                     checks[name] = client.check()
+                    checks[name]["same_version"] = checks[name]["version"].get("git_hash") == local.get("git_hash")
+                    if client.spec["kind"] == "ssh":
+                        updates[name] = client.update()
                 except StoreError as problem:
                     checks[name] = dict(ok=False, problems=[str(problem)])
         return render_template("setup.html", page="setup", settings=settings, from_file=from_file,
                                path=stores.settings_path(), checks=checks, message=message,
-                               kinds=stores.KINDS), (400 if message else 200)
+                               updates=updates, kinds=stores.KINDS), (400 if message else 200)
+
+    @app.route("/setup/update/<store>", methods=["POST"])
+    def update_store(store):
+        """Start the update of the software of a store on another machine (git pull, build)."""
+        clients, _ = stores.clients()
+        if store not in clients or clients[store].spec["kind"] != "ssh":
+            raise StoreError(f"store {store!r}: only the software of a store on another machine is updated here")
+        clients[store].update(start=True, tests=bool(request.form.get("tests")))
+        return redirect(url_for("setup_page", check=1))
 
     # ------------------------------------------------------------------ JSON
     @app.route("/api/runs")
@@ -305,7 +376,7 @@ def create_app(token=None):
     def geometry_figure():
         clients, default = stores.clients()
         form = {key: request.args[key] for key in ("preset", "fv_radius", "fv_height") if key in request.args}
-        return send(clients[default].figure("geometry", form=form), "png", "geometry")
+        return send(stores.here().figure("geometry", form=form), "png", "geometry")
 
     @app.route("/file/<run_id>/<path:name>")
     def run_file(run_id, name):

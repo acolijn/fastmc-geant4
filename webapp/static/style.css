@@ -41,7 +41,8 @@ table.list tbody tr:hover { background: #f3f7fb; }
 td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .state { font-weight: 600; }
 .state-done { color: var(--good); } .state-failed, .state-unreadable { color: var(--bad); }
-.state-running, .state-queued { color: var(--wait); }
+.state-running, .state-queued, .state-starting, .state-merging { color: var(--wait); }
+.state-incomplete, .state-stopped { color: var(--bad); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 8px 0 14px; }
 .tiles div { background: var(--paper); border: 1px solid var(--line); border-radius: 5px; padding: 9px 12px; }
 .tiles span { display: block; color: var(--soft); font-size: 12.5px; }
@@ -76,3 +77,14 @@ progress { width: 320px; vertical-align: middle; }
 /* Form of a new run: fields that do not apply. */
 [hidden] { display: none !important; }
 fieldset label.off { opacity: 0.45; }
+
+/* Figures of a run: two of the same size side by side; the weights over the full width. */
+.figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.figures figure { margin: 0; display: block; }
+.figures figure img { width: 100%; }
+.figures figure.wide { grid-column: 1 / -1; }
+@media (max-width: 900px) { .figures { grid-template-columns: minmax(0, 1fr); } }
+
+/* Runs of a store that does not answer, as last seen. */
+tr.stale td { opacity: 0.55; }
+.bar form { display: inline; }

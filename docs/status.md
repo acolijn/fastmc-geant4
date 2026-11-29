@@ -12,7 +12,7 @@
 | 5a | Shell binding and Doppler broadening in the Compton sampler (switchable) | done |
 | 5b | Web application, first version (Streamlit; replaced in step 5d) | done |
 | 5d | Dashboard (Flask), program `fmc`, run document and summary file per run; local runs | done |
-| 5e | Runs on the STBC cluster from the same dashboard | open |
+| 5e | Runs on the STBC cluster from the same dashboard: jobs per seed, merge, HTCondor, store over ssh | code done and tested with stand-ins; installation and first jobs on STBC open |
 | 5c | Electrons and positrons of the forced interactions followed by Geant4 (switchable) | done |
 | 6 | Scatters in passive materials | done |
 | 7 | Neutrons | open |
@@ -35,6 +35,7 @@ Each step is closed by an automated test.
 | `step5_geant4` | 5 | kernel against plain Geant4 with matched physics; plain Geant4 reference mode; analysis module |
 | `step5o_output` | 5o | same run written as CSV, HDF5 and ROOT gives identical tables; run information stored |
 | `step5a_doppler` | 5a | deposit spectrum of single Compton scatters with shell binding and Doppler broadening against Geant4 Livermore; window sampling with the option on |
+| `step5e_stbc` | 5e | run of M jobs equals M single runs; merge; c² against the spread over jobs; HTCondor and a store over ssh through stand-ins: lost job and resubmit, job limit, stop, fetch with checksums, version check, store not reachable, update; run management from the pages |
 | `step5d_dashboard` | 5d | run from the dashboard equals the macro of `run.json` run by hand; copy of a run; unique run numbers; pages and routes, token; pages equal `fmc summary` and `fmc figure`; Compare from summary files equals Compare from event files; stores and their check; conversion of old run folders |
 | `step5c_electrons` | 5c | kernel with electrons followed against plain Geant4 with real deposits at 2.6 MeV; identity with the option off |
 | `step6_passive` | 6 | shielded geometry: kernel with passive scatters against plain Geant4; pure kernel lower; no double counting with thick PTFE |

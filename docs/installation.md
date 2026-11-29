@@ -59,6 +59,64 @@ Macros and presets are looked up relative to `examples/detector/`, so the
 command works from any directory. Without an argument the application opens an
 interactive session.
 
+## On the STBC cluster
+
+For runs on STBC started from the dashboard on the laptop
+([Dashboard](webapp.md#a-store-on-another-machine-stbc)). Everything goes into
+one folder, here `/data/xenon/acolijn/fastmc`; nothing outside it is changed
+(no other conda environment, no shell start-up file).
+
+| Folder | Content |
+| --- | --- |
+| `fastmc-geant4/` | the checkout |
+| `env/` | conda environment by prefix, from `environment.yml`: Geant4 11.3.2 with its data sets, compilers, Python. About 6 GB |
+| `conda_pkgs/` | package cache of the installation |
+| `runs/` | run folders |
+
+```bash
+ssh stbc-i1
+mkdir -p /data/xenon/acolijn/fastmc && cd /data/xenon/acolijn/fastmc
+git clone git@github.com:acolijn/fastmc-geant4.git
+fastmc-geant4/install/install_stbc.sh
+```
+
+The script (`--conda DIR` for another conda installation than
+`/data/xenon/xams_v2/anaconda/miniforge`; `--tests` to run the whole test
+suite at the end):
+
+1. checks the conda installation and the free disk space (15 GB needed);
+2. creates `env/` if it is not there; an incomplete `env/` stops the script;
+3. builds the library and the application with the compilers of the
+   environment (`build/`);
+4. makes a short run (`install/check_run.sh`: 20 000 primaries, seed 5) and
+   prints its rate;
+5. prints the lines for the store on the laptop.
+
+It can be started again; steps that are done are skipped. The same Geant4
+version, data sets and compiler family as on the laptop come from the same
+`environment.yml`.
+
+Access to GitHub from STBC for `git clone` and `git pull`: the repository is
+private. A read-only deploy key of this repository on STBC is enough.
+
+Afterwards:
+
+| What | How |
+| --- | --- |
+| environment in a shell | `source /data/xenon/acolijn/fastmc/fastmc-geant4/setup_fastmc.sh` |
+| update | `install/update.sh` (git pull, build, check run), or the button on the page Setup |
+| limits and batch settings | `stbc/site.sh` (jobs per run, per user, memory), `stbc/condor.extra` (job category) |
+| store on the laptop | page Setup: kind `ssh`, host `stbc-i1`, runs `/data/xenon/acolijn/fastmc/runs`, software `/data/xenon/acolijn/fastmc/fastmc-geant4` |
+
+Rule for the two checkouts: changes are made on the laptop, pushed, and pulled
+on STBC. The dashboard refuses to start runs from a checkout on STBC with
+uncommitted changes.
+
+Not yet done (29 November 2026): the installation itself, and a job on a
+worker node (the login node runs AlmaLinux 9, the workers Debian 13; the
+program is built with the conda compilers so that it runs on both — to be
+confirmed by the first job).
+
 ## Using the library in your own application
 
 ```cmake

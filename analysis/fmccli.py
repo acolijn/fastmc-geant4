@@ -6,15 +6,22 @@
     check                         state of the store (folder, free space, number of runs)
     choices                       what the form of a new run offers, with its default values
     macro   [--config FILE|-]     the macro of a form, without starting a run
-    submit  [--config FILE|-] [--name ..] [--comment ..] [--tags a,b] [--wait]
+    submit  [--config FILE|-] [--name ..] [--comment ..] [--tags a,b] [--jobs M]
+            [--where local|condor] [--wait]
     status  RUN                   the run document (run.json) with the present state
     list                          one row per run
     summary RUN [--from-events]   the numbers of the Run page
     compare RUN RUN ... [--nsites K] [--low KEV] [--high KEV] [--from-events]
     figure  KIND [RUN ...] [--format png|pdf|csv] [--out FILE | --stdout]
     cat     RUN FILE              a file of the run folder, to standard output
-    delete  RUN
-    execute RUN                   run the job of a run here (used by submit)
+    delete  RUN [RUN ...]         remove finished runs
+    stop    RUN                   end the unfinished jobs of a run
+    resubmit RUN                  start the failed and stopped jobs of a run again
+    edit    RUN [--name ..] [--comment ..] [--tags a,b]
+    merge   RUN                   make summary and results from the finished jobs again
+    checksum RUN                  SHA-256 of the files of a run folder
+    update  [--start] [--tests]   state and log of the software update; --start: git pull and build
+    execute RUN [--job K ...]     run jobs of a run here (used by submit and by batch jobs)
     summarise RUN                 make the summary file again from the event files
     convert [--from FOLDER]       run folders of the first web application -> run documents
 
@@ -80,10 +87,12 @@ def _figure(store, args):
     if len(args.runs) != 1:
         raise FmcError(f"figure {args.kind} needs one run")
     folder = _folder(store, args.runs[0])
-    # Figures of a run are kept in its folder and made again when the summary is newer.
+    # Figures of a run are kept in its folder and made again when the summary, or the
+    # program that draws them, is newer.
     kept = folder / "figures" / f"{args.kind}.{args.format}"
     summary = folder / "summary.npz"
-    if kept.exists() and summary.exists() and kept.stat().st_mtime >= summary.stat().st_mtime:
+    if (kept.exists() and summary.exists() and kept.stat().st_mtime >= summary.stat().st_mtime
+            and kept.stat().st_mtime >= Path(fmcfig.__file__).stat().st_mtime):
         return kept.read_bytes(), kept
     data = fmcfig.render(*fmcfig.RUN_FIGURES[args.kind](*fmcstore.load_summary(folder)), args.format)
     kept.parent.mkdir(exist_ok=True)
@@ -109,10 +118,22 @@ def main(argv=None):
     sub.add_argument("--name", default="")
     sub.add_argument("--comment", default="")
     sub.add_argument("--tags", default="")
-    sub.add_argument("--where", default="local")
+    sub.add_argument("--where", default=os.environ.get("FASTMC_WHERE", "local"))
+    sub.add_argument("--jobs", type=int, default=1)
     sub.add_argument("--wait", action="store_true")
-    for name in ("status", "delete", "execute", "summarise"):
+    for name in ("status", "summarise", "stop", "resubmit", "merge", "checksum"):
         commands.add_parser(name).add_argument("run")
+    commands.add_parser("delete").add_argument("runs", nargs="+")
+    sub = commands.add_parser("execute")
+    sub.add_argument("run")
+    sub.add_argument("--job", type=int, action="append")
+    sub = commands.add_parser("edit")
+    sub.add_argument("run")
+    for name in ("name", "comment", "tags"):
+        sub.add_argument(f"--{name}")
+    sub = commands.add_parser("update")
+    sub.add_argument("--start", action="store_true")
+    sub.add_argument("--tests", action="store_true")
     sub = commands.add_parser("summary")
     sub.add_argument("run")
     sub.add_argument("--from-events", action="store_true")
@@ -152,7 +173,7 @@ def main(argv=None):
         elif command == "submit":
             tags = [tag.strip() for tag in args.tags.split(",") if tag.strip()]
             result = store.submit(_config(args.config), name=args.name, comment=args.comment, tags=tags,
-                                  where=args.where, wait=args.wait)
+                                  where=args.where, wait=args.wait, jobs=args.jobs)
         elif command == "status":
             result = store.status(_number(args.run))
         elif command == "list":
@@ -183,9 +204,23 @@ def main(argv=None):
                     sys.stdout.buffer.write(block)
             return 0
         elif command == "delete":
-            result = store.delete(_number(args.run))
+            result = store.delete([_number(run) for run in args.runs])
+        elif command == "stop":
+            result = store.stop(_number(args.run))
+        elif command == "resubmit":
+            result = store.resubmit(_number(args.run))
+        elif command == "edit":
+            tags = None if args.tags is None else [tag.strip() for tag in args.tags.split(",") if tag.strip()]
+            result = store.edit(_number(args.run), name=args.name, comment=args.comment, tags=tags)
+        elif command == "merge":
+            store.merge(_number(args.run), force=True)
+            result = store.status(_number(args.run))
+        elif command == "checksum":
+            result = store.checksums(_number(args.run))
+        elif command == "update":
+            result = fmcstore.update(start=args.start, tests=args.tests)
         elif command == "execute":
-            document = store.execute(_number(args.run))
+            document = store.execute(_number(args.run), jobs=args.job)
             result = dict(id=document["identity"]["id"], state=document["execution"]["state"])
         elif command == "summarise":
             number = _number(args.run)

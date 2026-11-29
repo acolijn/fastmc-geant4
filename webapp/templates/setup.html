@@ -7,7 +7,7 @@
 {% if message %}<p class="problem">{{ message }}</p>{% endif %}
 <form method="post" action="{{ url_for('setup_page') }}">
 <table class="list">
-<thead><tr><th>Default</th><th>Name</th><th>Kind</th><th>Folder of the runs</th><th>Folder of the software</th><th>conda environment</th><th>ssh host</th></tr></thead>
+<thead><tr><th>Default</th><th>Name</th><th>Kind</th><th>Folder of the runs</th><th>Folder of the software</th><th>conda environment</th><th>ssh host</th><th>Jobs run</th></tr></thead>
 <tbody>
 {% for name, spec in settings.stores.items() %}
 <tr><td><input type="radio" name="default" value="{{ name }}" {{ 'checked' if settings.default == name }}></td>
@@ -16,7 +16,8 @@
   <td><input type="text" name="runs_{{ loop.index0 }}" value="{{ spec.runs }}" size="38"></td>
   <td><input type="text" name="software_{{ loop.index0 }}" value="{{ spec.software or '' }}" size="38"></td>
   <td><input type="text" name="env_{{ loop.index0 }}" value="{{ spec.env or '' }}" size="10"></td>
-  <td><input type="text" name="host_{{ loop.index0 }}" value="{{ spec.host or '' }}" size="10"></td></tr>
+  <td><input type="text" name="host_{{ loop.index0 }}" value="{{ spec.host or '' }}" size="10"></td>
+  <td><select name="run_{{ loop.index0 }}"><option value="">default</option>{% for run in ('local', 'condor') %}<option {{ 'selected' if spec.run == run }}>{{ run }}</option>{% endfor %}</select></td></tr>
 {% endfor %}
 {% set new = settings.stores|length %}
 <tr><td></td>
@@ -25,13 +26,16 @@
   <td><input type="text" name="runs_{{ new }}" size="38"></td>
   <td><input type="text" name="software_{{ new }}" size="38"></td>
   <td><input type="text" name="env_{{ new }}" size="10"></td>
-  <td><input type="text" name="host_{{ new }}" size="10"></td></tr>
+  <td><input type="text" name="host_{{ new }}" size="10"></td>
+  <td><select name="run_{{ new }}"><option value="">default</option><option>local</option><option>condor</option></select></td></tr>
 </tbody></table>
 <input type="hidden" name="count" value="{{ new + 1 }}">
 <p><button type="submit" class="primary">Save</button>
    <a class="button" href="{{ url_for('setup_page', check=1) }}">Check</a>
-   <span class="hint">An empty name removes a store from the settings (its runs are not touched). Stores of kind ssh
-   (runs on STBC) are not built yet. An empty software folder means this checkout.</span></p>
+   <span class="hint">An empty name removes a store from the settings (its runs are not touched). A store of kind ssh
+   (runs on STBC) needs the ssh host and full paths there; its jobs run as HTCondor jobs unless "Jobs run" says local.
+   The dashboard never types a password: ssh to the host must work without one.
+   An empty software folder means this checkout.</span></p>
 </form>
 
 {% if checks %}
@@ -44,10 +48,21 @@
   {% if check.version %}
   <td class="number">{{ check.number_of_runs }}</td>
   <td class="number">{% if check.free_GB is not none %}{{ check.free_GB|fix(0) }} GB{% endif %}</td>
-  <td>{{ (check.version.git_hash or 'not known')[:10] }}</td>
+  <td>{{ (check.version.git_hash or 'not known')[:10] }}{% if not check.same_version %} <span class="problem">not the version of this machine</span>{% endif %}</td>
   <td>{{ 'not known' if check.version.git_dirty is none else ('yes' if check.version.git_dirty else 'no') }}</td>
   <td>{{ check.version.interface }}</td><td>{{ check.version.geant4_version or 'not known' }}</td>
   {% else %}<td colspan="6"></td>{% endif %}</tr>
 {% endfor %}</tbody></table>
+{% for name, update in updates.items() %}
+<h2>Software of store {{ name }}</h2>
+<form method="post" action="{{ url_for('update_store', store=name) }}" class="bar"
+      data-confirm="Update the software of store {{ name }}: git pull and build there. Runs in progress keep the old program only until it is replaced. Go on?">
+  <span>Last update: <span class="state state-{{ 'done' if update.state == 'done' else update.state }}">{{ update.state }}</span>{% if update.started %}, started {{ update.started }}{% endif %}</span>
+  <label class="check"><input type="checkbox" name="tests"> with the whole test suite (hours)</label>
+  <button type="submit" {{ 'disabled' if update.state == 'running' }}>Update the software there</button>
+  <a class="button" href="{{ url_for('setup_page', check=1) }}">Refresh</a>
+</form>
+{% if update.log %}<details {{ 'open' if update.state in ('running', 'failed') }}><summary>Log of the update</summary><pre>{{ update.log }}</pre></details>{% endif %}
+{% endfor %}
 {% endif %}
 {% endblock %}

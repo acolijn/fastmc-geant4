@@ -1,0 +1,5 @@
+# Lines added to the job description of every fastmc job on STBC (HTCondor).
+# Lines that start with # are not copied.
+#
+# Longest run time of a job. STBC: short (4 h), medium (24 h), long (96 h).
++JobCategory = "medium"

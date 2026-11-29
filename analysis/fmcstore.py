@@ -11,14 +11,21 @@ A store is a folder with one folder per run:
                    /events.mac    the macro that was executed
                    /events.log    output of the application
                    /events.h5     weighted events
+                   /jobs/000.json state of job 0, written by the job itself
                    /figures/      figures made by `fmc figure`
+
+A run of more than one job has events_000.mac, .log, .h5, events_001.*, ... instead of
+events.*: the same settings with seed + job number and a share of the primaries. Every job
+writes its own state file, so jobs that run at the same time never write the same file.
+When the last job has ended the run is merged: the summary is made from the event files of
+all finished jobs, and run.json gets the results.
 
 Run numbers are six digits, sequential per store. The identity of a run is
 <store>:<number>, for example local:000003.
 
 Two interfaces keep the place of the data and the way of running apart:
-Store (a folder with run folders) and Runner (how a run is executed). Built:
-Store on a local folder, LocalRunner (a subprocess).
+Store (a folder with run folders) and Runner (how the jobs of a run are executed). Built:
+Store on a local folder, LocalRunner (a subprocess), CondorRunner (HTCondor jobs).
 """
 
 import getpass
@@ -28,6 +35,7 @@ import os
 import re
 import resource
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -36,7 +44,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FMC = ROOT / "bin" / "fmc"
-INTERFACE = 1   # version of the fmc command-line interface; raised when commands or output change
+INTERFACE = 2   # version of the fmc command-line interface; raised when commands or output change
 SCHEMA = 1      # version of the layout of run.json and summary.npz
 
 # Edges in keV of the standard histogram of the summed deposit. Selections on the deposit
@@ -44,7 +52,49 @@ SCHEMA = 1      # version of the layout of run.json and summary.npz
 EDGES = ([float(e) for e in range(0, 50)] + [float(e) for e in range(50, 500, 10)]
          + [float(e) for e in range(500, 3001, 50)] + [math.inf])
 MAX_CLASSES = 8     # numbers of sites with their own histograms (the smallest ones present)
-STATES = ("queued", "running", "done", "failed")
+# States of a job: queued (in a batch system), starting (local process not yet in the event
+# loop), running, done, failed, stopped. A run also has: merging (jobs ended, summary not yet
+# made) and incomplete (some jobs done, some failed or stopped; results from the done ones).
+ACTIVE = ("queued", "starting", "running")
+UNFINISHED = ACTIVE + ("merging",)
+STATES = UNFINISHED + ("done", "incomplete", "failed", "stopped")
+LOCK_SECONDS = 1800   # a merge lock older than this is from a merge that died
+
+
+def run_state(jobs, merged=True, merge_error=None):
+    """State of a run from the states of its jobs."""
+    states = [job["state"] for job in jobs]
+    if any(state in ACTIVE for state in states):
+        if any(state not in ("queued", "starting") for state in states):
+            return "running"
+        return "starting" if "starting" in states else "queued"
+    if not merged:
+        return "merging"
+    if merge_error or "done" not in states:
+        return "stopped" if "stopped" in states and not merge_error else "failed"
+    return "done" if all(state == "done" for state in states) else "incomplete"
+
+
+def job_stem(document, job):
+    """Name without suffix of the macro, log and event file of a job."""
+    return "events" if len(document["execution"]["jobs"]) == 1 else f"events_{int(job['job']):03d}"
+
+
+def job_macro(document, job):
+    """The macro of a job: the macro of the run document with the seed, the number of
+    primaries and the output file of the job. For a run of one job that is the macro itself."""
+    text = document["settings"]["macro"]
+    if len(document["execution"]["jobs"]) == 1:
+        return text
+    n, seed = int(job["primaries"]), int(job["seed"])
+    for pattern, line in ((r"/random/setSeeds \d+ \d+", f"/random/setSeeds {seed} {seed + 7919}"),
+                          (r"/run/printProgress \d+", f"/run/printProgress {max(1, n // 10)}"),
+                          (r"/fastmc/output/file \S+", f"/fastmc/output/file {job['events']}"),
+                          (r"/run/beamOn \d+", f"/run/beamOn {n}")):
+        text, count = re.subn(rf"^{pattern}$", line, text, flags=re.MULTILINE)
+        if count != 1:
+            raise FmcError(f"macro of the run document: {count} lines match {pattern!r}, expected one")
+    return text
 
 
 class FmcError(Exception):
@@ -119,33 +169,100 @@ def version(exe=None):
                 executable_exists=executable(exe).exists())
 
 
+def update(start=False, tests=False):
+    """State and log of the update of this software folder (install/update.sh: git pull,
+    build, a short test run; with tests: the whole test suite). start: begin an update; it
+    goes on when the caller leaves. The log is build/update.log."""
+    log = ROOT / "build" / "update.log"
+    noted = ROOT / "build" / "update.json"
+
+    def running():
+        try:
+            os.kill(int(json.loads(noted.read_text())["pid"]), 0)
+            return True
+        except (OSError, ValueError, KeyError):
+            return False
+
+    if start:
+        if running():
+            raise FmcError("an update of the software is running")
+        script = ROOT / "install" / "update.sh"
+        log.parent.mkdir(exist_ok=True)
+        with open(log, "w") as handle:
+            process = subprocess.Popen(
+                ["bash", "-c", 'bash "$0" "$@"; echo "fastmc update: exit code $?"', str(script),
+                 *(["--tests"] if tests else [])],
+                stdin=subprocess.DEVNULL, stdout=handle, stderr=subprocess.STDOUT, start_new_session=True,
+                cwd=ROOT)
+        write_atomic(noted, json.dumps(dict(pid=process.pid, started=time.strftime("%Y-%m-%d %H:%M:%S"))))
+    lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+    state = "never"
+    if running():
+        state = "running"
+    elif lines:
+        match = re.fullmatch(r"fastmc update: exit code (\d+)", lines[-1].strip())
+        state = "failed" if not match or match.group(1) != "0" else "done"
+    started = None
+    if noted.exists():
+        try:
+            started = json.loads(noted.read_text()).get("started")
+        except ValueError:
+            pass
+    return dict(state=state, started=started, log="\n".join(lines[-80:]), version=version())
+
+
 # --------------------------------------------------------------------------- runners
+def _now():
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _fmc(store, *arguments):
+    """Command line of fmc for this store."""
+    return [sys.executable, str(FMC), "--runs", str(store.runs), "--store", store.name,
+            "--exe", str(store.exe), *map(str, arguments)]
+
+
 class Runner:
     """A way of running the jobs of a run."""
 
     name = ""
+    first_state = "queued"   # state of a job between submit and the start of its process
 
-    def start(self, store, number):
-        """Start the jobs of a run that has its run document. Returns at once."""
+    def check(self, store, jobs):
+        """Raise FmcError if a run of this many jobs cannot be started."""
+
+    def start(self, store, number, jobs):
+        """Start jobs (list of job numbers) of a run that has its run document. Returns at once."""
         raise NotImplementedError
 
-    def alive(self, job):
-        """False if a job that the document calls running is known to be gone."""
-        return True
+    def refresh(self, store, number, document):
+        """Mark jobs that the document calls unfinished but that are known to be gone."""
+
+    def stop(self, store, number, jobs):
+        """End the processes of unfinished jobs (list of job entries)."""
+        raise NotImplementedError
 
 
 class LocalRunner(Runner):
-    """One job, a subprocess on this machine, detached from the caller."""
+    """A subprocess on this machine, detached from the caller, that runs the jobs in turn."""
 
     name = "local"
+    first_state = "starting"
 
-    def start(self, store, number):
-        subprocess.Popen([sys.executable, str(FMC), "--runs", str(store.runs), "--store", store.name,
-                          "--exe", str(store.exe), "execute", number],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
+    def check(self, store, jobs):
+        limit = int(os.environ.get("FASTMC_MAX_LOCAL_JOBS", 50))
+        if jobs > limit:
+            raise FmcError(f"{jobs} jobs: at most {limit} for a local run (the jobs run one after another)")
 
-    def alive(self, job):
+    def start(self, store, number, jobs):
+        arguments = [argument for job in jobs for argument in ("--job", job)]
+        process = subprocess.Popen(_fmc(store, "execute", number, *arguments),
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, start_new_session=True)
+        store.write_batch(number, {job: process.pid for job in jobs}, host=socket.gethostname())
+
+    @staticmethod
+    def _alive(job):
         if job.get("host") != socket.gethostname() or not job.get("batch_id"):
             return True
         try:
@@ -156,8 +273,161 @@ class LocalRunner(Runner):
             pass
         return True
 
+    def refresh(self, store, number, document):
+        for job in document["execution"]["jobs"]:
+            if job["state"] in ACTIVE and not self._alive(job):
+                store.write_job(number, job["job"], state="failed", finished=_now(),
+                                error="the process of this job is gone", only_if=job["state"])
 
-RUNNERS = {"local": LocalRunner}
+    def stop(self, store, number, jobs):
+        for process in {int(job["batch_id"]) for job in jobs
+                        if job.get("batch_id") and job.get("host") == socket.gethostname()}:
+            try:
+                if os.getpgid(process) == process:
+                    os.killpg(process, signal.SIGTERM)   # the fmc process and the application
+                else:
+                    os.kill(process, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+
+class CondorRunner(Runner):
+    """One HTCondor job per job of the run. The job runs `fmc execute RUN --job K` on a
+    worker node, in the environment set up by setup_fastmc.sh of the software folder.
+
+    Settings, from the environment (set them in setup_fastmc.sh or stbc/site.sh):
+      FASTMC_MAX_JOBS        jobs per run, default 200
+      FASTMC_MAX_USER_JOBS   jobs of this user in the queue, default 400
+      FASTMC_CONDOR_MEMORY   memory request per job, default 2 GB
+    Lines of the file stbc/condor.extra of the software folder are added to every job
+    description (job category, operating system and the like).
+    """
+
+    name = "condor"
+    first_state = "queued"
+    QUEUE_SECONDS = 30    # the batch system is asked for the state of a run at most this often
+    # JobStatus of HTCondor.
+    STATUS = {1: "idle", 2: "running", 3: "removed", 4: "completed", 5: "held", 6: "transferring output",
+              7: "suspended"}
+
+    @staticmethod
+    def _run(*command, timeout=120):
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        except FileNotFoundError:
+            raise FmcError(f"{command[0]} not found: no HTCondor on this machine") from None
+        except subprocess.SubprocessError as error:
+            raise FmcError(f"{command[0]}: {error}") from None
+        if done.returncode != 0:
+            raise FmcError(f"{' '.join(command[:2])} failed: {(done.stderr or done.stdout).strip()[-600:]}")
+        return done.stdout
+
+    def check(self, store, jobs):
+        limit = int(os.environ.get("FASTMC_MAX_JOBS", 200))
+        if jobs > limit:
+            raise FmcError(f"{jobs} jobs: at most {limit} per run (FASTMC_MAX_JOBS)")
+        user_limit = int(os.environ.get("FASTMC_MAX_USER_JOBS", 400))
+        queued = len(self._run("condor_q", getpass.getuser(), "-af", "ClusterId").split())
+        if queued + jobs > user_limit:
+            raise FmcError(f"{queued} jobs of {getpass.getuser()} in the queue, {jobs} more would pass the "
+                           f"limit of {user_limit} (FASTMC_MAX_USER_JOBS)")
+
+    def description(self, store, number, jobs, threads=1):
+        """Text of the job description (submit file) and of the script that a job runs."""
+        folder = store.folder(number)
+        setup = ROOT / "setup_fastmc.sh"
+        script = "\n".join([
+            "#!/bin/bash",
+            "# Job of a fastmc run; made by fmc, do not edit.",
+            f"source {setup}" if setup.exists() else "# no setup_fastmc.sh in the software folder",
+            f"exec {' '.join(_quote(part) for part in _fmc(store, 'execute', number))} --job \"$1\"", ""])
+        extra = ROOT / "stbc" / "condor.extra"
+        lines = ["# Job description of a fastmc run; made by fmc, do not edit.",
+                 "universe = vanilla",
+                 f"executable = {folder / 'job.sh'}",
+                 "arguments = $(job)",
+                 f"initialdir = {folder}",
+                 "output = jobs/$(job).out",
+                 "error = jobs/$(job).err",
+                 "log = condor.log",
+                 "getenv = false",
+                 f"request_cpus = {int(threads)}",
+                 f"request_memory = {os.environ.get('FASTMC_CONDOR_MEMORY', '2 GB')}",
+                 f"batch_name = fastmc-{store.name}-{number}"]
+        if extra.exists():
+            lines += [line for line in extra.read_text().splitlines() if line.strip() and not line.startswith("#")]
+        lines += ["queue job from (", *[f"  {int(job):03d}" for job in jobs], ")", ""]
+        return "\n".join(lines), script
+
+    def start(self, store, number, jobs):
+        folder = store.folder(number)
+        threads = int(store.read(number)["settings"]["form"].get("threads", 1))
+        text, script = self.description(store, number, jobs, threads)
+        (folder / "jobs").mkdir(exist_ok=True)
+        (folder / "job.sh").write_text(script)
+        (folder / "job.sh").chmod(0o755)
+        (folder / "condor.sub").write_text(text)
+        output = self._run("condor_submit", str(folder / "condor.sub"))
+        match = re.search(r"submitted to cluster (\d+)", output)
+        if not match:
+            raise FmcError(f"condor_submit: no cluster number in its output: {output.strip()[-300:]}")
+        store.write_batch(number, {job: f"{match.group(1)}.{index}" for index, job in enumerate(jobs)})
+        (folder / ".condor_q.json").unlink(missing_ok=True)
+
+    def queue(self, store, number, clusters):
+        """{batch id: (JobStatus, HoldReason)} of the jobs of these clusters in the queue, or
+        None if the batch system does not answer. Kept for QUEUE_SECONDS."""
+        kept = store.folder(number) / ".condor_q.json"
+        if kept.exists() and time.time() - kept.stat().st_mtime < self.QUEUE_SECONDS:
+            return json.loads(kept.read_text())
+        try:
+            output = self._run("condor_q", *sorted(clusters), "-af", "ClusterId", "ProcId", "JobStatus",
+                               "HoldReason")
+        except FmcError:
+            return None
+        queue = {}
+        for line in output.splitlines():
+            parts = line.split(None, 3)
+            if len(parts) >= 3 and parts[2].isdigit():
+                queue[f"{parts[0]}.{parts[1]}"] = [int(parts[2]), parts[3] if len(parts) > 3 else ""]
+        write_atomic(kept, json.dumps(queue))
+        return queue
+
+    def refresh(self, store, number, document):
+        unfinished = [job for job in document["execution"]["jobs"] if job["state"] in ACTIVE and job.get("batch_id")]
+        if not unfinished:
+            return
+        queue = self.queue(store, number, {str(job["batch_id"]).split(".")[0] for job in unfinished})
+        if queue is None:
+            return
+        for job in unfinished:
+            status, reason = queue.get(str(job["batch_id"]), (None, ""))
+            if status == 5:
+                error = f"held by the batch system: {reason}"
+            elif status in (None, 3, 4):
+                # Not in the queue any more. The job writes its state as its last action: read it again.
+                if store.read_job(number, job["job"]).get("state", job["state"]) not in ACTIVE:
+                    continue
+                error = "the job left the batch system without finishing (see jobs/*.err and condor.log)"
+            else:
+                continue
+            store.write_job(number, job["job"], state="failed", finished=_now(), error=error,
+                            only_if=job["state"])
+
+    def stop(self, store, number, jobs):
+        identities = [str(job["batch_id"]) for job in jobs if job.get("batch_id")]
+        if identities:
+            self._run("condor_rm", *identities)
+        (store.folder(number) / ".condor_q.json").unlink(missing_ok=True)
+
+
+def _quote(text):
+    import shlex
+
+    return shlex.quote(str(text))
+
+
+RUNNERS = {"local": LocalRunner, "condor": CondorRunner}
 
 
 # --------------------------------------------------------------------------- store
@@ -196,10 +466,17 @@ class Store:
 
     # -- run document
     def read(self, number):
+        """The run document, with the state of each job as the job itself wrote it."""
         path = self.folder(number) / "run.json"
         if not path.exists():
             raise FmcError(f"no run {self.name}:{number} in {self.runs}")
-        return json.loads(path.read_text())
+        document = json.loads(path.read_text())
+        execution = document["execution"]
+        for job in execution["jobs"]:
+            job.update(self.read_job(number, job["job"]))
+        execution["state"] = run_state(execution["jobs"], execution.get("merged", True),
+                                       execution.get("merge_error"))
+        return document
 
     def write(self, number, document):
         write_atomic(self.folder(number) / "run.json", json.dumps(clean(document), indent=1))
@@ -210,15 +487,88 @@ class Store:
                 for path in sorted(folder.rglob("*"))
                 if path.is_file() and not path.name.startswith(".")]
 
+    # -- state of a job: one file per job, written by the job
+    def job_path(self, number, job):
+        return self.folder(number) / "jobs" / f"{int(job):03d}.json"
+
+    def read_job(self, number, job):
+        """State of a job from its own file, with the batch identity that the submitter noted."""
+        try:
+            state = json.loads(self.job_path(number, job).read_text())
+        except (OSError, ValueError):
+            state = {}
+        try:
+            noted = json.loads((self.folder(number) / "jobs" / "batch.json").read_text()).get(str(int(job)))
+        except (OSError, ValueError):
+            noted = None
+        if noted and not state.get("batch_id"):
+            state.update(batch_id=noted["batch_id"], **({"host": noted["host"]} if noted.get("host") and
+                                                        not state.get("host") else {}))
+        return state
+
+    def write_batch(self, number, identities, host=None):
+        """Note the batch identities of jobs just submitted ({job: identity}). A file of its
+        own, written by the submitter only: the state files belong to the jobs."""
+        path = self.folder(number) / "jobs" / "batch.json"
+        path.parent.mkdir(exist_ok=True)
+        try:
+            noted = json.loads(path.read_text())
+        except (OSError, ValueError):
+            noted = {}
+        noted.update({str(int(job)): dict(batch_id=identity, host=host) for job, identity in identities.items()})
+        write_atomic(path, json.dumps(noted, indent=1))
+
+    def write_job(self, number, job, only_if=None, **changes):
+        """Change the state file of a job. only_if: only when the job is in this state now
+        (a job that has ended is not set back by a late caller)."""
+        present = self.read_job(number, job)
+        if only_if is not None and present.get("state", only_if) != only_if:
+            return present
+        present.update(job=int(job), **changes)
+        path = self.job_path(number, job)
+        path.parent.mkdir(exist_ok=True)
+        write_atomic(path, json.dumps(clean(present), indent=1))
+        return present
+
+    def lock(self, number, wait=0.0):
+        """Take the lock of a run folder (merge, change of name). True if taken."""
+        path = self.folder(number) / ".lock"
+        end = time.time() + wait
+        while True:
+            try:
+                path.mkdir()
+                return True
+            except FileExistsError:
+                try:
+                    if time.time() - path.stat().st_mtime > LOCK_SECONDS:
+                        path.rmdir()
+                        continue
+                except OSError:
+                    continue
+            if time.time() >= end:
+                return False
+            time.sleep(0.1)
+
+    def unlock(self, number):
+        try:
+            (self.folder(number) / ".lock").rmdir()
+        except OSError:
+            pass
+
     # -- new run
-    def document(self, number, form, name="", comment="", tags=(), where="local"):
+    def document(self, number, form, name="", comment="", tags=(), where="local", jobs=1):
         """The run document of a new run, from the settings of the form."""
         _, fmcrun, backend = _modules()
         form = backend.validate(form)
         if where not in RUNNERS:
             raise FmcError(f"unknown way of running: {where!r} (known: {sorted(RUNNERS)})")
+        jobs = int(jobs)
+        if not 1 <= jobs <= form["n"]:
+            raise FmcError(f"number of jobs must be between 1 and the number of primaries ({form['n']})")
         text, em = fmcrun.macro("events.h5", **backend.settings_of(form))
         information = version(self.exe)
+        first = RUNNERS[where].first_state
+        share, rest = divmod(form["n"], jobs)
         return dict(
             schema=SCHEMA,
             identity=dict(store=self.name, number=number, id=f"{self.name}:{number}", name=name,
@@ -228,79 +578,194 @@ class Store:
                         ("git_hash", "git_dirty", "interface", "geant4_version", "host",
                          "software", "executable")},
             settings=dict(form=form, macro=text, em=em),
-            execution=dict(where=where, state="queued", primaries=form["n"], cpu_seconds=None,
+            execution=dict(where=where, state=first, merged=False, primaries=form["n"], cpu_seconds=None,
                            wall_seconds=None,
-                           jobs=[dict(job=0, seed=form["seed"], primaries=form["n"], batch_id=None,
-                                      host=None, state="queued", cpu_seconds=None, started=None,
-                                      finished=None, error=None, events="events.h5")]),
+                           jobs=[dict(job=k, seed=form["seed"] + k, primaries=share + (k < rest),
+                                      batch_id=None, host=None, state=first, cpu_seconds=None,
+                                      wall_seconds=None, started=None, finished=None, error=None,
+                                      events="events.h5" if jobs == 1 else f"events_{k:03d}.h5")
+                                 for k in range(jobs)]),
             results=None,
             files=[])
 
-    def submit(self, form, name="", comment="", tags=(), where="local", wait=False):
+    def submit(self, form, name="", comment="", tags=(), where="local", wait=False, jobs=1):
         """Create a run and start it. wait: run it here and return when it is finished."""
         if not self.exe.exists():
             raise FmcError(f"application not found: {self.exe} (build it, or give --exe)")
         _, _, backend = _modules()
         form = backend.validate(form)   # before a number is taken
+        if where not in RUNNERS:
+            raise FmcError(f"unknown way of running: {where!r} (known: {sorted(RUNNERS)})")
+        runner = RUNNERS[where]()
+        if not wait:
+            runner.check(self, int(jobs))
         number = self.allocate()
         try:
-            self.write(number, self.document(number, form, name, comment, tags, where))
+            self.write(number, self.document(number, form, name, comment, tags, where, jobs))
+            if wait:
+                self.execute(number)
+            else:
+                runner.start(self, number, list(range(int(jobs))))
         except Exception:
             shutil.rmtree(self.folder(number), ignore_errors=True)
             raise
-        if wait:
-            self.execute(number)
-        else:
-            RUNNERS[where]().start(self, number)
         return self.status(number)
 
-    def execute(self, number):
-        """Run the job of a run here and wait for it. The macro executed is the one stored in
-        the run document, so the document alone defines the run."""
+    def execute(self, number, jobs=None):
+        """Run jobs of a run here, one after another, and wait for them; then merge the run if
+        no job is left. jobs: job numbers; default all jobs that have not started."""
+        document = self.read(number)
+        if jobs is None:
+            jobs = [job["job"] for job in document["execution"]["jobs"] if job["state"] in ("queued", "starting")]
+        for job in jobs:
+            self.run_job(number, int(job))
+        self.merge(number)
+        return self.read(number)
+
+    def run_job(self, number, job):
+        """Run one job here. The macro executed is that of the run document (job_macro), so
+        the document alone defines the run. The job writes its own state file only."""
         _, fmcrun, _ = _modules()
         folder = self.folder(number)
         document = self.read(number)
-        job = document["execution"]["jobs"][0]
-        (folder / "events.mac").write_text(document["settings"]["macro"])
-        job.update(state="running", batch_id=os.getpid(), host=socket.gethostname(),
-                   started=time.strftime("%Y-%m-%d %H:%M:%S"))
-        document["execution"]["state"] = "running"
-        self.write(number, document)
+        entries = {entry["job"]: entry for entry in document["execution"]["jobs"]}
+        if job not in entries:
+            raise FmcError(f"run {document['identity']['id']} has no job {job}")
+        entry = entries[job]
+        if entry["state"] not in ("queued", "starting"):
+            return entry   # stopped or started by another process in the meantime
+        stem = job_stem(document, entry)
+        (folder / f"{stem}.mac").write_text(job_macro(document, entry))
+        local = document["execution"]["where"] == "local"
+        self.write_job(number, job, state="running", host=socket.gethostname(), started=_now(),
+                       finished=None, error=None, **(dict(batch_id=os.getpid()) if local else {}))
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
         start = time.time()
         try:
-            fmcrun.execute(self.exe, folder / "events.mac", document["settings"]["em"], data=ROOT / "data")
+            fmcrun.execute(self.exe, folder / f"{stem}.mac", document["settings"]["em"], data=ROOT / "data")
             used = resource.getrusage(resource.RUSAGE_CHILDREN)
-            job["cpu_seconds"] = (used.ru_utime + used.ru_stime) - (before.ru_utime + before.ru_stime)
-            document["provenance"]["geant4_version"] = (
-                _version_in_log(folder / "events.log") or document["provenance"]["geant4_version"])
-            document["results"] = self.summarise(number)
-            job["state"] = "done"
-        except Exception as error:  # noqa: BLE001  (the reason goes into the document)
-            job.update(state="failed", error=str(error)[-3000:])
-        job["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
-        document["execution"].update(state=job["state"], cpu_seconds=job["cpu_seconds"],
-                                     wall_seconds=time.time() - start)
-        document["files"] = self.files(number)
-        self.write(number, document)
-        document["files"] = self.files(number)
-        self.write(number, document)   # with the final size of run.json itself
-        return document
+            changes = dict(state="done", cpu_seconds=(used.ru_utime + used.ru_stime)
+                           - (before.ru_utime + before.ru_stime))
+        except Exception as error:  # noqa: BLE001  (the reason goes into the state of the job)
+            changes = dict(state="failed", error=str(error)[-3000:])
+        return self.write_job(number, job, only_if="running", finished=_now(),
+                              wall_seconds=time.time() - start, **changes)
+
+    def merge(self, number, force=False):
+        """When no job of the run is unfinished: make the summary from the event files of the
+        finished jobs and complete the run document. Returns True if this call did it.
+        Several jobs can end at the same moment: a lock lets one of them merge."""
+        document = self.read(number)
+        execution = document["execution"]
+        if any(job["state"] in ACTIVE for job in execution["jobs"]):
+            return False
+        if execution.get("merged", True) and not force:
+            return False
+        if not self.lock(number):
+            return False
+        try:
+            document = self.read(number)
+            execution = document["execution"]
+            if any(job["state"] in ACTIVE for job in execution["jobs"]):
+                return False
+            done = [job for job in execution["jobs"] if job["state"] == "done"]
+            execution.update(merged=True, merge_error=None)
+            document["results"] = None
+            if done:
+                try:
+                    document["results"] = self.summarise(number)
+                    version_in_log = _version_in_log(self.folder(number) / f"{job_stem(document, done[0])}.log")
+                    document["provenance"]["geant4_version"] = (
+                        version_in_log or document["provenance"]["geant4_version"])
+                except Exception as error:  # noqa: BLE001  (the reason goes into the document)
+                    execution["merge_error"] = f"no summary: {error}"[-3000:]
+            execution.update(
+                state=run_state(execution["jobs"], True, execution["merge_error"]),
+                primaries_done=sum(job["primaries"] for job in done),
+                cpu_seconds=sum(job.get("cpu_seconds") or 0.0 for job in execution["jobs"]),
+                wall_seconds=sum(job.get("wall_seconds") or 0.0 for job in execution["jobs"]))
+            document["files"] = self.files(number)
+            self.write(number, document)
+            document["files"] = self.files(number)
+            self.write(number, document)   # with the final size of run.json itself
+            return True
+        finally:
+            self.unlock(number)
+
+    def resubmit(self, number):
+        """Start the failed and stopped jobs of a run again; the finished jobs are kept."""
+        document = self.read(number)
+        execution = document["execution"]
+        if execution["state"] in UNFINISHED:
+            raise FmcError(f"run {document['identity']['id']} is not finished (state {execution['state']})")
+        again = [job for job in execution["jobs"] if job["state"] in ("failed", "stopped")]
+        if not again:
+            raise FmcError(f"run {document['identity']['id']} has no failed or stopped job")
+        runner = RUNNERS[execution["where"]]()
+        runner.check(self, len(again))
+        try:
+            runner.stop(self, number, again)   # a held job is still in the batch system
+        except (FmcError, NotImplementedError):
+            pass
+        folder = self.folder(number)
+        for job in again:
+            for suffix in (".h5", ".log"):
+                (folder / f"{job_stem(document, job)}{suffix}").unlink(missing_ok=True)
+            self.write_job(number, job["job"], state=runner.first_state, batch_id=None, host=None,
+                           started=None, finished=None, error=None, cpu_seconds=None, wall_seconds=None)
+        self.write_batch(number, {job["job"]: None for job in again})
+        stored = json.loads((folder / "run.json").read_text())
+        stored["execution"].update(merged=False, merge_error=None)
+        self.write(number, stored)
+        runner.start(self, number, [job["job"] for job in again])
+        return self.status(number)
+
+    def stop(self, number):
+        """End the unfinished jobs of a run. Jobs that are done are kept, and merged."""
+        document = self.read(number)
+        execution = document["execution"]
+        unfinished = [job for job in execution["jobs"] if job["state"] in ACTIVE]
+        if not unfinished:
+            raise FmcError(f"run {document['identity']['id']} has no unfinished job (state {execution['state']})")
+        RUNNERS.get(execution["where"], LocalRunner)().stop(self, number, unfinished)
+        for job in unfinished:
+            self.write_job(number, job["job"], state="stopped", finished=_now(), error="stopped by the user")
+        self.merge(number)
+        return self.status(number)
+
+    def edit(self, number, name=None, comment=None, tags=None):
+        """Change name, comment or tags of a run. Nothing else of a run document can be changed."""
+        if not self.lock(number, wait=20.0):
+            raise FmcError(f"run {self.name}:{number} is being merged; try again")
+        try:
+            stored = json.loads((self.folder(number) / "run.json").read_text())
+            for key, value in (("name", name), ("comment", comment), ("tags", tags)):
+                if value is not None:
+                    stored["identity"][key] = value
+            self.write(number, stored)
+        finally:
+            self.unlock(number)
+        return self.status(number)
 
     # -- reading runs
     def status(self, number):
         """The run document with the present state: progress of running jobs, list of files."""
         document = self.read(number)
         execution = document["execution"]
-        if execution["state"] in ("queued", "running"):
-            runner = RUNNERS.get(execution["where"], Runner)()
-            progress = _progress(self.folder(number) / "events.log", execution["primaries"])
+        if execution["state"] in ACTIVE:
+            RUNNERS.get(execution["where"], Runner)().refresh(self, number, document)
+            document = self.read(number)
+            execution = document["execution"]
+        if execution["state"] == "merging" and self.merge(number):
+            document = self.read(number)
+            execution = document["execution"]
+        if execution["state"] in UNFINISHED:
+            done = 0.0
             for job in execution["jobs"]:
-                job["progress"] = progress
-                if job["state"] == "running" and not runner.alive(job):
-                    job.update(state="failed", error="the process of this job is gone")
-                    execution["state"] = "failed"
-            execution["progress"] = progress
+                job["progress"] = 1.0 if job["state"] == "done" else 0.0 if job["state"] not in ACTIVE else (
+                    _progress(self.folder(number) / f"{job_stem(document, job)}.log", job["primaries"]))
+                done += job["progress"] * job["primaries"]
+            execution["progress"] = done / max(1, execution["primaries"])
             document["files"] = self.files(number)
         document["folder"] = str(self.folder(number))
         return document
@@ -312,19 +777,24 @@ class Store:
         for number in reversed(self.numbers()):
             try:
                 document = self.status(number)
-            except (FmcError, ValueError, KeyError) as error:
+                form, execution = document["settings"]["form"], document["execution"]
+                jobs = execution["jobs"]
+                row = dict(id=document["identity"]["id"], store=self.name, number=number,
+                           name=document["identity"]["name"], date=document["identity"]["date"],
+                           tags=document["identity"].get("tags", []),
+                           mode=form.get("mode"), preset=form.get("preset"),
+                           source=backend.source_label(form), primaries=execution["primaries"],
+                           primaries_done=execution.get("primaries_done"),
+                           state=execution["state"], progress=execution.get("progress"),
+                           where=execution.get("where"), jobs=len(jobs),
+                           jobs_done=sum(job["state"] == "done" for job in jobs),
+                           jobs_failed=sum(job["state"] in ("failed", "stopped") for job in jobs),
+                           git_hash=document["provenance"].get("git_hash"),
+                           rate=None, error=None, alpha=None, alpha_call=None, cpu_per_primary_s=None)
+            except (FmcError, ValueError, KeyError, TypeError) as error:
                 rows.append(dict(id=f"{self.name}:{number}", store=self.name, number=number,
                                  state="unreadable", error=str(error)))
                 continue
-            form, execution = document["settings"]["form"], document["execution"]
-            row = dict(id=document["identity"]["id"], store=self.name, number=number,
-                       name=document["identity"]["name"], date=document["identity"]["date"],
-                       tags=document["identity"].get("tags", []),
-                       mode=form.get("mode"), preset=form.get("preset"),
-                       source=backend.source_label(form), primaries=execution["primaries"],
-                       state=execution["state"], progress=execution.get("progress"),
-                       git_hash=document["provenance"].get("git_hash"),
-                       rate=None, error=None, alpha=None, alpha_call=None, cpu_per_primary_s=None)
             if document.get("results"):
                 headline = document["results"]["selections"]["all"]
                 row.update(rate=headline["rate"], error=headline["error"], alpha=headline["alpha"],
@@ -333,19 +803,38 @@ class Store:
             rows.append(row)
         return rows
 
-    def delete(self, number):
-        document = self.status(number)
-        if document["execution"]["state"] in ("queued", "running"):
-            raise FmcError(f"run {document['identity']['id']} is not finished")
-        shutil.rmtree(self.folder(number))
-        return dict(deleted=document["identity"]["id"])
+    def delete(self, numbers):
+        """Remove finished runs with their folders. Nothing is removed if one is not finished."""
+        documents = [self.status(number) for number in numbers]
+        for document in documents:
+            if document["execution"]["state"] in UNFINISHED:
+                raise FmcError(f"run {document['identity']['id']} is not finished: stop it first")
+        for number in numbers:
+            shutil.rmtree(self.folder(number))
+        return dict(deleted=[document["identity"]["id"] for document in documents])
+
+    def checksums(self, number):
+        """SHA-256 of every file of a run folder."""
+        import hashlib
+
+        result = {}
+        for entry in self.files(number):
+            digest = hashlib.sha256()
+            with open(self.folder(number) / entry["name"], "rb") as handle:
+                while block := handle.read(1 << 20):
+                    digest.update(block)
+            result[entry["name"]] = digest.hexdigest()
+        return dict(id=f"{self.name}:{number}", folder=str(self.folder(number)), files=result)
 
     # -- summary
     def events(self, number):
         """The events of a run, read with analysis/fmc.py."""
         fmc, _, _ = _modules()
         document = self.read(number)
-        paths = [self.folder(number) / job["events"] for job in document["execution"]["jobs"]]
+        paths = [self.folder(number) / job["events"] for job in document["execution"]["jobs"]
+                 if job["state"] == "done"]
+        if not paths:
+            raise FmcError(f"run {document['identity']['id']} has no finished job")
         missing = [str(path) for path in paths if not path.exists()]
         if missing:
             raise FmcError(f"event file missing: {', '.join(missing)}")
@@ -432,7 +921,7 @@ class Store:
             state = state if state in ("done", "failed") else "failed"
             job = document["execution"]["jobs"][0]
             job.update(state=state, error=status.get("error"), started=document["identity"]["date"])
-            document["execution"].update(state=state, wall_seconds=status.get("seconds"))
+            document["execution"].update(state=state, merged=True, wall_seconds=status.get("seconds"))
             self.write(number, document)
             if state == "done":
                 try:
@@ -478,6 +967,7 @@ def selection_numbers(fmc, run, mask, calls_per_primary):
     """Numbers of one selection: analysis/fmc.py score, acceleration factor per primary and
     per kernel call."""
     numbers = fmc.score(run, mask)
+    numbers.setdefault("fraction", 0.0)   # a selection without events
     value, error = fmc.alpha(numbers) if numbers["rate"] > 0 else (0.0, 0.0)
     numbers.update(alpha=value, alpha_error=error, alpha_call=None, alpha_call_error=None)
     if calls_per_primary > 0:
@@ -626,7 +1116,8 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False):
             raise FmcError(f"{folder}: summary file has other deposit bins; make it again (fmc summarise)")
         n = int(arrays["primaries"])
         if from_events:
-            run = fmc.load([Path(folder) / job["events"] for job in document["execution"]["jobs"]])
+            run = fmc.load([Path(folder) / job["events"] for job in document["execution"]["jobs"]
+                            if job.get("state", "done") == "done"])
             numbers = fmc.score(run, run.select(nsites=nsites, edep=(edges[first], edges[last])))
             rate, error = numbers["rate"], numbers["error"]
             values, errors = fmc.histogram(run, "edep", edges[first:last + 1],

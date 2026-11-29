@@ -12,6 +12,8 @@
 <div class="bar">
   <input type="search" id="filter" placeholder="Filter: name, mode, source, state, tag …" autocomplete="off">
   <button type="submit">Compare selected</button>
+  <button type="submit" class="danger" formmethod="post" formaction="{{ url_for('delete_runs') }}"
+          data-confirm="Delete the selected runs with all their files? This cannot be undone.">Delete selected</button>
   <span class="hint">The first selected run (top of the table) is the reference. Click a column title to sort.</span>
 </div>
 <table id="runs" class="list">
@@ -23,8 +25,8 @@
 </tr></thead>
 <tbody>
 {% for row in rows %}
-<tr data-id="{{ row.id }}" data-state="{{ row.state }}">
-  <td>{% if row.state == 'done' %}<input type="checkbox" name="run" value="{{ row.id }}">{% endif %}</td>
+<tr data-id="{{ row.id }}" data-state="{{ row.state }}"{% if row.stale %} class="stale" title="store not reachable: as last seen"{% endif %}>
+  <td>{% if row.state in ('done', 'incomplete', 'failed', 'stopped') and not row.stale %}<input type="checkbox" name="run" value="{{ row.id }}">{% endif %}</td>
   <td><a href="{{ url_for('run_page', run_id=row.id) }}">{{ row.id }}</a></td>
   {% if row.state == 'unreadable' %}
   <td colspan="9" class="problem">run document not readable: {{ row.error }}</td>
@@ -34,7 +36,7 @@
   <td>{{ row.mode }}</td>
   <td>{{ row.preset }}, {{ row.source }}</td>
   <td class="number" data-value="{{ row.primaries }}">{{ '{:,}'.format(row.primaries) }}</td>
-  <td class="state state-{{ row.state }}">{{ row.state }}{% if row.state == 'running' %} {{ '%.0f' % (100 * (row.progress or 0)) }} %{% endif %}</td>
+  <td class="state state-{{ row.state }}">{{ row.state }}{% if row.state == 'running' %} {{ '%.0f' % (100 * (row.progress or 0)) }} %{% endif %}{% if row.jobs and row.jobs > 1 %} <span class="hint">{{ row.jobs_done }}/{{ row.jobs }} jobs</span>{% endif %}{% if row.stale %} <span class="hint">(last seen)</span>{% endif %}</td>
   <td class="number" data-value="{{ row.rate if row.rate is not none else '' }}">{% if row.rate is not none %}{{ row.rate|sci(4) }} ± {{ row.error|sci(1) }}{% endif %}</td>
   <td class="number" data-value="{{ row.alpha if row.alpha is not none else '' }}">{% if row.alpha is not none %}{{ row.alpha|fix(0) }}{% endif %}</td>
   <td class="number" data-value="{{ row.cpu_per_primary_s if row.cpu_per_primary_s is not none else '' }}">{% if row.cpu_per_primary_s is not none %}{{ row.cpu_per_primary_s|sci(2) }}{% endif %}</td>

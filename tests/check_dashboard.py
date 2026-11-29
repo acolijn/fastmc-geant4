@@ -186,6 +186,12 @@ def main():
                          stdin=json.dumps(dict(mode="analog-gamma", window=False, n=60000, seed=11)))
         plain_id = plain["identity"]["id"]
         results["fmc submit --wait runs plain Geant4"] = plain["execution"]["state"] == "done"
+        # A run without any event (plain Geant4, few primaries, recoil window): the page must answer.
+        empty = fmc_json(runs, "submit", "--config", "-", "--name", "empty", "--wait",
+                         stdin=json.dumps(dict(mode="analog-gamma", n=2000, seed=12)))
+        results["run page of a run without events"] = (
+            empty["results"]["selections"]["all"]["events"] == 0
+            and client.get(f"/run/{empty['identity']['id']}").status_code == 200)
 
         # 3. unique run numbers
         code = ("import sys; sys.path.insert(0, sys.argv[1]); import fmcstore; "
@@ -215,7 +221,7 @@ def main():
                   f"/figure/comparison.csv?{compare_query}", f"/figure/comparison.pdf?{compare_query}",
                   "/figure/geometry.png?preset=shielded&fv_radius=40&fv_height=100",
                   f"/file/{first_id}/events.mac", "/static/style.css", "/static/app.js"]
-        routes += [f"/figure/{first_id}/{kind}.{fmt}" for kind in ("spectrum", "positions", "weights", "c2")
+        routes += [f"/figure/{first_id}/{kind}.{fmt}" for kind in ("spectrum", "r2", "z", "positions", "weights", "c2")
                    for fmt in ("png", "pdf", "csv")]
         failed = [route for route in routes if client.get(route).status_code != 200]
         results[f"{len(routes)} pages and routes answer"] = not failed

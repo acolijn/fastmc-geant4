@@ -1,6 +1,7 @@
 // Dashboard of fastmc. Plain JavaScript: filter and sort of the runs table, state of
 // running runs, macro of the form of a new run. All data come from the JSON interface.
 "use strict";
+const UNFINISHED = ["queued", "starting", "running", "merging"];
 
 // ---- Runs: filter, sort, state of unfinished runs
 (function () {
@@ -33,7 +34,7 @@
       rows.forEach((row) => body.appendChild(row));
     });
   });
-  const unfinished = () => Array.from(body.rows).filter((row) => ["queued", "running"].includes(row.dataset.state));
+  const unfinished = () => Array.from(body.rows).filter((row) => UNFINISHED.includes(row.dataset.state));
   async function poll() {
     if (!unfinished().length) return;
     try {
@@ -42,7 +43,7 @@
       for (const row of unfinished()) {
         const run = byId[row.dataset.id];
         if (!run) continue;
-        if (!["queued", "running"].includes(run.state)) { window.location.reload(); return; }
+        if (!UNFINISHED.includes(run.state)) { window.location.reload(); return; }
         row.dataset.state = run.state;
         const cell = row.querySelector("td.state");
         cell.className = "state state-" + run.state;
@@ -57,12 +58,12 @@
 // ---- Run: progress of an unfinished run
 (function () {
   const state = document.getElementById("run-state");
-  if (!state || !["queued", "running"].includes(state.dataset.state)) return;
+  if (!state || !UNFINISHED.includes(state.dataset.state)) return;
   async function poll() {
     try {
       const data = await (await fetch("/api/run/" + encodeURIComponent(state.dataset.id))).json();
       const execution = data.run.execution;
-      if (!["queued", "running"].includes(execution.state)) { window.location.reload(); return; }
+      if (!UNFINISHED.includes(execution.state)) { window.location.reload(); return; }
       state.textContent = execution.state;
       state.className = "state state-" + execution.state;
       document.getElementById("run-progress").value = execution.progress || 0;
@@ -127,3 +128,15 @@ document.querySelectorAll("form[data-confirm]").forEach(function (form) {
     if (!window.confirm(form.dataset.confirm)) event.preventDefault();
   });
 });
+document.querySelectorAll("button[data-confirm]").forEach(function (button) {
+  button.addEventListener("click", function (event) {
+    if (!window.confirm(button.dataset.confirm)) event.preventDefault();
+  });
+});
+// New run: another store has its own software and choices.
+(function () {
+  const store = document.getElementById("store");
+  if (store) store.addEventListener("change", function () {
+    window.location = "/new?store=" + encodeURIComponent(store.value);
+  });
+})();

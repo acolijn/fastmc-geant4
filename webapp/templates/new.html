@@ -18,8 +18,13 @@
     <label class="wide">Comment <input type="text" name="comment" value="{{ identity.comment }}"></label>
     <label>Tags (comma separated) <input type="text" name="tags" value="{{ identity.tags }}"></label>
     <label>Where to run
-      <select name="store">{% for name, spec in stores.items() %}<option value="{{ name }}" {{ 'selected' if name == store }} {{ 'disabled' if spec.kind != 'local' }}>{{ name }}{{ ' (not built yet)' if spec.kind != 'local' }}</option>{% endfor %}</select></label>
-    <label>Jobs <input type="number" value="1" disabled title="More than one job: runs on STBC, step 5e"></label>
+      <select name="store" id="store">{% for name, spec in stores.items() %}<option value="{{ name }}" {{ 'selected' if name == store }}>{{ name }}{{ ' (' ~ spec.host ~ ')' if spec.kind == 'ssh' }}</option>{% endfor %}</select></label>
+    <label>Jobs <input type="number" name="jobs" value="{{ jobs }}" min="1" step="1"
+      title="The primaries are divided over the jobs; job k has seed + k"></label>
+    <p class="hint">Jobs of this store run {{ 'as HTCondor jobs, at the same time' if where == 'condor' else 'on this machine, one after another' }}.
+      Each job has its own seed (seed, seed + 1, …); the results are merged into one run.</p>
+    {% if software.refuse %}<p class="problem">{{ software.refuse }}</p>{% endif %}
+    {% if software.warning %}<p class="note">{{ software.warning }}. Update it on the page Setup.</p>{% endif %}
   </fieldset>
   <fieldset><legend>Geometry and source</legend>
     <label>{{ labels.preset }}

@@ -86,6 +86,10 @@ if(TARGET detector)
   add_test(NAME step5d_dashboard
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_dashboard.py
             --exe $<TARGET_FILE:detector>)
+  # Step 5e: runs of several jobs, merge, HTCondor and a store over ssh (stand-ins in tests/fake).
+  add_test(NAME step5e_stbc
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_stbc.py
+            --exe $<TARGET_FILE:detector>)
 endif()
 
 # Step 5c: electrons of the forced interactions followed by Geant4.

@@ -11,14 +11,36 @@
   <a class="button" href="{{ url_for('api_run', run_id=identity.id) }}">JSON</a>
 </p>
 {% if identity.comment %}<p class="note">{{ identity.comment }}</p>{% endif %}
+{% if problem %}<p class="problem">{{ problem }}</p>{% endif %}
+{% if fetched %}<p class="note">Copied to this machine: {{ fetched }}.</p>{% endif %}
 
-{% if execution.state in ('queued', 'running') %}
-<p>Progress: <progress id="run-progress" max="1" value="{{ execution.progress or 0 }}"></progress>
-   <span id="run-percent">{{ '%.0f' % (100 * (execution.progress or 0)) }} %</span></p>
+{% set failed_jobs = execution.jobs|selectattr('state', 'in', ['failed', 'stopped'])|list %}
+<div class="bar">
+{% if execution.state in unfinished %}
+  <span>Progress: <progress id="run-progress" max="1" value="{{ execution.progress or 0 }}"></progress>
+   <span id="run-percent">{{ '%.0f' % (100 * (execution.progress or 0)) }} %</span></span>
+  {% if execution.state != 'merging' %}
+  <form method="post" action="{{ url_for('run_action', run_id=identity.id, action='stop') }}" data-confirm="Stop run {{ identity.id }}? Jobs that are done are kept.">
+    <button type="submit" class="danger">Stop this run</button></form>
+  {% endif %}
+{% elif failed_jobs %}
+  <form method="post" action="{{ url_for('run_action', run_id=identity.id, action='resubmit') }}">
+    <button type="submit">Run the {{ failed_jobs|length }} failed or stopped job{{ 's' if failed_jobs|length > 1 }} again</button></form>
 {% endif %}
-{% for job in execution.jobs if job.error %}
-<h2>Job {{ job.job }} failed</h2><pre class="problem">{{ job.error }}</pre>
+{% if remote and execution.state not in unfinished %}
+  <form method="post" action="{{ url_for('run_action', run_id=identity.id, action='fetch') }}">
+    <button type="submit" title="Copies the whole run folder, with the event files, and compares checksums">Fetch to this machine</button></form>
+{% endif %}
+</div>
+{% if execution.state == 'incomplete' %}
+<p class="problem">Incomplete: {{ failed_jobs|length }} of {{ execution.jobs|length }} jobs did not finish. The results below are from
+  {{ '{:,}'.format(execution.primaries_done or 0) }} of {{ '{:,}'.format(execution.primaries) }} primaries.</p>
+{% endif %}
+{% if execution.merge_error %}<pre class="problem">{{ execution.merge_error }}</pre>{% endif %}
+{% for job in failed_jobs[:3] if job.error %}
+<h2>Job {{ job.job }}: {{ job.state }}</h2><pre class="problem">{{ job.error }}</pre>
 {% endfor %}
+{% if failed_jobs|length > 3 %}<p class="hint">{{ failed_jobs|length - 3 }} more jobs with an error: see the table Jobs.</p>{% endif %}
 
 {% if summary %}
 {% set results = summary.results %}{% set all = results.selections['all'] %}
@@ -55,14 +77,16 @@ Per kernel call: α divided by the mean number of kernel calls per primary.
 {% if results.classes_not_shown %} Numbers of sites without their own row: {{ results.classes_not_shown|join(', ') }}.{% endif %}</p>
 
 <h2>Figures</h2>
+<div class="figures">
 {% for kind, title in figures %}
-<figure>
+<figure class="{{ 'wide' if kind == 'weights' }}">
   <figcaption>{{ title }}
     <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf') }}">PDF</a>
     <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv') }}">CSV</a></figcaption>
   <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png') }}" alt="{{ title }}">
 </figure>
 {% endfor %}
+</div>
 {% endif %}
 
 <h2>Settings</h2>
@@ -89,7 +113,7 @@ Per kernel call: α divided by the mean number of kernel calls per primary.
 <table class="list">
 <thead><tr><th>Job</th><th>Where</th><th>Seed</th><th>Primaries</th><th>Batch id</th><th>State</th><th>Started</th><th>Finished</th><th>CPU time (s)</th></tr></thead>
 <tbody>{% for job in execution.jobs %}
-<tr><td>{{ job.job }}</td><td>{{ execution.where }}{% if job.host %}, {{ job.host }}{% endif %}</td><td class="number">{{ job.seed }}</td>
+<tr{% if job.error %} title="{{ job.error[-300:] }}"{% endif %}><td>{{ job.job }}</td><td>{{ execution.where }}{% if job.host %}, {{ job.host }}{% endif %}</td><td class="number">{{ job.seed }}</td>
   <td class="number">{{ '{:,}'.format(job.primaries) }}</td><td>{{ job.batch_id or '' }}</td>
   <td class="state state-{{ job.state }}">{{ job.state }}</td><td>{{ job.started or '' }}</td><td>{{ job.finished or '' }}</td>
   <td class="number">{{ job.cpu_seconds|fix(1) }}</td></tr>
@@ -103,7 +127,15 @@ Per kernel call: α divided by the mean number of kernel calls per primary.
 <tr><td><a href="{{ url_for('run_file', run_id=identity.id, name=file.name) }}">{{ file.name }}</a></td><td class="number">{{ file.bytes|size }}</td></tr>
 {% endfor %}</tbody></table>
 
-{% if execution.state not in ('queued', 'running') %}
+<h2>Name, comment and tags</h2>
+<form method="post" action="{{ url_for('run_action', run_id=identity.id, action='edit') }}" class="bar">
+  <label>Name <input type="text" name="name" value="{{ identity.name }}" size="24"></label>
+  <label>Comment <input type="text" name="comment" value="{{ identity.comment }}" size="48"></label>
+  <label>Tags (comma separated) <input type="text" name="tags" value="{{ identity.tags|join(', ') }}" size="24"></label>
+  <button type="submit">Save</button>
+</form>
+
+{% if execution.state not in unfinished %}
 <form method="post" action="{{ url_for('delete_run', run_id=identity.id) }}" data-confirm="Delete run {{ identity.id }} with all its files? This cannot be undone.">
   <p><button type="submit" class="danger">Delete this run</button></p>
 </form>

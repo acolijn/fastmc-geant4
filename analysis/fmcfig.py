@@ -14,7 +14,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-RUN_KINDS = ("spectrum", "positions", "weights", "c2")
+RUN_KINDS = ("spectrum", "r2", "z", "positions", "c2", "weights")
+SIZE = (7.0, 4.2)        # all figures of a run, in inches; the weights are one row of five
+WIDE = (15.0, 3.2)
 KINDS = RUN_KINDS + ("geometry", "comparison")
 FORMATS = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
 COLOURS = ["#1f1f1f", "#2b6ca3", "#c97a12", "#2e8b57", "#b3261e", "#6b4fa0", "#8c6d31", "#3a9aa8",
@@ -66,7 +68,7 @@ def spectrum(document, arrays):
     shown = min(shown, len(edges) - 2)   # the open last bin has no width
     edges = edges[:shown + 1]
     width = np.diff(edges)
-    figure, axis = plt.subplots(figsize=(8, 4.2))
+    figure, axis = plt.subplots(figsize=SIZE)
     table = pd.DataFrame({"edep_low_keV": edges[:-1], "edep_high_keV": edges[1:]})
     for c, k in enumerate(arrays["classes"]):
         values = arrays["spectrum_w"][c, :shown] / n / width
@@ -87,7 +89,7 @@ def positions(document, arrays):
     """r^2-z map of the first site."""
     r2, z = arrays["r2_edges"], arrays["z_edges"]
     values = arrays["positions"] / float(arrays["primaries"])
-    figure, axis = plt.subplots(figsize=(7, 4.4))
+    figure, axis = plt.subplots(figsize=SIZE)
     positive = values[values > 0]
     if len(positive):
         norm = matplotlib.colors.LogNorm(vmin=positive.min(), vmax=positive.max())
@@ -104,10 +106,43 @@ def positions(document, arrays):
     return figure, table
 
 
+def _projection(document, arrays, along):
+    """Distribution of r^2 or z of the first site: the r^2-z map summed over the other axis."""
+    r2, z = arrays["r2_edges"], arrays["z_edges"]
+    values = arrays["positions"] / float(arrays["primaries"])
+    if along == "r2":
+        edges, values, name, unit = r2, values.sum(axis=1), "r$^2$", "cm$^2$"
+        columns = ("r2_low_cm2", "r2_high_cm2")
+    else:
+        edges, values, name, unit = z, values.sum(axis=0), "z", "cm"
+        columns = ("z_low_cm", "z_high_cm")
+    density = values / np.diff(edges)
+    figure, axis = plt.subplots(figsize=SIZE)
+    axis.stairs(density, edges, lw=1.1, color=COLOURS[0])
+    axis.set_xlim(edges[0], edges[-1])
+    axis.set_ylim(bottom=0)
+    axis.set_xlabel(f"{name} of the first site ({unit})")
+    axis.set_ylabel(f"events per primary per {unit}")
+    axis.set_title(_title(document), fontsize=9)
+    figure.tight_layout()
+    table = pd.DataFrame({columns[0]: edges[:-1], columns[1]: edges[1:], "events_per_primary": values})
+    return figure, table
+
+
+def r2(document, arrays):
+    """Distribution of r^2 of the first site, all events."""
+    return _projection(document, arrays, "r2")
+
+
+def z(document, arrays):
+    """Distribution of z of the first site, all events."""
+    return _projection(document, arrays, "z")
+
+
 def weights(document, arrays):
     """Distributions of the event weight and of the factors p1 to p4."""
     names = [str(name) for name in arrays["weight_names"]]
-    figure, axes = plt.subplots(1, len(names), figsize=(15, 3.2))
+    figure, axes = plt.subplots(1, len(names), figsize=WIDE)
     columns = {}
     for index, (axis, name) in enumerate(zip(axes, names)):
         edges, counts = arrays["weight_edges"][index], arrays["weight_counts"][index]
@@ -124,7 +159,7 @@ def weights(document, arrays):
 
 def c2(document, arrays):
     """c^2 from the first primaries of the run: must be flat."""
-    figure, axis = plt.subplots(figsize=(7, 3.6))
+    figure, axis = plt.subplots(figsize=SIZE)
     table = pd.DataFrame({"primaries": arrays["c2_primaries"]})
     for c, k in enumerate(arrays["classes"]):
         axis.plot(arrays["c2_primaries"], arrays["c2"][c], ".-", color=COLOURS[c % len(COLOURS)],
@@ -195,4 +230,5 @@ def _title(document):
     return f"{identity['id']}  {identity['name']}".strip()
 
 
-RUN_FIGURES = {"spectrum": spectrum, "positions": positions, "weights": weights, "c2": c2}
+RUN_FIGURES = {"spectrum": spectrum, "r2": r2, "z": z, "positions": positions, "c2": c2,
+               "weights": weights}

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stand-in for ssh in the tests: runs the command on this machine. Options (-o X, -x ...)
+# are dropped; the host "down" cannot be reached. Used through FASTMC_SSH and by rsync -e.
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o|-l|-p|-i|-F) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+host=$1
+shift
+if [ "$host" = "down" ]; then
+  echo "ssh: connect to host down port 22: Connection refused" >&2
+  exit 255
+fi
+exec sh -c "$*"

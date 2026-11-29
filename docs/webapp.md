@@ -1,7 +1,8 @@
 # Dashboard and the program `fmc`
 
 A dashboard to start runs of the example application and to look at the
-results (step 5d). It replaces the Streamlit application of step 5b.
+results (step 5d), on the laptop and on the STBC cluster (step 5e). It
+replaces the Streamlit application of step 5b.
 
 - All logic sits in one command-line program, `bin/fmc`. It runs where the
   data are and prints JSON; figures are PNG, PDF or CSV files.
@@ -29,9 +30,9 @@ environment variable `FASTMC_TOKEN` is set.
 | --- | --- |
 | **Runs** | table of all runs: number, name, date, mode, source, primaries, state or progress, events per primary with error, acceleration factor, CPU time per primary. Filter, sort by a click on a column title, select runs for a comparison. A click on a run opens its page |
 | **New run** | one form: name, comment, tags, store; geometry and source; physics; fiducial volume; selection; kernel switches; neutrons; event as a whole; primaries, threads, seed. The macro that will be executed and a drawing of the geometry are shown beside the form and follow the form. "New run with these settings" on a run page fills the form from that run |
-| **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures (spectrum, position of the first site, weights p1 to p4, c² against the number of primaries), each with PDF and CSV; all settings in groups; software version; macro; jobs; files with download |
+| **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures, all of one size (spectrum, c² against the number of primaries, r² and z of the first site, r²–z map) and the weights p1 to p4 as one row, each with PDF and CSV; all settings in groups; software version; macro; jobs; files with download. Actions: stop a running run, run failed jobs again, change name, comment and tags, fetch to this machine (runs of a store on another machine), delete |
 | **Compare** | a reference run and others, in one selection (number of sites, range of the summed deposit): events per primary, ratio to the reference, difference / error, c², acceleration factor, CPU time per primary; overlaid spectra and their ratio |
-| **Setup** | the stores, with Save and a Check per store |
+| **Setup** | the stores, with Save and a Check per store; for a store on another machine the software version there against the one here, and a button that updates the software there |
 
 JSON interface: `/api/runs`, `/api/run/<store>:<number>`, `/api/compare?run=...&run=...`.
 
@@ -75,7 +76,12 @@ number is taken by creating the run folder).
 | `events.mac` | the macro that was executed |
 | `events.log` | output of the application |
 | `events.h5` | the weighted events ([Output files](output.md)) |
+| `jobs/000.json` | state of job 0, written by the job; `jobs/batch.json`: batch identities, written at submit |
 | `figures/` | figures made by `fmc figure` |
+| `condor.sub`, `job.sh`, `condor.log`, `jobs/000.out` | HTCondor runs: job description, job script, log of the batch system, output of the job |
+
+A run of M jobs has `events_000.mac`, `.log`, `.h5` to `events_<M−1>.*` instead
+of `events.*`.
 
 There is no database: the list of runs is a scan of the run folders.
 
@@ -120,6 +126,37 @@ that). This is why Compare needs no event files, and runs of different stores
 can be compared without copying events. Limits of a deposit range move to the
 nearest bin edge.
 
+## Jobs, merge and states
+
+A run can be divided over M jobs ("Jobs" in the form, `fmc submit --jobs M`).
+
+- Job k has the seed `seed + k` and N/M primaries (the first jobs one more if
+  N is not a multiple of M). Its macro is the macro of the run document with
+  these three lines and the name of the output file replaced.
+- Local store: the jobs run one after another in one process. HTCondor: one
+  batch job per job, at the same time.
+- Every job writes only its own state file. When the last job ends the run is
+  **merged**: the summary is made from the event files of all finished jobs
+  (the per-primary sums of all primaries, so errors and c² are those of one
+  run of N primaries), and `run.json` gets the results. If two jobs end at
+  the same moment, a lock lets one of them merge. `fmc status` merges a run
+  that was left unmerged.
+
+| State of a run | Meaning |
+| --- | --- |
+| `starting` | local run: the process is started, the event loop not yet |
+| `queued` | HTCondor: no job has started |
+| `running` | at least one job runs or is done, and one is not finished |
+| `merging` | all jobs ended, summary not yet made |
+| `done` | all jobs done |
+| `incomplete` | some jobs done, some failed or stopped. The results are from the primaries of the jobs that are done (`primaries_done`). "Run the failed jobs again" (`fmc resubmit`) starts only those and merges again |
+| `failed`, `stopped` | no job done |
+
+A job on HTCondor that is no longer in the queue and has not written its end
+is marked failed ("left the batch system"); a held job is marked failed with
+the reason of the batch system. The batch system is asked at most once per
+30 s per run.
+
 ## Figure of merit
 
 As defined in the first paper and in [Plain Geant4 reference and analysis](analysis.md):
@@ -144,22 +181,30 @@ bin/fmc [--runs FOLDER] [--store NAME] [--exe PATH] COMMAND ...
 | `check` | state of the store: folder exists and is writable, number of runs, free space, version |
 | `choices` | what the form offers, and its default values |
 | `macro --config FILE` | the macro of a form, without starting a run |
-| `submit --config FILE [--name ..] [--comment ..] [--tags a,b] [--wait]` | new run; prints its run document. `--wait`: run here and return when finished |
+| `submit --config FILE [--name ..] [--comment ..] [--tags a,b] [--jobs M] [--where local\|condor] [--wait]` | new run; prints its run document. `--wait`: run here and return when finished |
 | `status RUN` | the run document with the present state and progress |
 | `list` | one row per run |
 | `summary RUN [--from-events]` | the numbers of the Run page; `--from-events`: computed again from the event file |
 | `compare RUN RUN ... [--nsites K] [--low KEV] [--high KEV] [--from-events]` | the numbers of the Compare page, the first run as reference |
 | `figure KIND [RUN ...] [--format png\|pdf\|csv] [--out FILE \| --stdout]` | a figure: `spectrum`, `positions`, `weights`, `c2`, `geometry`, `comparison` |
 | `cat RUN FILE` | a file of the run folder, to standard output |
-| `delete RUN` | removes a finished run with its folder |
+| `delete RUN [RUN ...]` | removes finished runs with their folders; nothing is removed if one of them is not finished |
+| `stop RUN` | ends the unfinished jobs (local: the process; HTCondor: `condor_rm`); jobs that are done are kept and merged |
+| `resubmit RUN` | starts the failed and stopped jobs again |
+| `edit RUN [--name ..] [--comment ..] [--tags a,b]` | changes name, comment, tags; nothing else of a run document can be changed |
+| `merge RUN` | makes summary and results again from the finished jobs |
+| `checksum RUN` | SHA-256 of every file of the run folder |
+| `update [--start] [--tests]` | state and log of the software update of this checkout; `--start`: `install/update.sh` (git pull, build, a short check run; `--tests`: the whole test suite) |
+| `execute RUN [--job K]` | runs jobs of a run here; used by `submit` and by the batch jobs |
 | `summarise RUN` | makes the summary file again from the event file |
 | `convert [--from FOLDER]` | run folders of the first web application → run number and run document |
 
 `--config -` reads the settings from standard input. `RUN` is a run number
 (`3` or `000003`); for `compare` and the figure `comparison` it may also be a
 folder with `run.json` and `summary.npz`. Output is JSON; an error is
-`{"error": "..."}` with exit code 1. `fmc` does not need the dashboard, so the
-same commands can be sent through ssh (step 5e).
+`{"error": "..."}` with exit code 1. `fmc` does not need the dashboard; for a
+store on another machine the same commands are sent through ssh. The version
+of this interface is 2 (`fmc version`).
 
 Example, by hand:
 
@@ -188,23 +233,54 @@ of the repository (environment variable `FASTMC_RUNS` to change it). The
 dashboard passes the run folder to `fmc` on every call (`fmc --runs <folder>`).
 The page Setup shows the stores, saves the file, and has a Check per store:
 folder exists and is writable, number of runs, free space, software version.
-A second local store (another disk) can be added there. Stores of kind `ssh`
-(runs on the STBC cluster) can be written down but are not built yet (step 5e).
+A second local store (another disk) can be added there.
+
+### A store on another machine (STBC)
+
+```json
+"stbc": {"kind": "ssh", "host": "stbc-i1",
+         "runs": "/data/xenon/acolijn/fastmc/runs",
+         "software": "/data/xenon/acolijn/fastmc/fastmc-geant4", "run": "condor"}
+```
+
+Installation there: [Installation](installation.md#on-the-stbc-cluster).
+
+- Every call is `ssh <host> bash -c 'source <software>/setup_fastmc.sh; python <software>/bin/fmc --runs <runs> ...'`.
+  The connection is kept open for ten minutes (ssh ControlMaster), so a call
+  costs the start of Python there, not a new login.
+- **No password is ever typed by the dashboard** (ssh `BatchMode`). If the
+  login needs a password or a second factor, the call fails with the message
+  to open the connection by hand (`ssh <host>`).
+- Event files stay on the other machine. Run document and summary file of a
+  finished run are copied once into `~/.cache/fastmc/<store>/<number>/`; the
+  figures of the Run page and comparisons are made from these on the laptop.
+- "Fetch to this machine" copies the whole run folder with rsync to
+  `~/fastmc/fetched/<store>/<number>/` (key `fetch` of the store) and compares
+  the SHA-256 of every file with `fmc checksum` on the other side.
+- Version check before a run is started: another git hash than the laptop
+  gives a warning in the form; uncommitted changes there, another version of
+  the `fmc` interface, or no built application there refuse the run.
+- "Update the software there" (page Setup) runs `install/update.sh` in the
+  checkout there and shows its log.
+- If the machine cannot be reached, the dashboard works for the other stores;
+  the runs of this store are shown as last seen, in grey.
+- Limits (in `stbc/site.sh` there): 200 jobs per run, 400 jobs of the user in
+  the queue, 2 GB memory request. `stbc/condor.extra`: lines added to every
+  job description.
 
 ## How it is built
 
 | File | Role |
 | --- | --- |
 | `bin/fmc`, `analysis/fmccli.py` | the command line |
-| `analysis/fmcstore.py` | run store, run document, summary file, comparison. Two interfaces: `Store` (a folder with run folders) and `Runner` (how the jobs run; built: `LocalRunner`, a subprocess) |
+| `analysis/fmcstore.py` | run store, run document, jobs and merge, summary file, comparison. Two interfaces: `Store` (a folder with run folders) and `Runner` (how the jobs run: `LocalRunner`, a subprocess; `CondorRunner`, HTCondor jobs) |
 | `analysis/fmcfig.py` | the figures, matplotlib, from the summary file |
 | `analysis/fmc.py`, `analysis/fmcrun.py` | numbers and macro, as used by the tests and studies |
 | `webapp/backend.py` | the form: presets, built-in sources, defaults, checks, translation to the settings of `fmcrun`, geometry drawing |
-| `webapp/stores.py` | settings file and one client per store that calls `fmc` (built: local subprocess) |
+| `webapp/stores.py` | settings file and one client per store that calls `fmc`: `LocalClient` (subprocess), `SshClient` (through ssh; cache, version check, fetch) |
+| `setup_fastmc.sh`, `install/`, `stbc/` | environment, installation and update on the cluster; settings of the site |
+| `tests/fake/` | stand-ins for ssh and HTCondor, for the test of step 5e |
 | `webapp/dashboard.py`, `templates/`, `static/` | the pages |
-
-Step 5e adds a client that sends the `fmc` command line through ssh, and a
-runner for HTCondor; pages and `fmc` commands stay as they are.
 
 ## Validation (step 5d)
 
@@ -230,9 +306,40 @@ Test `step5d_dashboard` (`tests/check_dashboard.py`), 33 checks:
 | form of a run document of an earlier version | same macro |
 | neutron run in the preset cryostat started from the form | finishes, is listed, run page and figures answer |
 
+## Validation (step 5e)
+
+Test `step5e_stbc` (`tests/check_stbc.py`), 27 checks. No cluster is used:
+HTCondor and ssh are replaced by stand-ins (`tests/fake/`). Jobs are processes
+on the laptop; "the other machine" is a second checkout with its own run
+folder, reached through the same command lines as STBC.
+
+| Check | Result |
+| --- | --- |
+| run of 3 jobs against 3 single runs with the seeds 21, 22, 23 | identical event tables; primaries = sum |
+| merged results against `analysis/fmc.py` on the 3 files together | equal (rate to 1e-12, error to 1e-9) |
+| 1 job against 3 jobs with other seeds, 6×10⁴ primaries | 2.13×10⁻⁵ ± 0.07 against 2.21×10⁻⁵ ± 0.07, −0.8 errors |
+| c² of a merged run against c² from the spread of the rates of its 16 jobs | 63.5 against 113; ratio 1.8, allowed 1 ± 1.1 (three errors of a variance from 16 values) |
+| HTCondor: job description; batch identities; result | as expected; equal to the same jobs run locally |
+| a job lost by the batch system | job failed, run incomplete with 40 000 of 60 000 primaries; resubmit runs only that job; result then equal to the full run |
+| 201 jobs | refused, no run folder left |
+| stop of a run on HTCondor | jobs removed from the queue, run stopped |
+| run of 3 jobs started from the form on the other store | in the Runs list; page with summary and six figures; no event file on this side; same result as the same run here |
+| fetch | all files identical, checksums equal |
+| compare of a local run with a run of the other store | equal to the comparison on the two event files (1e-9) |
+| other git hash there | warning, run started |
+| uncommitted changes there; other interface version there | run refused |
+| update from the page Setup | started, log and state shown |
+| other store not reachable | pages answer, its runs marked as last seen, a local run starts |
+| local run | state `starting`, then `running`; stop, edit of name and tags, start again, delete of several runs |
+
+**Not shown by this test**, and to be done after the installation on STBC: a
+job on a real worker node (built on the login node, AlmaLinux; workers
+Debian), real ssh, the real batch system, and the same result on STBC as on
+the laptop for one seed.
+
 ## Not yet in this version
 
-- Runs on STBC, more than one job per run, merge of jobs (step 5e).
+- First installation and first jobs on STBC (needs the user).
 - Fiducial volumes other than a centred cylinder.
 - Selections on the nuclear recoil in the summary file and on the pages.
 - Importance splitting (step 8), preset `xlzd`.
