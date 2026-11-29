@@ -317,8 +317,13 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     }
 
     const double energyMeV = energy / MeV;
-    const double t = compton->SampleOneMinusCos(energyMeV, lowSampled / MeV, highSampled / MeV,
-                                                G4UniformRand(), G4UniformRand());
+    // Two random numbers in a fixed order. As arguments of the call their order
+    // is left to the compiler (clang and gcc differ), and the events would
+    // depend on the machine.
+    const double u1 = G4UniformRand();
+    const double u2 = G4UniformRand();
+    const double t =
+      compton->SampleOneMinusCos(energyMeV, lowSampled / MeV, highSampled / MeV, u1, u2);
     site.process = FmcSite::Process::Compton;
     double binding = 0.;
     if (doppler) {
