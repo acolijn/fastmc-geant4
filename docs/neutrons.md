@@ -156,12 +156,26 @@ Two effects of opposite sign had partly cancelled:
    ([Companions](companions.md)). **For neutrons in a real geometry the
    companions option is needed**; without it the rate is an upper limit.
 
-With both, the kernel is at 0.94 to 0.98 of plain Geant4 in this sample
-(single site −2.6 standard deviations; with the plain run of 10⁷ primaries on
-the cluster added: 0.96 ± 0.02), and at 1.01 ± 0.05 in the independent sample
-of the automated test. A remaining difference of a few percent is not
-excluded and not established. The attenuation of the kernel equals Geant4 at
-2, 10 and 14 MeV within 0.05 %.
+With both, the kernel is at 0.94 to 0.98 of plain Geant4 in this sample. A
+larger sample (2.1×10⁷ plain, 1.2×10⁶ kernel primaries) shows what is left:
+
+| summed deposit | 1 site | 2 sites | 3 sites | 1 to 3 sites |
+| --- | --- | --- | --- | --- |
+| 0 to 100 keV | 0.953 ± 0.014 | 0.969 ± 0.019 | 0.911 ± 0.025 | 0.951 ± 0.011 |
+| 0.3 to 100 keV | 0.985 ± 0.015 | 0.993 ± 0.020 | 0.941 ± 0.026 | 0.980 ± 0.011 |
+| 1 to 100 keV | 0.978 ± 0.016 | 0.992 ± 0.020 | 0.941 ± 0.026 | 0.976 ± 0.011 |
+
+3. **Recoils below 0.3 keV** (5 % of the events without a lower limit). Plain
+   Geant4 has single-site events with deposits from 0.3 keV down to below
+   1 eV: 5.8 % of its single-site rate, against 2.5 % in the kernel. They are
+   scatters of neutrons that were slowed down in the water. The kernel is not
+   called for neutrons below `/fastmc/neutron/minEnergy` (10 keV, largest
+   recoil 0.3 keV), by design. No detector sees these recoils. With any lower
+   limit on the deposit the kernel is at 0.98 ± 0.01 of plain Geant4 for 1 to
+   3 sites (two standard deviations), 0.985 ± 0.015 for one site. To have them
+   in the kernel: lower `/fastmc/neutron/minEnergy`.
+
+The attenuation of the kernel equals Geant4 at 2, 10 and 14 MeV within 0.05 %.
 
 What was not the cause: the option `/fastmc/passiveSecondaries` (on and off
 agree: 2.96 ± 0.10 against 3.10 ± 0.04 ×10⁻⁴), forced elastic scattering, the

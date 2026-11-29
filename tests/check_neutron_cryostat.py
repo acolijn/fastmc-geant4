@@ -4,7 +4,10 @@
 10 MeV neutrons from the inner vessel; between the source and the target are a
 xenon skin (active) and PTFE (passive). Plain Geant4 with real deposits against
 the kernel with companions and clustered sites. Selection: nuclear recoils
-only, summed deposit below 100 keV, 1 to 3 sites.
+only, summed deposit 1 to 100 keV, 1 to 3 sites. (Below 0.3 keV plain Geant4
+has recoils of neutrons slower than /fastmc/neutron/minEnergy, 10 keV, for
+which the kernel is not called: 6 % of the single-site events without a lower
+limit.)
 
 Two things are tested that the tests in bare xenon and in the preset
 "shielded" do not see:
@@ -68,7 +71,7 @@ def main():
         path = fmc.read_tables(directory / "on_0.h5")[2]
 
     def select(run, sites, neutron):
-        mask = run.select(nsites=sites, extra=run.events.nsites_er.values == 0)
+        mask = run.select(nsites=sites, edep=(1.0, 100.0), extra=run.events.nsites_er.values == 0)
         return mask & (run.events.particle.values == "neutron") if neutron else mask
 
     print(f"plain Geant4 {geant4.primaries} primaries, kernel {on.primaries} primaries\n")
