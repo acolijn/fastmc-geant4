@@ -319,6 +319,8 @@ class SshClient(Client):
     def figure(self, kind, runs=(), fmt="png", form=None, **selection):
         # Figures of runs are made here from the cached summary; nothing but the summary file
         # crosses the network, once per run.
+        if kind == "geometry" and runs:   # of a run: drawn there, from the settings of the run
+            return self.call("figure", kind, *runs, "--format", fmt, "--stdout", binary=True)
         if kind == "geometry" or kind.startswith("comparison") or form is not None:
             return here().figure(kind, runs, fmt, form, **selection)
         return here().figure(kind, [self.summary_folder(number) for number in runs], fmt, **selection)

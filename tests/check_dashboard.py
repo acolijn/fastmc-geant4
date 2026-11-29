@@ -224,6 +224,7 @@ def main():
                   f"/figure/comparison_map.png?{compare_query}", f"/figure/comparison_map.csv?{compare_query}",
                   "/figure/geometry.png?preset=shielded&fv_radius=40&fv_height=100",
                   f"/file/{first_id}/events.mac", "/static/style.css", "/static/app.js"]
+        routes += [f"/figure/{first_id}/geometry.png", f"/figure/{first_id}/geometry.pdf"]
         routes += [f"/figure/{first_id}/{kind}.{fmt}" for kind in ("spectrum", "r2", "z", "positions", "weights", "c2")
                    for fmt in ("png", "pdf", "csv")]
         failed = [route for route in routes if client.get(route).status_code != 200]

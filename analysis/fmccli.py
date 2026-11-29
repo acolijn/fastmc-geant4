@@ -88,10 +88,12 @@ def _figure(store, args):
         return fmcfig.render(*fmcfig.comparison(result), args.format), None
     if args.kind == "geometry":
         _, _, backend = fmcstore._modules()
-        if args.runs:
-            form = store.read(_number(args.runs[0]))["settings"]["form"]
-        else:
-            form = backend.validate(_config(args.config))
+        if args.runs:   # of a run: the size of the other figures of a run
+            form = backend.validate({key: value for key, value in
+                                     store.read(_number(args.runs[0]))["settings"]["form"].items()
+                                     if key in backend.DEFAULT_CONFIG})
+            return fmcfig.render(*fmcfig.geometry(form, backend, fmcfig.SIZE), args.format), None
+        form = backend.validate(_config(args.config))
         return fmcfig.render(*fmcfig.geometry(form, backend), args.format), None
     if len(args.runs) != 1:
         raise FmcError(f"figure {args.kind} needs one run")

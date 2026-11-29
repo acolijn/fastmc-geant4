@@ -42,6 +42,12 @@
 {% endfor %}
 {% if failed_jobs|length > 3 %}<p class="hint">{{ failed_jobs|length - 3 }} more jobs with an error: see the table Jobs.</p>{% endif %}
 
+{% if not summary %}
+<figure>
+  <figcaption>Geometry, fiducial volume and source</figcaption>
+  <img src="{{ url_for('run_figure', run_id=identity.id, kind='geometry', fmt='png') }}" alt="geometry of the run" style="max-width: 600px">
+</figure>
+{% endif %}
 {% if summary %}
 {% set results = summary.results %}{% set all = results.selections['all'] %}
 <h2>Summary</h2>
@@ -84,7 +90,7 @@ Per kernel call: α divided by the mean number of kernel calls per primary.
 <figure class="{{ 'wide' if kind == 'weights' }}">
   <figcaption>{{ title }}
     <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf', bin=bin) }}">PDF</a>
-    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv', bin=bin) }}">CSV</a></figcaption>
+    {% if kind != 'geometry' %}<a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv', bin=bin) }}">CSV</a>{% endif %}</figcaption>
   <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png', bin=bin) }}" alt="{{ title }}">
 </figure>
 {% endfor %}

@@ -192,9 +192,9 @@ def c2(document, arrays):
     return figure, table
 
 
-def geometry(form, backend):
+def geometry(form, backend, size=(4.4, 5.0)):
     """Cross-section of the geometry, the fiducial volume and the source."""
-    figure, axis = plt.subplots(figsize=(4.4, 5.0))
+    figure, axis = plt.subplots(figsize=size)
     backend.draw_geometry(form, axis)
     figure.tight_layout()
     table = pd.DataFrame({"setting": list(form), "value": [str(value) for value in form.values()]})

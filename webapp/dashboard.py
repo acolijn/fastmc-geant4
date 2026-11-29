@@ -23,7 +23,8 @@ UNFINISHED = ("queued", "starting", "running", "merging")
 BIN_WIDTHS = (1, 2, 5, 10, 20, 50, 100)   # keV, bins of drawn spectra (as fmcstore.BIN_WIDTHS)
 DEFAULT_BIN = 10
 MIME = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
-RUN_FIGURES = [("spectrum", "Spectrum of the summed deposit"),
+RUN_FIGURES = [("geometry", "Geometry, fiducial volume and source"),
+               ("spectrum", "Spectrum of the summed deposit"),
                ("c2", "c² against the number of primaries (must be flat)"),
                ("r2", "r² of the first site"), ("z", "z of the first site"),
                ("positions", "Position of the first site: r² against z"),
