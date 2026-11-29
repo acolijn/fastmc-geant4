@@ -20,6 +20,8 @@ from stores import StoreError
 
 COOKIE = "fastmc_token"
 UNFINISHED = ("queued", "starting", "running", "merging")
+BIN_WIDTHS = (1, 2, 5, 10, 20, 50, 100)   # keV, bins of drawn spectra (as fmcstore.BIN_WIDTHS)
+DEFAULT_BIN = 10
 MIME = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
 RUN_FIGURES = [("spectrum", "Spectrum of the summed deposit"),
                ("c2", "c² against the number of primaries (must be flat)"),
@@ -134,7 +136,18 @@ def create_app(token=None):
             except ValueError:
                 raise StoreError(f"{name}: {text!r} is not a number") from None
         return dict(nsites=number("nsites", int) or None, low=number("low", float),
-                    high=number("high", float))
+                    high=number("high", float), bin=bin_width())
+
+    def bin_width():
+        """Bin width in keV of drawn spectra, from the request; 10 keV unless chosen."""
+        text = request.args.get("bin", "").strip()
+        if not text:
+            return DEFAULT_BIN
+        if text == "0":
+            return None   # the standard deposit bins of the summary file
+        if not text.isdigit() or int(text) not in BIN_WIDTHS:
+            raise StoreError(f"bin width {text!r}: one of {', '.join(map(str, BIN_WIDTHS))} keV")
+        return int(text)
 
     def compared_runs():
         runs = request.args.getlist("run") or [r for r in request.args.get("runs", "").split(",") if r]
@@ -221,7 +234,8 @@ def create_app(token=None):
         return render_template("run.html", page="runs", run=data["run"], summary=data["summary"],
                                figures=RUN_FIGURES, groups=SETTING_GROUPS, labels=LABELS,
                                unfinished=UNFINISHED, remote=client.spec["kind"] == "ssh",
-                               fetched=request.args.get("fetched"), problem=request.args.get("problem"))
+                               fetched=request.args.get("fetched"), problem=request.args.get("problem"),
+                               widths=BIN_WIDTHS, bin=bin_width())
 
     @app.route("/run/<run_id>/delete", methods=["POST"])
     def delete_run(run_id):
@@ -270,7 +284,7 @@ def create_app(token=None):
         if len(runs) >= 2:
             result = comparison(runs, chosen)
         return render_template("compare.html", page="compare", finished=finished, runs=runs,
-                               chosen=chosen, result=result, errors=errors)
+                               chosen=chosen, result=result, errors=errors, widths=BIN_WIDTHS)
 
     @app.route("/setup", methods=["GET", "POST"])
     def setup_page():
@@ -360,17 +374,22 @@ def create_app(token=None):
         if fmt not in MIME:
             abort(404)
         client, number = client_of(run_id)
-        return send(client.figure(kind, [number], fmt), fmt, f"{kind}-{run_id.replace(':', '-')}")
+        options = dict(bin=bin_width()) if kind == "spectrum" else {}
+        return send(client.figure(kind, [number], fmt, **options), fmt, f"{kind}-{run_id.replace(':', '-')}")
 
-    @app.route("/figure/comparison.<fmt>")
-    def comparison_figure(fmt):
+    @app.route("/figure/comparison.<fmt>", defaults=dict(kind="comparison"))
+    @app.route("/figure/<any(comparison_r2, comparison_z, comparison_map):kind>.<fmt>")
+    def comparison_figure(kind, fmt):
         if fmt not in MIME:
             abort(404)
         runs = compared_runs()
         if len(runs) < 2:
             raise StoreError("a comparison needs at least two runs")
         first, folders = summary_folders(runs)
-        return send(first.figure("comparison", folders, fmt, **selection()), fmt, "comparison")
+        chosen = selection()
+        if kind != "comparison":   # positions: the number of sites is the only selection
+            chosen = dict(nsites=chosen["nsites"])
+        return send(first.figure(kind, folders, fmt, **chosen), fmt, kind)
 
     @app.route("/figure/geometry.png")
     def geometry_figure():

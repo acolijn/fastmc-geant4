@@ -165,9 +165,9 @@ class Client:
             return self.call(*arguments, "--config", "-", stdin=json.dumps(form), binary=True)
         return self.call(*arguments, binary=True)
 
-    def compare(self, folders, nsites=None, low=None, high=None):
+    def compare(self, folders, nsites=None, low=None, high=None, bin=None):
         arguments = ["compare", *folders]
-        for key, value in (("nsites", nsites), ("low", low), ("high", high)):
+        for key, value in (("nsites", nsites), ("low", low), ("high", high), ("bin", bin)):
             if value is not None:
                 arguments += [f"--{key}", value]
         return self.call(*arguments)
@@ -319,12 +319,12 @@ class SshClient(Client):
     def figure(self, kind, runs=(), fmt="png", form=None, **selection):
         # Figures of runs are made here from the cached summary; nothing but the summary file
         # crosses the network, once per run.
-        if kind in ("geometry", "comparison") or form is not None:
+        if kind == "geometry" or kind.startswith("comparison") or form is not None:
             return here().figure(kind, runs, fmt, form, **selection)
         return here().figure(kind, [self.summary_folder(number) for number in runs], fmt, **selection)
 
-    def compare(self, folders, nsites=None, low=None, high=None):
-        return here().compare(folders, nsites, low, high)   # the folders are on this machine
+    def compare(self, folders, nsites=None, low=None, high=None, bin=None):
+        return here().compare(folders, nsites, low, high, bin)   # the folders are on this machine
 
     def fetch(self, number):
         """Copy the run folder to this machine with rsync and compare the checksums of all

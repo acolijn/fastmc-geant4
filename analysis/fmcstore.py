@@ -51,6 +51,10 @@ SCHEMA = 1      # version of the layout of run.json and summary.npz
 # made from a summary file use these edges. The last bin takes everything above 3 MeV.
 EDGES = ([float(e) for e in range(0, 50)] + [float(e) for e in range(50, 500, 10)]
          + [float(e) for e in range(500, 3001, 50)] + [math.inf])
+# Fine histogram of the summed deposit, for figures only: 1 keV bins up to 3 MeV. Figures
+# rebin it to a width that is a whole number of keV (BIN_WIDTHS).
+FINE_MAX = 3000
+BIN_WIDTHS = (1, 2, 5, 10, 20, 50, 100)
 MAX_CLASSES = 8     # numbers of sites with their own histograms (the smallest ones present)
 # States of a job: queued (in a batch system), starting (local process not yet in the event
 # loop), running, done, failed, stopped. A run also has: merging (jobs ended, summary not yet
@@ -845,8 +849,14 @@ class Store:
         import numpy as np
 
         run = self.events(number)
-        threads = int(self.read(number)["settings"]["form"].get("threads", 1))
-        results, arrays = summarise(run, threads)
+        form = self.read(number)["settings"]["form"]
+        # Position bins from the fiducial volume of the form (a centred cylinder), so that
+        # runs with the same fiducial volume have the same bins and can be divided.
+        try:
+            fiducial = (float(form["fv_radius"]), float(form["fv_height"]))
+        except (KeyError, TypeError, ValueError):
+            fiducial = None
+        results, arrays = summarise(run, int(form.get("threads", 1)), fiducial)
         if write:
             folder = self.folder(number)
             temporary = folder / f".summary.{os.getpid()}.npz"
@@ -975,7 +985,7 @@ def selection_numbers(fmc, run, mask, calls_per_primary):
     return numbers
 
 
-def summarise(run, threads=1):
+def summarise(run, threads=1, fiducial=None):
     """Results block and summary arrays of a run (an fmc.Run).
 
     Results: the numbers of the Run page, for all events and per number of sites.
@@ -985,10 +995,15 @@ def summarise(run, threads=1):
       classes, primaries
       spectrum_w[c, b]      sum of weights
       spectrum_w2[c, b]     sum of squared weights
+      fine_edges, fine_w[c, f], fine_w2[c, f]   the same on 1 keV bins up to 3 MeV, for
+                            figures (rebinned on drawing); no pair sums on these bins
       pair[c, b, b']        sum over primaries of x_b x_b', x_b = summed weight of the primary
                             in bin b. The sum over a block of bins is the sum of squared
                             per-primary scores of that deposit range: exact error of the rate.
-      r2_edges, z_edges, positions[i, j]    first site, sum of weights
+      r2_edges, z_edges, positions[i, j]    first site, sum of weights, all events
+      positions_c[c, i, j], positions_c2[c, i, j]   the same per selection: sum of weights,
+                            sum of squared weights. Bins: 40 x 40 over the fiducial cylinder
+                            (fiducial = radius and height in cm), else over the events.
       weight_edges[k, :], weight_counts[k, :]   log10 of weight, p1, p2, p3, p4 (weight_names)
       c2_primaries[k], c2[c, k]             c^2 from the first primaries (must be flat)
     """
@@ -1008,6 +1023,9 @@ def summarise(run, threads=1):
     bins = len(edges) - 1
     spectrum_w = np.zeros((len(classes), bins))
     spectrum_w2 = np.zeros_like(spectrum_w)
+    fine_edges = np.arange(0.0, FINE_MAX + 1.0)
+    fine_w = np.zeros((len(classes), FINE_MAX))
+    fine_w2 = np.zeros_like(fine_w)
     pair = np.zeros((len(classes), bins, bins))
     points = 10
     c2 = np.full((len(classes), points), np.nan)
@@ -1023,6 +1041,8 @@ def summarise(run, threads=1):
         weights = selected.weight.values
         spectrum_w[c] = np.histogram(selected.edep.values, bins=edges, weights=weights)[0]
         spectrum_w2[c] = np.histogram(selected.edep.values, bins=edges, weights=weights**2)[0]
+        fine_w[c] = np.histogram(selected.edep.values, bins=fine_edges, weights=weights)[0]
+        fine_w2[c] = np.histogram(selected.edep.values, bins=fine_edges, weights=weights**2)[0]
         column = np.clip(np.searchsorted(edges, selected.edep.values, side="right") - 1, 0, bins - 1)
         scores = sparse.coo_matrix((weights, (primary_index[mask], column)),
                                    shape=(primary_index.max() + 1, bins)).tocsr()
@@ -1032,14 +1052,26 @@ def summarise(run, threads=1):
         c2[c] = [row[1] if np.isfinite(row[1]) else np.nan for row in cumulative]
 
     # Positions of the first site, and the weight factors.
-    if len(events):
+    if fiducial:
+        r2_edges = np.linspace(0.0, fiducial[0] ** 2, 41)
+        z_edges = np.linspace(-fiducial[1] / 2, fiducial[1] / 2, 41)
+    elif len(events):
         r2_edges = np.linspace(0.0, float(events.r2.max()) * 1.0001 + 1e-9, 41)
         low, high = float(events.z.min()), float(events.z.max())
         z_edges = np.linspace(low - 1e-6, high + 1e-6, 41)
-        positions = np.histogram2d(events.r2.values, events.z.values, bins=[r2_edges, z_edges],
-                                   weights=events.weight.values)[0]
     else:
-        r2_edges, z_edges, positions = np.linspace(0, 1, 41), np.linspace(0, 1, 41), np.zeros((40, 40))
+        r2_edges, z_edges = np.linspace(0, 1, 41), np.linspace(0, 1, 41)
+    positions_c = np.zeros((len(classes), 40, 40))
+    positions_c2 = np.zeros_like(positions_c)
+    for c, k in enumerate(classes):
+        chosen = events[run.select(nsites=k)] if k else events
+        if len(chosen):
+            # A site on the surface of the fiducial volume belongs to the outer bin.
+            r2 = np.clip(chosen.r2.values, r2_edges[0], np.nextafter(r2_edges[-1], 0))
+            z = np.clip(chosen.z.values, z_edges[0], np.nextafter(z_edges[-1], 0))
+            for target, weights in ((positions_c, chosen.weight.values), (positions_c2, chosen.weight.values**2)):
+                target[c] = np.histogram2d(r2, z, bins=[r2_edges, z_edges], weights=weights)[0]
+    positions = positions_c[0]
     names = ["weight", "p1", "p2", "p3", "p4"]
     weight_edges = np.zeros((len(names), 61))
     weight_counts = np.zeros((len(names), 60))
@@ -1062,7 +1094,9 @@ def summarise(run, threads=1):
         selections=selections)
     arrays = dict(schema=SCHEMA, edges=edges, classes=np.array(classes), primaries=n,
                   spectrum_w=spectrum_w, spectrum_w2=spectrum_w2, pair=pair,
+                  fine_edges=fine_edges, fine_w=fine_w, fine_w2=fine_w2,
                   r2_edges=r2_edges, z_edges=z_edges, positions=positions,
+                  positions_c=positions_c, positions_c2=positions_c2,
                   weight_names=np.array(names), weight_edges=weight_edges, weight_counts=weight_counts,
                   c2_primaries=c2_primaries, c2=c2)
     return clean(results), arrays
@@ -1083,6 +1117,28 @@ def load_summary(folder):
     return document, arrays
 
 
+def rebinned(arrays, c, width, low=0.0, high=None):
+    """Spectrum of selection c from the fine histogram, in bins of `width` keV between low
+    and high: (edges, sum of weights, sum of squared weights). None if the summary file has
+    no fine histogram (made before 29 November 2026: make it again with fmc summarise)."""
+    import numpy as np
+
+    width = int(width)
+    if width not in BIN_WIDTHS:
+        raise FmcError(f"bin width {width} keV: one of {', '.join(map(str, BIN_WIDTHS))}")
+    if "fine_w" not in arrays:
+        return None
+    first = int(low or 0) // width * width
+    last = FINE_MAX if high is None or not math.isfinite(high) else min(FINE_MAX, int(math.ceil(high)))
+    last = first + max(1, (last - first) // width) * width
+    starts = np.arange(first, last, width)
+    edges = np.append(starts, last).astype(float)
+    if c is None:
+        return edges, np.zeros(len(starts)), np.zeros(len(starts))
+    sums = [np.add.reduceat(arrays[name][c, first:last], starts - first) for name in ("fine_w", "fine_w2")]
+    return edges, sums[0], sums[1]
+
+
 def deposit_range(low=None, high=None):
     """Indices of the bins of EDGES for a deposit range; the limits move to the nearest edge."""
     import numpy as np
@@ -1095,12 +1151,14 @@ def deposit_range(low=None, high=None):
     return first, last
 
 
-def compare(folders, nsites=None, low=None, high=None, from_events=False):
+def compare(folders, nsites=None, low=None, high=None, from_events=False, bin=None):
     """Rates of runs in one selection (number of sites, deposit range), the first run as the
     reference: ratio, difference in units of the error, acceleration factor, spectra.
 
     Works on the summary files only. from_events: the same numbers from the event files with
-    analysis/fmc.py, as a check.
+    analysis/fmc.py, as a check. bin: width in keV of the bins of the spectra (from the fine
+    histogram of the summary files); default: the standard deposit bins. The rates and their
+    errors do not depend on it.
     """
     import numpy as np
 
@@ -1110,6 +1168,7 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False):
     first, last = deposit_range(low, high)
     edges = np.array(EDGES)
     rows, reference = [], None
+    drawn, no_fine = None, []
     for folder in folders:
         document, arrays = load_summary(folder)
         if not np.array_equal(arrays["edges"], edges):
@@ -1134,6 +1193,13 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False):
             else:
                 rate, error = 0.0, 0.0
                 values = errors = np.zeros(last - first)
+            if bin:
+                fine = rebinned(arrays, classes.index(nsites or 0) if (nsites or 0) in classes else None,
+                                bin, edges[first], edges[last])
+                if fine is None:
+                    no_fine.append(document["identity"]["id"])
+                else:
+                    drawn, values, errors = fine[0], fine[1] / n, np.sqrt(fine[2]) / n
         results = document.get("results") or {}
         row = dict(id=document["identity"]["id"], name=document["identity"]["name"],
                    mode=results.get("mode"), primaries=n, rate=float(rate), error=float(error),
@@ -1161,8 +1227,23 @@ def compare(folders, nsites=None, low=None, high=None, from_events=False):
         rate = reference["rate"] if plain else row["rate"]
         row["alpha"] = fmc.c2_plain(rate) / row["c2"] if row["c2"] and rate > 0 else None
     warnings = []
+    if no_fine:
+        # One spectrum on other bins cannot be drawn with the others: all on the standard bins.
+        drawn = None
+        warnings.append(f"no 1 keV histogram in the summary of {', '.join(no_fine)} (made before it existed): "
+                        "spectra drawn on the standard bins; make the summary again with `fmc summarise RUN`")
+        for folder, row in zip(folders, rows):
+            arrays = load_summary(folder)[1]
+            classes = list(arrays["classes"])
+            if (nsites or 0) in classes:
+                c = classes.index(nsites or 0)
+                row.update(values=arrays["spectrum_w"][c, first:last] / row["primaries"],
+                           errors=np.sqrt(arrays["spectrum_w2"][c, first:last]) / row["primaries"])
+            else:
+                row.update(values=np.zeros(last - first), errors=np.zeros(last - first))
     if len({row["git_hash"] for row in rows}) > 1:
         warnings.append("the runs were made with different versions of the software")
     return clean(dict(source="events" if from_events else "summary", nsites=nsites,
-                      range_keV=[edges[first], edges[last]], edges=edges[first:last + 1],
+                      range_keV=[edges[first], edges[last]], bin_keV=bin if drawn is not None else None,
+                      edges=edges[first:last + 1] if drawn is None else drawn,
                       alpha_plain_rate="reference" if plain else "own", runs=rows, warnings=warnings))

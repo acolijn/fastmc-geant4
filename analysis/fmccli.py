@@ -73,9 +73,18 @@ def _figure(store, args):
         raise FmcError(f"unknown figure {args.kind!r} (known: {', '.join(fmcfig.KINDS)})")
     if args.format not in fmcfig.FORMATS:
         raise FmcError(f"unknown format {args.format!r} (known: {', '.join(fmcfig.FORMATS)})")
+    if args.kind in ("comparison_r2", "comparison_z", "comparison_map"):
+        if len(args.runs) < 2:
+            raise FmcError("a comparison needs at least two runs")
+        loaded = [fmcstore.load_summary(_folder(store, item)) for item in args.runs]
+        if args.kind == "comparison_map":
+            return fmcfig.render(*fmcfig.compare_map(loaded, args.nsites), args.format), None
+        return fmcfig.render(*fmcfig.compare_projection(loaded, args.nsites, args.kind[-2:].lstrip("_")),
+                             args.format), None
     if args.kind == "comparison":
         result = fmcstore.compare([_folder(store, item) for item in args.runs], nsites=args.nsites,
-                                  low=args.low, high=args.high, from_events=args.from_events)
+                                  low=args.low, high=args.high, from_events=args.from_events,
+                                  bin=None if args.from_events else args.bin)
         return fmcfig.render(*fmcfig.comparison(result), args.format), None
     if args.kind == "geometry":
         _, _, backend = fmcstore._modules()
@@ -89,12 +98,14 @@ def _figure(store, args):
     folder = _folder(store, args.runs[0])
     # Figures of a run are kept in its folder and made again when the summary, or the
     # program that draws them, is newer.
-    kept = folder / "figures" / f"{args.kind}.{args.format}"
+    width = args.bin if args.kind == "spectrum" else None
+    kept = folder / "figures" / f"{args.kind}{f'-{width}keV' if width else ''}.{args.format}"
     summary = folder / "summary.npz"
     if (kept.exists() and summary.exists() and kept.stat().st_mtime >= summary.stat().st_mtime
             and kept.stat().st_mtime >= Path(fmcfig.__file__).stat().st_mtime):
         return kept.read_bytes(), kept
-    data = fmcfig.render(*fmcfig.RUN_FIGURES[args.kind](*fmcstore.load_summary(folder)), args.format)
+    options = dict(width=width) if width else {}
+    data = fmcfig.render(*fmcfig.RUN_FIGURES[args.kind](*fmcstore.load_summary(folder), **options), args.format)
     kept.parent.mkdir(exist_ok=True)
     temporary = kept.with_name(f".{kept.name}.{os.getpid()}.tmp")
     temporary.write_bytes(data)
@@ -150,6 +161,8 @@ def main(argv=None):
         sub.add_argument("--low", type=float)
         sub.add_argument("--high", type=float)
         sub.add_argument("--from-events", action="store_true")
+        sub.add_argument("--bin", type=int, help="bin width of the spectra in keV: "
+                         + ", ".join(map(str, fmcstore.BIN_WIDTHS)))
     sub = commands.add_parser("cat")
     sub.add_argument("run")
     sub.add_argument("file")
@@ -182,7 +195,8 @@ def main(argv=None):
             result = store.summary(_number(args.run), from_events=args.from_events)
         elif command == "compare":
             result = fmcstore.compare([_folder(store, item) for item in args.runs], nsites=args.nsites,
-                                      low=args.low, high=args.high, from_events=args.from_events)
+                                      low=args.low, high=args.high, from_events=args.from_events,
+                                      bin=None if args.from_events else args.bin)
         elif command == "figure":
             data, kept = _figure(store, args)
             if args.stdout:

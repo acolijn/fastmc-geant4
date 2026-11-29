@@ -214,11 +214,14 @@ def main():
         results["three runs submitted at the same time get three numbers"] = len(set(started)) == 3
 
         # 4b. pages and routes
-        compare_query = f"run={first_id}&run={plain_id}&nsites=1&high=250"
+        compare_query = f"run={first_id}&run={plain_id}&nsites=1&high=250&bin=0"
         routes = ["/", "/new", f"/new?copy={first_id}", f"/run/{first_id}", f"/run/{plain_id}", "/compare",
                   f"/compare?{compare_query}", "/setup", "/setup?check=1", "/api/runs", f"/api/run/{first_id}",
                   f"/api/compare?{compare_query}", f"/figure/comparison.png?{compare_query}",
                   f"/figure/comparison.csv?{compare_query}", f"/figure/comparison.pdf?{compare_query}",
+                  f"/figure/comparison.png?run={first_id}&run={plain_id}&bin=5",
+                  f"/figure/comparison_r2.png?{compare_query}", f"/figure/comparison_z.csv?{compare_query}",
+                  f"/figure/comparison_map.png?{compare_query}", f"/figure/comparison_map.csv?{compare_query}",
                   "/figure/geometry.png?preset=shielded&fv_radius=40&fv_height=100",
                   f"/file/{first_id}/events.mac", "/static/style.css", "/static/app.js"]
         routes += [f"/figure/{first_id}/{kind}.{fmt}" for kind in ("spectrum", "r2", "z", "positions", "weights", "c2")
@@ -250,9 +253,21 @@ def main():
             provenance["git_hash"]))
         results["run page: figures equal fmc figure"] = all(
             client.get(f"/figure/{first_id}/{kind}.{fmt}").get_data()
-            == fmc_bytes(runs, "figure", kind, number, "--format", fmt, "--stdout")
-            == Path(fmc_json(runs, "figure", kind, number, "--format", fmt)["file"]).read_bytes()
-            for kind in ("spectrum", "positions", "weights", "c2") for fmt in ("png", "csv"))
+            == fmc_bytes(runs, "figure", kind, number, "--format", fmt, "--stdout", "--bin", 10)
+            == Path(fmc_json(runs, "figure", kind, number, "--format", fmt, "--bin", 10)["file"]).read_bytes()
+            for kind in ("spectrum", "r2", "z", "positions", "weights", "c2") for fmt in ("png", "csv"))
+        # Bins of drawn spectra: any width gives the sum of weights of the standard bins.
+        import csv
+        import io
+        totals = []
+        for width in (1, 5, 10, 50):
+            rows = list(csv.DictReader(io.StringIO(
+                client.get(f"/figure/{first_id}/spectrum.csv?bin={width}").get_data(as_text=True))))
+            edges = [float(row["edep_low_keV"]) for row in rows]
+            totals.append((sum(float(row["all"]) * width for row in rows),
+                           all(abs(b - a - width) < 1e-9 for a, b in zip(edges, edges[1:]))))
+        results["spectrum in bins of 1, 5, 10, 50 keV: uniform bins, same summed rate as the run"] = all(
+            uniform and abs(total - headline["rate"]) < 1e-9 * headline["rate"] for total, uniform in totals)
         run = fmc.load(folder / "events.h5")
         again = fmc_json(runs, "summary", number, "--from-events")["results"]
         direct = {"all": fmc.score(run), "1": fmc.score(run, run.select(nsites=1)),

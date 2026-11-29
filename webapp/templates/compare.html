@@ -17,14 +17,17 @@
     <label>Number of sites (empty: all) <input type="number" name="nsites" min="1" step="1" value="{{ chosen.nsites or '' }}"></label>
     <label>Summed deposit from (keV) <input type="number" name="low" min="0" step="any" value="{{ chosen.low if chosen.low is not none else '' }}"></label>
     <label>to (keV, empty: no limit) <input type="number" name="high" min="0" step="any" value="{{ chosen.high if chosen.high is not none else '' }}"></label>
+    <label>Bins of the figure (keV)
+      <select name="bin">{% for width in widths %}<option {{ 'selected' if chosen.bin == width }}>{{ width }}</option>{% endfor %}<option value="0" {{ 'selected' if chosen.bin is none }}>standard bins</option></select></label>
   </fieldset>
   <p><button type="submit" class="primary">Compare</button>
-  <span class="hint">The limits move to the nearest edge of the standard deposit bins (1 keV below 50 keV, 10 keV to 500 keV, 50 keV to 3 MeV).</span></p>
+  <span class="hint">The limits move to the nearest edge of the standard deposit bins (1 keV below 50 keV, 10 keV to 500 keV, 50 keV to 3 MeV).
+  The figure has bins of one width; the numbers of the table do not depend on it.</span></p>
 </form>
 {% endif %}
 
 {% if result %}
-{% set query = {'run': runs, 'nsites': chosen.nsites or '', 'low': chosen.low if chosen.low is not none else '', 'high': chosen.high if chosen.high is not none else ''} %}
+{% set query = {'run': runs, 'nsites': chosen.nsites or '', 'low': chosen.low if chosen.low is not none else '', 'high': chosen.high if chosen.high is not none else '', 'bin': chosen.bin if chosen.bin is not none else 0} %}
 <h2>{{ 'All numbers of sites' if not result.nsites else result.nsites ~ (' site' if result.nsites == 1 else ' sites') }},
     summed deposit {{ result.range_keV[0]|fix(0) }} to {{ result.range_keV[1]|fix(0) if result.range_keV[1] is not none else 'no limit' }} keV</h2>
 {% for warning in result.warnings %}<p class="problem">Warning: {{ warning }}.</p>{% endfor %}
@@ -44,13 +47,32 @@
 {% if result.alpha_plain_rate == 'reference' %}The plain rate is the rate of the reference run (plain Geant4).
 {% else %}The plain rate is the rate of each run itself (the reference is not a plain Geant4 run).{% endif %}
 All numbers come from the summary files of the runs.</p>
-<figure>
+<div class="figures">
+<figure class="wide">
   <figcaption>Spectra and ratio to the reference
     <a class="button" href="{{ url_for('comparison_figure', fmt='pdf', **query) }}">PDF</a>
     <a class="button" href="{{ url_for('comparison_figure', fmt='csv', **query) }}">CSV</a>
     <a class="button" href="{{ url_for('api_compare', **query) }}">JSON</a></figcaption>
-  <img src="{{ url_for('comparison_figure', fmt='png', **query) }}" alt="spectra of the runs and their ratio to the reference">
+  <img src="{{ url_for('comparison_figure', fmt='png', **query) }}" alt="spectra of the runs and their ratio to the reference" style="max-width: 900px">
 </figure>
+{% for kind, title in (('comparison_r2', 'r² of the first site'), ('comparison_z', 'z of the first site')) %}
+<figure>
+  <figcaption>{{ title }}
+    <a class="button" href="{{ url_for('comparison_figure', kind=kind, fmt='pdf', **query) }}">PDF</a>
+    <a class="button" href="{{ url_for('comparison_figure', kind=kind, fmt='csv', **query) }}">CSV</a></figcaption>
+  <img loading="lazy" src="{{ url_for('comparison_figure', kind=kind, fmt='png', **query) }}" alt="{{ title }}">
+</figure>
+{% endfor %}
+<figure class="wide">
+  <figcaption>r²–z map of the first site, per run
+    <a class="button" href="{{ url_for('comparison_figure', kind='comparison_map', fmt='pdf', **query) }}">PDF</a>
+    <a class="button" href="{{ url_for('comparison_figure', kind='comparison_map', fmt='csv', **query) }}">CSV</a></figcaption>
+  <img loading="lazy" src="{{ url_for('comparison_figure', kind='comparison_map', fmt='png', **query) }}" alt="r2-z maps of the runs">
+</figure>
+</div>
+<p class="hint">Positions: the first site of every event, with the weight of the event (kernel) or 1 (plain Geant4), per primary;
+  the selection on the number of sites applies, the deposit range does not. The ratio is drawn for runs with the same
+  fiducial volume.</p>
 {% elif runs|length == 1 %}
 <p class="problem">Choose at least one run besides the reference.</p>
 {% endif %}

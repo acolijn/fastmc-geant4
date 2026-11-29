@@ -77,13 +77,15 @@ Per kernel call: α divided by the mean number of kernel calls per primary.
 {% if results.classes_not_shown %} Numbers of sites without their own row: {{ results.classes_not_shown|join(', ') }}.{% endif %}</p>
 
 <h2>Figures</h2>
-<div class="figures">
+<p class="bar"><span>Bins of the spectrum:</span>
+  {% for width in widths %}{% if width == bin %}<b>{{ width }} keV</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=width) }}#figures">{{ width }} keV</a>{% endif %}{% endfor %}</p>
+<div class="figures" id="figures">
 {% for kind, title in figures %}
 <figure class="{{ 'wide' if kind == 'weights' }}">
   <figcaption>{{ title }}
-    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf') }}">PDF</a>
-    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv') }}">CSV</a></figcaption>
-  <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png') }}" alt="{{ title }}">
+    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf', bin=bin) }}">PDF</a>
+    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv', bin=bin) }}">CSV</a></figcaption>
+  <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png', bin=bin) }}" alt="{{ title }}">
 </figure>
 {% endfor %}
 </div>

@@ -17,7 +17,8 @@ import pandas as pd  # noqa: E402
 RUN_KINDS = ("spectrum", "r2", "z", "positions", "c2", "weights")
 SIZE = (7.0, 4.2)        # all figures of a run, in inches; the weights are one row of five
 WIDE = (15.0, 3.2)
-KINDS = RUN_KINDS + ("geometry", "comparison")
+COMPARISONS = ("comparison", "comparison_r2", "comparison_z", "comparison_map")
+KINDS = RUN_KINDS + ("geometry",) + COMPARISONS
 FORMATS = {"png": "image/png", "pdf": "application/pdf", "csv": "text/csv"}
 COLOURS = ["#1f1f1f", "#2b6ca3", "#c97a12", "#2e8b57", "#b3261e", "#6b4fa0", "#8c6d31", "#3a9aa8",
            "#c2478f"]
@@ -41,6 +42,13 @@ def render(figure, table, fmt):
         plt.close(figure)
 
 
+def _log_scale(positive):
+    """Colour scale of a map: six decades below the largest bin. A few kernel events with a
+    very small weight would otherwise take the whole scale; bins below it get the lowest colour."""
+    top = float(positive.max())
+    return matplotlib.colors.LogNorm(vmin=max(float(positive.min()), top * 1e-6), vmax=top, clip=True)
+
+
 def _label(k):
     return "all" if k == 0 else f"{k} site{'s' if k > 1 else ''}"
 
@@ -61,18 +69,28 @@ def _step(axis, edges, values, errors, **style):
     axis.errorbar(centres, values, yerr=errors, fmt="none", ecolor=line.get_edgecolor(), elinewidth=0.8)
 
 
-def spectrum(document, arrays):
-    """Weighted spectrum of the summed deposit, all events and per number of sites."""
-    edges, n = arrays["edges"], float(arrays["primaries"])
-    shown = _shown_bins(arrays["spectrum_w"])
-    shown = min(shown, len(edges) - 2)   # the open last bin has no width
+def spectrum(document, arrays, width=None):
+    """Weighted spectrum of the summed deposit, all events and per number of sites.
+    width: bin width in keV, from the 1 keV histogram of the summary file; without it, or for
+    a summary file without that histogram, the standard deposit bins."""
+    import fmcstore
+
+    n = float(arrays["primaries"])
+    fine = [fmcstore.rebinned(arrays, c, width) for c in range(len(arrays["classes"]))] if width else [None]
+    if fine[0] is not None:
+        edges = fine[0][0]
+        sums, squares = np.array([f[1] for f in fine]), np.array([f[2] for f in fine])
+        shown = _shown_bins(sums)
+    else:
+        edges, sums, squares = arrays["edges"], arrays["spectrum_w"], arrays["spectrum_w2"]
+        shown = min(_shown_bins(sums), len(edges) - 2)   # the open last bin has no width
     edges = edges[:shown + 1]
     width = np.diff(edges)
     figure, axis = plt.subplots(figsize=SIZE)
     table = pd.DataFrame({"edep_low_keV": edges[:-1], "edep_high_keV": edges[1:]})
     for c, k in enumerate(arrays["classes"]):
-        values = arrays["spectrum_w"][c, :shown] / n / width
-        errors = np.sqrt(arrays["spectrum_w2"][c, :shown]) / n / width
+        values = sums[c, :shown] / n / width
+        errors = np.sqrt(squares[c, :shown]) / n / width
         _step(axis, edges, values, errors, color=COLOURS[c % len(COLOURS)], label=_label(int(k)))
         table[_label(int(k))], table[_label(int(k)) + " error"] = values, errors
     axis.set_yscale("log")
@@ -92,9 +110,9 @@ def positions(document, arrays):
     figure, axis = plt.subplots(figsize=SIZE)
     positive = values[values > 0]
     if len(positive):
-        norm = matplotlib.colors.LogNorm(vmin=positive.min(), vmax=positive.max())
-        image = axis.pcolormesh(r2, z, np.where(values > 0, values, np.nan).T, norm=norm, cmap="viridis")
-        figure.colorbar(image, ax=axis, label="events per primary per bin")
+        image = axis.pcolormesh(r2, z, np.where(values > 0, values, np.nan).T, norm=_log_scale(positive),
+                                cmap="viridis")
+        figure.colorbar(image, ax=axis, label="events per primary per bin", extend="min")
     axis.set_xlabel("r$^2$ of the first site (cm$^2$)")
     axis.set_ylabel("z of the first site (cm)")
     axis.set_title(_title(document), fontsize=9)
@@ -223,6 +241,108 @@ def comparison(result):
     bottom.set_xlabel("summed deposit in the fiducial volume (keV)")
     figure.tight_layout()
     return figure, table
+
+
+def _positions(arrays, nsites):
+    """r^2-z map of one selection per primary, and its squared-weight sums (None: not in
+    the summary file). A run without events of that selection gives zeros."""
+    n = float(arrays["primaries"])
+    classes = [int(k) for k in arrays["classes"]]
+    if "positions_c" not in arrays:
+        if nsites:
+            return None, None
+        return arrays["positions"] / n, None
+    if (nsites or 0) not in classes:
+        return np.zeros(arrays["positions"].shape), np.zeros(arrays["positions"].shape)
+    c = classes.index(nsites or 0)
+    return arrays["positions_c"][c] / n, arrays["positions_c2"][c] / n**2
+
+
+def _run_name(document):
+    mode = (document.get("results") or {}).get("mode") or document["settings"]["form"].get("mode")
+    return f"{document['identity']['id']} {document['identity']['name'] or ''} ({mode})"
+
+
+def compare_projection(runs, nsites, along):
+    """r^2 or z of the first site, runs overlaid, and the ratio to the first run where the
+    bins are the same. runs: list of (document, arrays) of summary files."""
+    axis_index, name, unit = (0, "r$^2$", "cm$^2$") if along == "r2" else (1, "z", "cm")
+    figure, (top, bottom) = plt.subplots(2, 1, figsize=(SIZE[0], 6), sharex=True,
+                                         gridspec_kw={"height_ratios": [3, 2]})
+    columns, base, skipped = {}, None, []
+    for index, (document, arrays) in enumerate(runs):
+        values, squares = _positions(arrays, nsites)
+        if values is None:
+            skipped.append(document["identity"]["id"])
+            continue
+        edges = arrays["r2_edges" if along == "r2" else "z_edges"]
+        width = np.diff(edges)
+        density = values.sum(axis=1 - axis_index) / width
+        errors = np.sqrt(squares.sum(axis=1 - axis_index)) / width if squares is not None else np.zeros(len(width))
+        colour = COLOURS[index % len(COLOURS)]
+        _step(top, edges, density, errors, color=colour, label=_run_name(document))
+        key = document["identity"]["id"]
+        columns[f"{key} low"], columns[f"{key} high"] = edges[:-1], edges[1:]
+        columns[key], columns[f"{key} error"] = density, errors
+        if base is None:
+            base = (edges, density, errors)
+        elif len(edges) == len(base[0]) and np.allclose(edges, base[0]):
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ratio = density / base[1]
+                error = ratio * np.hypot(errors / density, base[2] / base[1])
+            bottom.errorbar(0.5 * (edges[1:] + edges[:-1]), ratio, yerr=error, fmt=".", ms=4, color=colour,
+                            elinewidth=0.8)
+            columns[f"{key} ratio"], columns[f"{key} ratio error"] = ratio, error
+    top.set_ylim(bottom=0)
+    top.set_ylabel(f"events per primary per {unit}")
+    sites = "all numbers of sites" if not nsites else _label(nsites)
+    note = f"; not in the summary of {', '.join(skipped)}" if skipped else ""
+    top.set_title(f"{name} of the first site, {sites}{note}", fontsize=9)
+    top.legend(fontsize=7)
+    bottom.axhline(1.0, color="black", lw=1)
+    bottom.set_ylim(0.0, 2.0)
+    bottom.set_ylabel("ratio to reference")
+    bottom.set_xlabel(f"{name} of the first site ({unit})")
+    figure.tight_layout()
+    return figure, pd.DataFrame({key: pd.Series(value) for key, value in columns.items()})
+
+
+def compare_map(runs, nsites):
+    """r^2-z map of the first site, one panel per run, one colour scale. Every event counts
+    with its weight: the weight of the kernel event, 1 for an event of plain Geant4."""
+    maps = [(document, arrays, _positions(arrays, nsites)[0]) for document, arrays in runs]
+    count = len(maps)
+    columns = min(count, 3)
+    rows = -(-count // columns)
+    figure, axes = plt.subplots(rows, columns, figsize=(SIZE[0] * columns * 0.62 + 0.9, 3.9 * rows),
+                                squeeze=False, constrained_layout=True)
+    positive = np.concatenate([values[values > 0] for _, _, values in maps if values is not None] or [np.array([])])
+    norm = _log_scale(positive) if len(positive) else None
+    image, frames = None, []
+    for axis, (document, arrays, values) in zip(axes.ravel(), maps):
+        axis.set_title(_run_name(document), fontsize=8)
+        axis.set_xlabel("r$^2$ of the first site (cm$^2$)")
+        axis.set_ylabel("z of the first site (cm)")
+        r2, z = arrays["r2_edges"], arrays["z_edges"]
+        axis.set_xlim(r2[0], r2[-1])
+        axis.set_ylim(z[0], z[-1])
+        if values is None:
+            axis.text(0.5, 0.5, "not in the summary file\n(fmc summarise)", ha="center", va="center",
+                      transform=axis.transAxes, fontsize=8)
+            continue
+        if norm is not None:
+            image = axis.pcolormesh(r2, z, np.where(values > 0, values, np.nan).T, norm=norm, cmap="viridis")
+        i, j = np.meshgrid(np.arange(len(r2) - 1), np.arange(len(z) - 1), indexing="ij")
+        frames.append(pd.DataFrame({"run": document["identity"]["id"], "r2_low_cm2": r2[:-1][i.ravel()],
+                                    "r2_high_cm2": r2[1:][i.ravel()], "z_low_cm": z[:-1][j.ravel()],
+                                    "z_high_cm": z[1:][j.ravel()], "events_per_primary": values.ravel()}))
+    for axis in axes.ravel()[count:]:
+        axis.set_visible(False)
+    if image is not None:
+        figure.colorbar(image, ax=axes, label="events per primary per bin", shrink=0.9, extend="min")
+    sites = "all numbers of sites" if not nsites else _label(nsites)
+    figure.suptitle(f"first site, {sites}; weight of the kernel event, 1 for plain Geant4", fontsize=9)
+    return figure, pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 def _title(document):

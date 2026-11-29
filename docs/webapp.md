@@ -16,7 +16,13 @@ replaces the Streamlit application of step 5b.
 ```bash
 conda activate fastmc
 webapp/start_dashboard.sh          # port 8050; other port: webapp/start_dashboard.sh 8060
+webapp/stop_dashboard.sh           # stops the dashboard on port 8050, so the port is free
 ```
+
+`stop_dashboard.sh` stops only a process that runs the dashboard; runs that
+were started go on. A summary file made before 29 November 2026 has no 1 keV
+histogram and no maps per selection: `bin/fmc summarise RUN` makes it again
+from the event files.
 
 The script prints the address to open, for example
 `http://127.0.0.1:8050/?token=...`. The server listens on this machine only
@@ -31,7 +37,7 @@ environment variable `FASTMC_TOKEN` is set.
 | **Runs** | table of all runs: number, name, date, mode, source, primaries, state or progress, events per primary with error, acceleration factor, CPU time per primary. Filter, sort by a click on a column title, select runs for a comparison. A click on a run opens its page |
 | **New run** | one form: name, comment, tags, store; geometry and source; physics; fiducial volume; selection; kernel switches; neutrons; event as a whole; primaries, threads, seed. The macro that will be executed and a drawing of the geometry are shown beside the form and follow the form. "New run with these settings" on a run page fills the form from that run |
 | **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures, all of one size (spectrum, c² against the number of primaries, r² and z of the first site, r²–z map) and the weights p1 to p4 as one row, each with PDF and CSV; all settings in groups; software version; macro; jobs; files with download. Actions: stop a running run, run failed jobs again, change name, comment and tags, fetch to this machine (runs of a store on another machine), delete |
-| **Compare** | a reference run and others, in one selection (number of sites, range of the summed deposit): events per primary, ratio to the reference, difference / error, c², acceleration factor, CPU time per primary; overlaid spectra and their ratio |
+| **Compare** | a reference run and others, in one selection (number of sites, range of the summed deposit): events per primary, ratio to the reference, difference / error, c², acceleration factor, CPU time per primary; overlaid spectra and their ratio, in bins of one width (1 to 100 keV, chosen on the page); r² and z of the first site overlaid, with ratio; r²–z map of the first site per run, one colour scale |
 | **Setup** | the stores, with Save and a Check per store; for a store on another machine the software version there against the one here, and a button that updates the software there |
 
 JSON interface: `/api/runs`, `/api/run/<store>:<number>`, `/api/compare?run=...&run=...`.
@@ -118,8 +124,10 @@ file and `run.json`, never the event file.
 | `edges` | edges of the bins of the summed deposit in keV: 1 keV to 50 keV, 10 keV to 500 keV, 50 keV to 3 MeV, one open bin above |
 | `classes` | selections: 0 = all events, k = events with k sites (the eight smallest k present) |
 | `spectrum_w`, `spectrum_w2` | per selection and bin: sum of weights, sum of squared weights |
+| `fine_edges`, `fine_w`, `fine_w2` | the same on 1 keV bins from 0 to 3 MeV. For figures only: a figure sums them to bins of 1, 2, 5, 10, 20, 50 or 100 keV (`--bin`, default on the pages 10 keV) |
 | `pair` | per selection and pair of bins (b, b'): sum over primaries of x_b x_b', with x_b the summed weight of the primary in bin b |
-| `r2_edges`, `z_edges`, `positions` | r²–z map of the first site |
+| `r2_edges`, `z_edges`, `positions` | r²–z map of the first site, all events. 40 × 40 bins over the fiducial cylinder of the form, so runs with the same fiducial volume have the same bins |
+| `positions_c`, `positions_c2` | the map per selection: sum of weights, sum of squared weights (errors of the r² and z distributions). An event counts with its weight: that of the kernel event, 1 for plain Geant4 |
 | `weight_edges`, `weight_counts` | distributions of log10 of the weight and of p1 to p4 |
 | `c2_primaries`, `c2` | c² from the first primaries of the run |
 
@@ -192,7 +200,7 @@ bin/fmc [--runs FOLDER] [--store NAME] [--exe PATH] COMMAND ...
 | `list` | one row per run |
 | `summary RUN [--from-events]` | the numbers of the Run page; `--from-events`: computed again from the event file |
 | `compare RUN RUN ... [--nsites K] [--low KEV] [--high KEV] [--from-events]` | the numbers of the Compare page, the first run as reference |
-| `figure KIND [RUN ...] [--format png\|pdf\|csv] [--out FILE \| --stdout]` | a figure: `spectrum`, `positions`, `weights`, `c2`, `geometry`, `comparison` |
+| `figure KIND [RUN ...] [--format png\|pdf\|csv] [--bin KEV] [--out FILE \| --stdout]` | a figure: `spectrum`, `r2`, `z`, `positions`, `weights`, `c2`, `geometry`, `comparison`, `comparison_r2`, `comparison_z`, `comparison_map` |
 | `cat RUN FILE` | a file of the run folder, to standard output |
 | `delete RUN [RUN ...]` | removes finished runs with their folders; nothing is removed if one of them is not finished |
 | `stop RUN` | ends the unfinished jobs (local: the process; HTCondor: `condor_rm`); jobs that are done are kept and merged |
