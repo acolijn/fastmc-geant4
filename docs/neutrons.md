@@ -123,6 +123,56 @@ All in the LXe cylinder of the paper; plain Geant4 with the same physics list.
 | weight = p1 p2 p3 p4 | exact |
 | shielded, 2 MeV from the steel, 1 interaction: outgoing neutron followed / straight escape | 0.58 |
 
+## Cryostat geometry: two findings (29 November 2026)
+
+A comparison of the user in the preset `cryostat` (10 MeV neutrons from the
+inner vessel, FV R = 57 cm, h = 134 cm, nuclear recoils only, 0 to 100 keV)
+showed the kernel below plain Geant4. Followed up with 8.8×10⁶ plain Geant4
+primaries and 4 to 5×10⁵ kernel primaries per variant. Kernel / plain Geant4:
+
+| sites | as it was | walker rule changed | companions only | walker rule changed and companions |
+| --- | --- | --- | --- | --- |
+| 1 | 0.91 ± 0.02 | 1.14 ± 0.03 | 0.80 ± 0.02 | 0.94 ± 0.02 |
+| 2 | 0.93 ± 0.03 | 1.20 ± 0.04 | 0.84 ± 0.03 | 0.98 ± 0.03 |
+| 3 | 0.90 ± 0.04 | 1.13 ± 0.05 | 0.78 ± 0.04 | 0.93 ± 0.04 |
+
+Two effects of opposite sign had partly cancelled:
+
+1. **The walker was stopped when it entered an active volume** (a bug in the
+   rule; 20 % of the rate here). A neutron that crosses the xenon skin without
+   an interaction and scatters in the PTFE behind it never started the kernel
+   again; neither did a particle that clips a corner of the xenon and scatters
+   beyond. The walker is now stopped only when it *interacts* in an active
+   volume. The kernel event from the last start point is the case "it
+   interacts in the fiducial volume on this flight"; the walker going on is
+   the case that it does not, so nothing is counted twice. The earlier tests
+   did not see this: bare xenon has no passive material, and the preset
+   `shielded` has no xenon outside the PTFE. Gammas in the cryostat geometry
+   are affected in the same way.
+2. **The gammas of inelastic scatters veto the event** (15 to 20 % here). At
+   10 MeV a large part of the scatters in titanium, PTFE and water are
+   inelastic; their gammas often reach the xenon. Plain Geant4 has this veto.
+   The kernel has it only with `/fastmc/companions true`
+   ([Companions](companions.md)). **For neutrons in a real geometry the
+   companions option is needed**; without it the rate is an upper limit.
+
+With both, the kernel is at 0.94 to 0.98 of plain Geant4 in this sample
+(single site −2.6 standard deviations; with the plain run of 10⁷ primaries on
+the cluster added: 0.96 ± 0.02), and at 1.01 ± 0.05 in the independent sample
+of the automated test. A remaining difference of a few percent is not
+excluded and not established. The attenuation of the kernel equals Geant4 at
+2, 10 and 14 MeV within 0.05 %.
+
+What was not the cause: the option `/fastmc/passiveSecondaries` (on and off
+agree: 2.96 ± 0.10 against 3.10 ± 0.04 ×10⁻⁴), forced elastic scattering, the
+machine (cluster and laptop agree: 3.12 ± 0.05 against 3.10 ± 0.04 ×10⁻⁴).
+A comparison of the totals of two runs is not like for like when the kernel
+run has fewer classes than the plain run has multiplicities.
+
+Test `step7c_neutron_cryostat`: kernel with companions against plain Geant4,
+1 to 3 sites, and scatters in the PTFE behind the skin present in the path
+table.
+
 ## A bug found on the way
 
 The kernel call at the start of a track is a forced step of zero length.

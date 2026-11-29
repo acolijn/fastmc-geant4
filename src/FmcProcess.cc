@@ -260,30 +260,26 @@ G4VParticleChange* FmcProcess::PostStepDoIt(const G4Track& track, const G4Step& 
     info->walker = nextWalker++;
     info->ownScatters = 0;
     RunKernel(track, info);
-    if (!config.passiveScatters || InActiveVolume(track.GetVolume())) {
-      // Pure kernel mode, or a start inside an active volume: the walker is not followed.
+    if (!config.passiveScatters) {
+      // Pure kernel mode: the walker is not followed.
       EndWalker(track, info);
     }
   }
   else {
     // After a real step of the walker.
     const auto* post = step.GetPostStepPoint();
-    const auto* physical = post->GetPhysicalVolume();
     const bool alive = track.GetTrackStatus() == fAlive;
     const auto* process = post->GetProcessDefinedStep();
     const bool boundary = post->GetStepStatus() == fGeomBoundary || process == nullptr
                           || process->GetProcessType() == fTransportation;
 
     if (boundary) {
-      // The walker lives in passive materials only. Everything it can do in an
-      // active volume is already in the kernel events made before.
-      if (alive && InActiveVolume(physical)) EndWalker(track, info);
-    }
-    else if (InActiveVolume(step.GetPreStepPoint()->GetPhysicalVolume())) {
-      // An interaction inside an active volume: not a walker any more. What
-      // it made there is in the kernel events already.
-      TagIgnored(step, info);
-      EndWalker(track, info);
+      // The walker goes on, whatever volume it enters. It may cross an active
+      // volume without an interaction (a xenon skin, the corner of the
+      // target) and scatter in a passive material behind it: that scatter is a
+      // start point like any other. The kernel event made at the last start
+      // point holds the case that it interacts in the fiducial volume on this
+      // flight; the walker going on is the case that it does not.
     }
     else if (alive && track.GetDefinition() == G4Gamma::Definition()
              && post->GetKineticEnergy() == step.GetPreStepPoint()->GetKineticEnergy()) {
@@ -292,6 +288,15 @@ G4VParticleChange* FmcProcess::PostStepDoIt(const G4Track& track, const G4Step& 
       // photons that arrive without a Compton scatter, absorption or pair
       // production, whether or not they changed direction on the way (with
       // /fastmc/gamma/rayleigh the kernel follows these changes itself).
+    }
+    else if (InActiveVolume(step.GetPreStepPoint()->GetPhysicalVolume())) {
+      // An interaction inside an active volume ends the walker: outside the
+      // fiducial volume it is a veto, inside it is what the kernel events
+      // made before stand for. What it made there is not followed (with
+      // /fastmc/companions it is, as a deposit of this particle).
+      RecordCompanion(track, step, info);
+      TagIgnored(step, info, true);
+      EndWalker(track, info);
     }
     else {
       // A real interaction in a passive material.
@@ -472,7 +477,7 @@ void FmcProcess::InheritHistory(const G4Step& step, const FmcTrackInfo& info,
   }
 }
 
-void FmcProcess::TagIgnored(const G4Step& step, const FmcTrackInfo* info) const
+void FmcProcess::TagIgnored(const G4Step& step, const FmcTrackInfo* info, bool afterLastStart) const
 {
   const auto* secondaries = step.GetSecondaryInCurrentStep();
   if (secondaries == nullptr) return;
@@ -485,7 +490,8 @@ void FmcProcess::TagIgnored(const G4Step& step, const FmcTrackInfo* info) const
       // From a walker: branched off at its present number of start points; from
       // a walker that is followed in the active volume: after its last start.
       if (info->walker >= 0) {
-        tag->ancestry.emplace_back(info->walker, info->probe ? INT_MAX : info->ownScatters);
+        tag->ancestry.emplace_back(info->walker,
+                                   (info->probe || afterLastStart) ? INT_MAX : info->ownScatters);
       }
     }
     const_cast<G4Track*>(secondary)->SetUserInformation(tag);

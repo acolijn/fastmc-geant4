@@ -10,7 +10,13 @@ In the first paper every gamma started at the surface of the xenon. In a real
 detector it starts in a passive material and may scatter there, once or more,
 before it reaches the fiducial volume (FV). These contributions are included
 by a **walker** (a Rayleigh scatter of the walker is not a start point for
-the kernel; see [Rayleigh scattering](rayleigh.md)):
+the kernel; see [Rayleigh scattering](rayleigh.md)). Since 29 November 2026
+the walker is stopped only when it **interacts** in an active volume, not when
+it enters one: it may cross a xenon skin or a corner of the target without an
+interaction and scatter in a passive material behind it, which is a start
+point like any other ([Neutrons](neutrons.md), cryostat geometry). Text below
+that says "stopped when it enters an active volume" describes the rule before
+that date:
 
 1. The primary gamma is the walker. At its start point the kernel is called:
    it gives the weighted events of the gamma going straight from there.

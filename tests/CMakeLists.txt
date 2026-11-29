@@ -113,6 +113,9 @@ if(TARGET detector)
   add_test(NAME step7_neutron
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_neutron.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step7c_neutron_cryostat
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_neutron_cryostat.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
   add_test(NAME step6c_companions
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_companions.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})

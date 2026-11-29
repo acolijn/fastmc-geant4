@@ -109,7 +109,10 @@ class FmcProcess : public G4VRestDiscreteProcess
                         const G4ParticleDefinition* only = nullptr) const;
     /// Marks the secondaries of this step as not to be followed by fastmc.
     /// They keep the ancestry of the track (info may be nullptr).
-    void TagIgnored(const G4Step& step, const FmcTrackInfo* info = nullptr) const;
+    /// afterLastStart: the secondaries belong to the fate of a walker after
+    /// its last start point (an interaction in an active volume).
+    void TagIgnored(const G4Step& step, const FmcTrackInfo* info = nullptr,
+                    bool afterLastStart = false) const;
     /// Companions: records the deposit of this step in an active volume.
     void RecordCompanion(const G4Track& track, const G4Step& step, const FmcTrackInfo* info);
     /// Companions: the walker goes on as a particle that Geant4 follows
