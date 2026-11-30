@@ -156,6 +156,18 @@ for index, distance in enumerate((2, 8, 15, 30)):
         neutron_kernel("size-xlzd60-innervessel", energy_MeV=2.0, fv_radius=RADIUS - distance,
                        fv_height=HEIGHT - 2 * distance), 5e5, 50)
 
+# W: full spectrum without energy window, whole xenon target and fiducial volume, all 1e7 primaries
+# (figure as figure 2 of draft 1; the windowed accelerated curve is X2). Added after the
+# production, at the end so that the seeds of the runs above do not change.
+TARGET = dict(fv_radius=SIZE["size-xenonnt"][0], fv_height=SIZE["size-xenonnt"][1])
+for a, b, where, volume in (("W1", "W2", "whole target", TARGET), ("W3", "W4", "fiducial volume", {})):
+    add(a, f"gamma 2.615 MeV, inner vessel, G4, {where}, no window", "spectrum-full",
+        "figure full spectrum, standard against accelerated", plain(G4_IN, energy_MeV=2.615, window=False, **volume),
+        1e7, 10, b)
+    add(b, f"gamma 2.615 MeV, inner vessel, G4, full, {where}, no window", "spectrum-full",
+        "figure full spectrum, standard against accelerated",
+        gamma_kernel(G4_IN, energy_MeV=2.615, window=False, **volume), 1e7, 50, a)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
