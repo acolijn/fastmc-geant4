@@ -98,6 +98,13 @@ Python-faithful configuration (reproduces the Python FastMC code):
 - Run the plain Geant4 reference mode with a relaxed selection (larger
   fiducial volume, wider window) and compare with the kernel: see
   [Plain Geant4 reference and analysis](analysis.md).
+- With material behind the active volumes (vessels, water, shield), use
+  `/fastmc/followOut all` for gammas. With `neutron` (the default) a gamma
+  that leaves the xenon after its last site, scatters back and deposits
+  energy in an active volume outside the fiducial volume does not veto the
+  event: in the XENONnT-size cryostat at 2.615 MeV the kernel rate was then
+  1.36 times the plain Geant4 rate (stbc:000027/000034), and 1.055 +- 0.021
+  times with `all` (stbc:000042/000047). Cost: about 20 % more CPU.
 - Look at the variance of the variance of every result
   (`fmc.score(...)["vov"]`): above 0.1 the error is not reliable.
 
