@@ -178,6 +178,17 @@ for a, b, where, volume in (("W5", "W6", "whole target", TARGET), ("W7", "W8", "
         "figure full spectrum, standard against accelerated",
         gamma_kernel(G4_IN, energy_MeV=1.0, window=False, **volume), 1e7, 50, a)
 
+# D1-D4: as N1/N2 (2 MeV) and N5/N6 (10 MeV) with the Doppler broadening of the Geant4 neutron
+# cross-sections switched off (hp_doppler), on both sides: does it change the rates, and how much
+# faster is it (local profile: 3 to 5 times)?
+for (a, b), energy in ((("D1", "D2"), 2.0), (("D3", "D4"), 10.0)):
+    add(a, f"neutron {energy:g} MeV, inner vessel, G4, no Doppler broadening", "speed",
+        "rate and time without Doppler broadening, against N1/N2 and N5/N6",
+        neutron_plain(G4_IN, energy_MeV=energy, hp_doppler=False), 2e7, 40, b)
+    add(b, f"neutron {energy:g} MeV, inner vessel, G4, no Doppler broadening", "speed",
+        "rate and time without Doppler broadening, against N1/N2 and N5/N6",
+        neutron_kernel(G4_IN, energy_MeV=energy, hp_doppler=False), 2e6, 100, a)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
