@@ -39,12 +39,19 @@ def plain(preset, **more):
 
 
 def gamma_kernel(preset, **more):
-    """"Full" kernel for gammas."""
+    """"Full" kernel for gammas.
+
+    follow_out="all": the gamma after its last forced interaction is followed by Geant4 once it
+    leaves the active volumes. Without it (follow_out "neutron"), gammas that leave the xenon,
+    scatter back from the vessels or the water and deposit energy in the skin are not vetoed:
+    kernel/plain = 1.36 in the XENONnT-size cryostat at 2.615 MeV (X2/X1, stbc:000027/000034),
+    1.055 +- 0.021 with follow_out "all" (debug runs D3/D5, stbc:000042/000047).
+    """
     form = dict(preset=preset, mode="kernel", em="livermore", rayleigh=True, window=True,
                 window_min=0.0, window_max=250.0, nscatter=[1, 2, 3, 4], scattering_function=True,
                 doppler=True, kernel_rayleigh=True, track_electrons=True, electron_threshold_keV=10.0,
                 window_margin_keV=30.0, passive_scatters=True, companions="on", cluster_sites=True,
-                **fiducial(preset))
+                follow_out="all", **fiducial(preset))
     form.update(more)
     return form
 
@@ -81,7 +88,7 @@ def add(label, what, block, paper, form, n, jobs, partner=""):
 add("R4", "gamma 1.5 MeV, full kernel, bare cylinder", "physics-options",
     "table physics options, row electron transport; reference plain run stbc:000019",
     dict(gamma_kernel("size-xenonnt-innervessel"), preset="paper", energy_MeV=1.5, fv_radius=57.0, fv_height=134.0,
-         kernel_rayleigh=False, passive_scatters=True, companions="off"), 2e7, 40)
+         kernel_rayleigh=False, passive_scatters=True, companions="off", follow_out="neutron"), 2e7, 40)
 
 # X: 2.615 MeV from the cryostat
 for a, b, preset, where in (("X1", "X2", G4_IN, "inner vessel"), ("X3", "X4", G4_OUT, "outer vessel")):
