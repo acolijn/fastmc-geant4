@@ -25,18 +25,23 @@ KEPT = {"V1": "000017", "V2": "000020", "V3": "000018", "V4": "000021", "R1": "0
         "R3": "000025"}
 # reference (plain Geant4) and the kernel runs compared with it
 PAIRS = {"V1": ["V2"], "V3": ["V4"], "R1": ["R2", "R3", "R4"], "X1": ["X2", "X5"], "X3": ["X4", "X6"],
-         "S1": ["S2", "S5"], "S3": ["S4"], "N1": ["N2"], "N3": ["N4"], "N5": ["N6", "N7"]}
+         "S1": ["S2", "S5"], "S3": ["S4"], "N1": ["N2"], "N3": ["N4"], "N5": ["N6", "N7"],
+         # full spectra without window (1 MeV); P4 is the windowed kernel run of the same source
+         "W5": ["W6"], "W7": ["W8", "P4"]}
 ALONE = ["X2", "N2", "N4", "N6"] + [f"P{i}" for i in range(1, 9)] + [f"Z{i}" for i in range(1, 7)] + \
         [f"F{i}" for i in range(1, 13)]
 CLASSES = (1, 2, 3, -2)
 
 
 def label_bin(labels):
-    """Spectra of the figures in 10 keV bins (gammas) or 2 keV (neutrons); none for scans."""
+    """Spectra of the figures in 10 keV bins (gammas), 5 keV (full spectra W, regrouped by the
+    figure so that the full-energy peak is not on a bin edge) or 2 keV (neutrons); none for scans."""
     return labels[0] in PAIRS
 
 
 def window(label):
+    if label in ("W5", "W7"):
+        return (0.0, 1100.0)
     return (1.0, 100.0) if label[0] in "N" or label in ("P7", "P8", "Z4", "Z5", "Z6", "F9", "F10", "F11",
                                                           "F12") else (0.0, 250.0)
 
@@ -72,7 +77,7 @@ def main():
     spectra, table = {}, dict(runs=runs, pairs={}, alone={})
 
     def compare(labels, nsites, low, high):
-        return fmcstore.compare([folders[label] for label in labels], nsites=nsites, low=low, high=high, bin=(2 if labels[0][0] == 'N' else 10) if label_bin(labels) else None)
+        return fmcstore.compare([folders[label] for label in labels], nsites=nsites, low=low, high=high, bin=(2 if labels[0][0] == 'N' else 5 if labels[0][0] == 'W' else 10) if label_bin(labels) else None)
 
     for reference, kernels in PAIRS.items():
         present = [label for label in kernels if label in folders]
