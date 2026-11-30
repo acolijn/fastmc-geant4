@@ -36,7 +36,7 @@ DEFAULT_CONFIG = dict(
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
     track_electrons=False, electron_threshold_keV=200.0, window_margin_keV=0.0,
-    kernel_rayleigh=False, rayleigh=True,
+    kernel_rayleigh=False, rayleigh=True, hp_doppler=True,
     neutron_min_energy_keV=10.0, neutron_secondaries=True, neutron_force_elastic=False,
     follow_out="neutron", companions="auto", companion_window_ms=1.0, veto_threshold_keV=0.0,
     veto_thresholds="", cluster_sites=False, n=200000, threads=1, seed=1)
@@ -143,6 +143,9 @@ def settings_of(config):
         cluster_sites=bool(get("cluster_sites")),
         electron_threshold_keV=float(get("electron_threshold_keV")),
         window_margin_keV=float(get("window_margin_keV")))
+    if not bool(get("hp_doppler")):
+        # Neutron cross-sections of Geant4 (ParticleHP) at 0 K: no on-the-fly thermal averaging.
+        settings["extra"] = ("/process/had/particle_hp/neglect_Doppler_broadening true",)
     if config["spectrum"] == ISOTOPE:
         settings["ion"] = (int(get("ion_z")), int(get("ion_a")))
     elif config["spectrum"] == SPECTRUM_FILE:

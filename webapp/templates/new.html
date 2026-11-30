@@ -42,6 +42,10 @@
     {{ select('mode', choices.modes) }}
     {{ select('em', choices.physics) }}
     {{ check('rayleigh') }}
+    {{ check('hp_doppler') }}
+    <p class="hint">Off: the neutron cross-sections of Geant4 are taken at 0&nbsp;K instead of being averaged
+      over the thermal motion of the nuclei at every step. Several times faster for neutron sources (plain
+      and kernel); it changes slow-neutron physics (captures), so compare like with like.</p>
     <p class="hint">kernel: accelerated. analog-gamma: plain Geant4, sites from the gamma interactions.
       analog-deposits: plain Geant4, real deposits clustered. analog-neutron: plain Geant4, sites from
       the interactions of the primary neutron.</p>
