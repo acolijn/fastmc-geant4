@@ -275,6 +275,34 @@ def main():
                            all(abs(b - a - width) < 1e-9 for a, b in zip(edges, edges[1:]))))
         results["spectrum in bins of 1, 5, 10, 50 keV: uniform bins, same summed rate as the run"] = all(
             uniform and abs(total - headline["rate"]) < 1e-9 * headline["rate"] for total, uniform in totals)
+        # At most K sites in the spectrum (fmc figure spectrum --nsites <=K, Run page ?most=K):
+        # the sum of the classes 1..K, equal to the combined class -2 of the summary for K = 2.
+        import fmcstore
+        _, most_arrays = fmcstore.load_summary(folder)
+        sites_stored = [int(k) for k in most_arrays["classes"] if int(k) > 0]
+        most_width = 10
+        most_table = list(csv.DictReader(io.StringIO(fmc_bytes(
+            runs, "figure", "spectrum", number, "--format", "csv", "--stdout", "--bin", most_width,
+            "--nsites", "<=2").decode())))
+        most_reference = fmcstore.rebinned(most_arrays, list(most_arrays["classes"]).index(-2), most_width)
+        most_n = float(most_arrays["primaries"])
+        most_page = client.get(f"/run/{first_id}?most=2").get_data(as_text=True)
+        results["spectrum at most 2 sites: 1 site + 2 sites = class 1 or 2 of the summary; page and fmc agree"] = bool(
+            max(sites_stored) >= 2 and len(most_table) > 0
+            and {"1 or 2 sites", "1 site", "2 sites"} <= set(most_table[0]) and "all" not in most_table[0]
+            and all(close(float(row["1 or 2 sites"]), float(row["1 site"]) + float(row["2 sites"]))
+                    for row in most_table)
+            and all(close(float(row["1 or 2 sites"]), value / most_n / most_width)
+                    for row, value in zip(most_table, most_reference[1]))
+            and client.get(f"/figure/{first_id}/spectrum.csv?bin={most_width}&most=2").get_data()
+            == fmc_bytes(runs, "figure", "spectrum", number, "--format", "csv", "--stdout", "--bin", most_width,
+                         "--nsites", "<=2")
+            and "most=2" in most_page and "Sites in the spectrum" in most_page
+            and f"most={max(sites_stored)}" in most_page and f"most={max(sites_stored) + 1}" not in most_page)
+        results["spectrum at most K sites: K above the stored numbers of sites refused"] = (
+            "error" in fmc_json(runs, "figure", "spectrum", number, "--nsites", f"<={max(sites_stored) + 1}", "--stdout")
+            and client.get(f"/figure/{first_id}/spectrum.png?most={max(sites_stored) + 1}").status_code == 400
+            and client.get(f"/figure/{first_id}/spectrum.png?most=x").status_code == 400)
         run = fmc.load(folder / "events.h5")
         again = fmc_json(runs, "summary", number, "--from-events")["results"]
         direct = {"all": fmc.score(run), "1": fmc.score(run, run.select(nsites=1)),

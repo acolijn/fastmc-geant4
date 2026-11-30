@@ -158,6 +158,16 @@ def create_app(token=None):
         return dict(nsites=number("nsites", int) or None, low=number("low", float),
                     high=number("high", float), bin=bin_width())
 
+    def most_sites():
+        """Largest number of sites in the spectrum of a run, from the request: '<=K' for fmc;
+        None (all events, every number of sites) unless chosen."""
+        text = request.args.get("most", "").strip()
+        if not text:
+            return None
+        if not text.isdigit() or int(text) < 1:
+            raise StoreError(f"most: {text!r} is not a number of sites")
+        return f"<={int(text)}"
+
     def bin_width():
         """Bin width in keV of drawn spectra, from the request; 10 keV unless chosen."""
         text = request.args.get("bin", "").strip()
@@ -263,7 +273,8 @@ def create_app(token=None):
                                figures=RUN_FIGURES, groups=SETTING_GROUPS, labels=LABELS,
                                unfinished=UNFINISHED, remote=client.spec["kind"] == "ssh",
                                fetched=request.args.get("fetched"), problem=request.args.get("problem"),
-                               widths=BIN_WIDTHS, bin=bin_width(), physics=PHYSICS_TABS, unit=unit())
+                               widths=BIN_WIDTHS, bin=bin_width(), physics=PHYSICS_TABS, unit=unit(),
+                               most=request.args.get("most", "").strip())
 
     @app.route("/run/<run_id>/delete", methods=["POST"])
     def delete_run(run_id):
@@ -419,7 +430,7 @@ def create_app(token=None):
         if fmt not in MIME:
             abort(404)
         client, number = client_of(run_id)
-        options = dict(bin=bin_width()) if kind == "spectrum" else {}
+        options = dict(bin=bin_width(), nsites=most_sites()) if kind == "spectrum" else {}
         if kind in ("attenuation", "cross_sections"):
             options = dict(material=request.args.get("material"), unit=unit())
         return send(client.figure(kind, [number], fmt, **options), fmt, f"{kind}-{run_id.replace(':', '-')}")

@@ -89,14 +89,18 @@ Per kernel call: α divided by the mean number of kernel calls per primary.
 </p>
 <section data-tab="results">
 <p class="bar"><span>Bins of the spectrum:</span>
-  {% for width in widths %}{% if width == bin %}<b>{{ width }} keV</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=width, unit=unit) }}#figures">{{ width }} keV</a>{% endif %}{% endfor %}</p>
+  {% for width in widths %}{% if width == bin %}<b>{{ width }} keV</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=width, unit=unit, most=most or None) }}#figures">{{ width }} keV</a>{% endif %}{% endfor %}</p>
+{% set stored = results.classes|select('>', 0)|list %}
+{% if stored %}<p class="bar"><span>Sites in the spectrum:</span>
+  {% if not most %}<b>all</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=bin, unit=unit) }}#figures">all</a>{% endif %}
+  {% for k in range(1, stored|max + 1) %}{% if most == k|string %}<b>≤ {{ k }}</b>{% else %}<a href="{{ url_for('run_page', run_id=identity.id, bin=bin, unit=unit, most=k) }}#figures">≤ {{ k }}</a>{% endif %}{% endfor %}</p>{% endif %}
 <div class="figures">
 {% for kind, title in figures %}
 <figure class="{{ 'wide' if kind == 'weights' }}">
   <figcaption>{{ title }}
-    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf', bin=bin) }}">PDF</a>
-    {% if kind != 'geometry' %}<a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv', bin=bin) }}">CSV</a>{% endif %}</figcaption>
-  <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png', bin=bin) }}" alt="{{ title }}">
+    <a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='pdf', bin=bin, most=most if kind == 'spectrum' and most else None) }}">PDF</a>
+    {% if kind != 'geometry' %}<a class="button" href="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='csv', bin=bin, most=most if kind == 'spectrum' and most else None) }}">CSV</a>{% endif %}</figcaption>
+  <img loading="lazy" src="{{ url_for('run_figure', run_id=identity.id, kind=kind, fmt='png', bin=bin, most=most if kind == 'spectrum' and most else None) }}" alt="{{ title }}">
 </figure>
 {% endfor %}
 </div>

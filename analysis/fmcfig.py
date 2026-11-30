@@ -73,13 +73,22 @@ def _step(axis, edges, values, errors, **style):
     axis.errorbar(centres, values, yerr=errors, fmt="none", ecolor=line.get_edgecolor(), elinewidth=0.8)
 
 
-def spectrum(document, arrays, width=None):
+def spectrum(document, arrays, width=None, nsites=None):
     """Weighted spectrum of the summed deposit, all events and per number of sites.
     width: bin width in keV, from the 1 keV histogram of the summary file; without it, or for
-    a summary file without that histogram, the standard deposit bins."""
+    a summary file without that histogram, the standard deposit bins.
+    nsites: -k (or k) for at most k sites: the events with 1 to k sites together (the sum of
+    the classes 1..k; every event has one number of sites) and the classes 1..k on their own."""
     import fmcstore
 
     n = float(arrays["primaries"])
+    classes = [int(k) for k in arrays["classes"]]
+    most = abs(int(nsites)) if nsites else None
+    if most is not None:
+        stored = [k for k in classes if k > 0]
+        if most < 1 or not stored or most > max(stored):
+            raise fmcstore.FmcError(f"at most {most} sites: the summary holds the numbers of sites "
+                                    f"{', '.join(map(str, stored)) or 'none'}")
     fine = [fmcstore.rebinned(arrays, c, width) for c in range(len(arrays["classes"]))] if width else [None]
     if fine[0] is not None:
         edges = fine[0][0]
@@ -92,13 +101,18 @@ def spectrum(document, arrays, width=None):
     width = np.diff(edges)
     figure, axis = plt.subplots(figsize=SIZE)
     table = pd.DataFrame({"edep_low_keV": edges[:-1], "edep_high_keV": edges[1:]})
-    for c, k in enumerate(arrays["classes"]):
-        if int(k) < 0:   # combined selections: not drawn
-            continue
-        values = sums[c, :shown] / n / width
-        errors = np.sqrt(squares[c, :shown]) / n / width
-        _step(axis, edges, values, errors, color=COLOURS[c % len(COLOURS)], label=_label(int(k)))
-        table[_label(int(k))], table[_label(int(k)) + " error"] = values, errors
+    if most is None:   # curves: (colour index, label, sums, squares)
+        drawn = [(c, _label(k), sums[c], squares[c]) for c, k in enumerate(classes) if k >= 0]
+    else:
+        chosen = [c for c, k in enumerate(classes) if 0 < k <= most]
+        drawn = [(0, _label(-most) if most > 1 else _label(1), sums[chosen].sum(axis=0), squares[chosen].sum(axis=0))]
+        if most > 1:
+            drawn += [(c, _label(classes[c]), sums[c], squares[c]) for c in chosen]
+    for colour, label, total, square in drawn:   # combined classes of the summary are not drawn
+        values = total[:shown] / n / width
+        errors = np.sqrt(square[:shown]) / n / width
+        _step(axis, edges, values, errors, color=COLOURS[colour % len(COLOURS)], label=label)
+        table[label], table[label + " error"] = values, errors
     axis.set_yscale("log")
     axis.set_xlim(edges[0], edges[-1])
     axis.set_xlabel("summed deposit in the fiducial volume (keV)")

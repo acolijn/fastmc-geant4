@@ -14,6 +14,7 @@
     compare RUN RUN ... [--nsites K|<=K] [--low KEV] [--high KEV] [--from-events]
     figure  KIND [RUN ...] [--format png|pdf|csv] [--out FILE | --stdout]
             KIND attenuation (gammas), cross_sections (neutrons): [--material NAME] [--unit cm|g]
+            KIND spectrum: [--bin KEV] [--nsites <=K] (1 to K sites together, and each of 1..K)
     cat     RUN FILE              a file of the run folder, to standard output
     delete  RUN [RUN ...]         remove finished runs
     stop    RUN                   end the unfinished jobs of a run
@@ -109,7 +110,8 @@ def _figure(store, args):
     # Figures of a run are kept in its folder and made again when the summary, or the
     # program that draws them, is newer.
     width = args.bin if args.kind == "spectrum" else None
-    name = f"{args.kind}{f'-{width}keV' if width else ''}"
+    most = abs(args.nsites) if args.kind == "spectrum" and args.nsites else None   # at most that many sites
+    name = f"{args.kind}{f'-{width}keV' if width else ''}{f'-le{most}' if most else ''}"
     if args.kind in fmcfig.PHYSICS:
         name += f"-{re.sub(r'[^A-Za-z0-9_.-]', '_', args.material or 'first')}-{args.unit}"
     kept = folder / "figures" / f"{name}.{args.format}"
@@ -122,6 +124,8 @@ def _figure(store, args):
                                              args.material, args.unit), args.format)
     else:
         options = dict(width=width) if width else {}
+        if most:
+            options["nsites"] = -most
         data = fmcfig.render(*fmcfig.RUN_FIGURES[args.kind](*fmcstore.load_summary(folder), **options),
                              args.format)
     kept.parent.mkdir(exist_ok=True)
