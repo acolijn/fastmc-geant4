@@ -168,6 +168,16 @@ for a, b, where, volume in (("W1", "W2", "whole target", TARGET), ("W3", "W4", "
         "figure full spectrum, standard against accelerated",
         gamma_kernel(G4_IN, energy_MeV=2.615, window=False, **volume), 1e7, 50, a)
 
+# W5-W8: as W1-W4 with 1 MeV gammas, below the threshold of pair creation (no 511 keV line), as the
+# 1 MeV figure of draft 1.
+for a, b, where, volume in (("W5", "W6", "whole target", TARGET), ("W7", "W8", "fiducial volume", {})):
+    add(a, f"gamma 1 MeV, inner vessel, G4, {where}, no window", "spectrum-full",
+        "figure full spectrum, standard against accelerated", plain(G4_IN, energy_MeV=1.0, window=False, **volume),
+        1e7, 10, b)
+    add(b, f"gamma 1 MeV, inner vessel, G4, full, {where}, no window", "spectrum-full",
+        "figure full spectrum, standard against accelerated",
+        gamma_kernel(G4_IN, energy_MeV=1.0, window=False, **volume), 1e7, 50, a)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
