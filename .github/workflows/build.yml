@@ -1,0 +1,32 @@
+name: build
+
+# Builds the library and the example application with Geant4 11.3.2 from conda-forge (with its
+# data sets) and runs the quick tests (ctest -L quick) on every pull request and push to main.
+# The conda environment, Geant4 data included, is cached between runs.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-quick:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment-ci.yml
+          cache-environment: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build
+      - name: Quick tests
+        run: ctest --test-dir build -L quick --output-on-failure

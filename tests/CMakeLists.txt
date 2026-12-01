@@ -140,3 +140,15 @@ if(TARGET detector)
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_physics.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
 endif()
+
+# Label "quick": the tests below about 10 s on a laptop (ctest -L quick). GitHub Actions runs
+# these on every pull request; the full suite runs nightly and on demand.
+foreach(name python_unit step1_compton step1_attenuation step2_raytracer_paper
+             step2_raytracer_layers step2_raytracer_asymmetric step3_kernel_python step5_geant4
+             step5o_output step5c_electrons step5d_dashboard step5d_hp_doppler step6g_guards
+             step6s_start step9_framework step9p_physics_tables step9q_physics_sample
+             step9s_size_presets)
+  if(TEST ${name})
+    set_tests_properties(${name} PROPERTIES LABELS quick)
+  endif()
+endforeach()

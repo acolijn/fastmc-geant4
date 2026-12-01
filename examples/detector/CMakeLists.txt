@@ -18,4 +18,4 @@ target_link_libraries(detector PRIVATE detector_common)
 add_test(NAME step0_paper_gamma_runs
   COMMAND detector macros/paper_gamma_1MeV.mac)
 set_tests_properties(step0_paper_gamma_runs PROPERTIES
-  PASS_REGULAR_EXPRESSION "events with deposit in LXe")
+  PASS_REGULAR_EXPRESSION "events with deposit in LXe" LABELS quick)
