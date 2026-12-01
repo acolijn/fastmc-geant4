@@ -1,0 +1,5 @@
+# Python tests without Geant4 (tests/python), for GitHub Actions.
+numpy
+pandas
+pytest
+pytest-cov

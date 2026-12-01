@@ -1,0 +1,66 @@
+"""The run form of the dashboard: defaults, checks, and the macro it gives."""
+import pytest
+
+import backend
+import fmcrun
+
+
+def macro_lines(**form):
+    return fmcrun.macro("out.h5", **backend.settings_of(backend.validate(form)))[0].splitlines()
+
+
+def test_defaults_are_valid():
+    form = backend.validate({})
+    assert form["mode"] == "kernel" and form["hp_doppler"] is True
+
+
+def test_unknown_setting_is_refused():
+    with pytest.raises(ValueError):
+        backend.validate({"no_such_setting": 1})
+
+
+@pytest.mark.parametrize("form", [{"mode": "fast"}, {"energy_MeV": 50.0}, {"companion_window_ms": 0},
+                                  {"particle": "neutron", "mode": "analog-gamma"}])
+def test_bad_values_are_refused(form):
+    with pytest.raises(ValueError):
+        backend.validate(form)
+
+
+def test_veto_thresholds():
+    assert backend.veto_thresholds("LXeSkin=100, Water=200") == {"LXeSkin": 100.0, "Water": 200.0}
+    with pytest.raises(ValueError):
+        backend.veto_thresholds("LXeSkin")
+
+
+def test_kernel_macro():
+    lines = macro_lines(nscatter=[1, 2], window_min=0.0, window_max=250.0)
+    assert "/fastmc/enable true" in lines
+    assert "/fastmc/nscatter 1 2" in lines
+    assert "/fastmc/window 0 250 keV" in lines
+    assert lines.index("/process/em/UseGeneralProcess false") < lines.index("/run/initialize")
+
+
+def test_plain_macro():
+    lines = macro_lines(mode="analog-deposits")
+    assert "/fastmc/enable false" in lines and "/fastmc/analog/mode deposits" in lines
+    assert not any(line.startswith("/fastmc/nscatter") for line in lines)
+
+
+def test_hp_doppler_off_writes_command_before_initialize():
+    line = "/process/had/particle_hp/neglect_Doppler_broadening true"
+    assert not any("particle_hp" in item for item in macro_lines(particle="neutron", energy_MeV=2.0))
+    lines = macro_lines(particle="neutron", energy_MeV=2.0, hp_doppler=False)
+    assert lines.index(line) < lines.index("/run/initialize")
+
+
+def test_form_of_an_older_run_still_works():
+    # A run made before hp_doppler and the neutron settings existed: the defaults fill them in.
+    old = {key: value for key, value in backend.validate({}).items()
+           if key not in ("hp_doppler", "neutron_min_energy_keV", "companion_window_ms")}
+    settings = backend.settings_of(old)
+    assert settings["neutron_min_energy_keV"] == 10.0 and "extra" not in settings
+
+
+def test_macro_refuses_unknown_settings():
+    with pytest.raises(ValueError):
+        fmcrun.macro("out.h5", no_such_setting=1)

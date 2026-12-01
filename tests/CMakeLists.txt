@@ -2,6 +2,10 @@
 # Python script against a reference.
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
+# Python tests that need no Geant4 (also run by GitHub Actions, workflow python).
+add_test(NAME python_unit
+  COMMAND ${Python3_EXECUTABLE} -m pytest ${CMAKE_CURRENT_SOURCE_DIR}/python -q)
+
 set(FASTMC_DATA ${PROJECT_SOURCE_DIR}/data)
 
 add_executable(test_compton test_compton.cc)

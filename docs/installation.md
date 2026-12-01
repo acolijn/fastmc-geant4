@@ -38,6 +38,15 @@ cd build
 ctest --output-on-failure
 ```
 
+The Python tests that need no Geant4 (analysis maths, run store helpers, the run form and its
+macro) run on their own in a second:
+
+```bash
+pytest tests/python
+```
+
+GitHub Actions runs them, and the strict build of this manual, on every pull request.
+
 ## First run
 
 ```bash
