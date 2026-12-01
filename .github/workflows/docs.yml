@@ -1,0 +1,42 @@
+name: docs
+
+# Builds the manual strictly (a broken link or page fails the build) and scans what would be
+# published for secrets, on every pull request and on every push to main.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install MkDocs
+        run: pip install -r requirements-docs.txt
+      - name: Build strictly
+        env:
+          NO_MKDOCS_2_WARNING: '1'
+        run: mkdocs build --strict
+      - name: Scan what is published for secrets
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_LINUX_X64_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          download="${RUNNER_TEMP}/${archive}"
+          curl --fail --location --silent --show-error \
+            --output "${download}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          printf '%s  %s\n' "${GITLEAKS_LINUX_X64_SHA256}" "${download}" | sha256sum --check -
+          tar -xzf "${download}" -C "${RUNNER_TEMP}" gitleaks
+          "${RUNNER_TEMP}/gitleaks" dir --redact --verbose docs
+          "${RUNNER_TEMP}/gitleaks" dir --redact --verbose site
