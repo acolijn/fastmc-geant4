@@ -1,0 +1,30 @@
+"""Helpers of the run store (analysis/fmcstore.py) that need no run folder."""
+import numpy as np
+import pytest
+
+import fmcstore
+
+
+def test_deposit_range_moves_to_nearest_edge():
+    edges = np.array(fmcstore.EDGES)
+    first, last = fmcstore.deposit_range(0.0, 250.0)
+    assert edges[first] == 0.0 and edges[last] == 250.0
+    with pytest.raises(fmcstore.FmcError):
+        fmcstore.deposit_range(100.0, 100.0)
+
+
+def test_sites_of():
+    assert fmcstore.sites_of(None) is None and fmcstore.sites_of(0) is None
+    assert fmcstore.sites_of(2) == 2
+    assert fmcstore.sites_of(-3) == [1, 2, 3]
+
+
+def test_rebinned_sums_the_fine_histogram():
+    fine = np.zeros((1, fmcstore.FINE_MAX))
+    fine[0, :] = 1.0
+    arrays = {"fine_w": fine, "fine_w2": 2 * fine}
+    edges, sums, squares = fmcstore.rebinned(arrays, 0, 10, 0.0, 100.0)
+    assert list(edges) == [float(e) for e in range(0, 101, 10)]
+    assert sums == pytest.approx(np.full(10, 10.0)) and squares == pytest.approx(np.full(10, 20.0))
+    with pytest.raises(fmcstore.FmcError):
+        fmcstore.rebinned(arrays, 0, 7)

@@ -1,0 +1,32 @@
+name: python
+
+# Python tests that need no Geant4 (tests/python): analysis maths, run store helpers, the run
+# form and the macro it gives. With a coverage report of analysis/ and webapp/.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install -r requirements-test.txt
+      - name: Tests with coverage
+        run: >
+          pytest tests/python -v
+          --cov=analysis --cov=webapp --cov-report=term --cov-report=xml:coverage-python.xml
+      - name: Keep the coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-python
+          path: coverage-python.xml
