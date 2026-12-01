@@ -52,3 +52,7 @@ cd build
 ## Requirements
 
 Geant4 11.0 or later, C++17, CMake 3.16 or later.
+
+## License
+
+BSD 3-Clause License, see [LICENSE](LICENSE).

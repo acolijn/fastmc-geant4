@@ -56,3 +56,7 @@ Monte Carlo needs thousands to millions of primaries per event.
 - [Dashboard and the program fmc](webapp.md)
 - [Paper analysis](paper_analysis.md): the kernel against plain Geant4 in the geometry of the first paper
 - [Example geometries](geometries.md)
+
+## License
+
+fastmc is distributed under the BSD 3-Clause License (file `LICENSE` in the repository).
