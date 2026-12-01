@@ -1,5 +1,8 @@
 # fastmc-geant4
 
+[![docs](https://github.com/acolijn/fastmc-geant4/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/acolijn/fastmc-geant4/actions/workflows/docs.yml)
+[![license](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+
 Accelerated Monte Carlo for gamma and neutron backgrounds in low-background
 detectors, as an add-on library (`fastmc`) for Geant4 applications.
 
