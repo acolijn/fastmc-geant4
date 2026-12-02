@@ -18,7 +18,9 @@ neutron backgrounds in liquid xenon detectors with Geant4* (A.P. Colijn).
   analysis module.
 - Example detector application with presets (paper, cryostat, shielded, LZ, XENONnT, XLZD sizes).
 - Run store and dashboard (program `fmc`), local and on an HTCondor cluster.
-- Documentation (MkDocs) with a physics chapter; CI for docs, Python tests and a Geant4 build.
+- Documentation (MkDocs) with a physics chapter, a tutorial (three runs of the example
+  detector and an analysis script, `examples/analysis/tutorial.py`) and a validation page;
+  CI for docs, Python tests and a Geant4 build.
 
 The simulations of the paper were made with tag `paper-v1` (9106c39). Since then the transport
 and weights are unchanged; added are the command `/fastmc/physics/sample` (sampling of Geant4

@@ -324,7 +324,7 @@ Xe-136.
 A capture ends the chain of forced interactions: it can only be the last
 interaction of a kernel event.
 
-Measured (test of step 7, events with exactly one interaction in a large
+Measured (test `step7_neutron`, events with exactly one interaction in a large
 fiducial volume): elastic 0.726, inelastic 0.244, capture 0.030 (plain
 Geant4; kernel 0.722, 0.252, 0.026), against cross-section shares at 1 MeV of
 0.83, 0.17 and 0.003. Inelastic and capture are higher than their share because the
@@ -339,7 +339,7 @@ escape weight of the first paper ignores this. With the option follow-out
 (default for neutrons) Geant4 follows the neutron from the point where it
 leaves the xenon; a return gives a further site or a veto.
 
-Measured (test of step 7, small sample, geometry `shielded`, 2 MeV neutrons
+Measured (test `step7_neutron`, small sample, geometry `shielded`, 2 MeV neutrons
 from the steel, one forced interaction): with the outgoing neutron followed,
 the rate is 0.58 of that with the straight-line weight. About four neutrons in
 ten come back.

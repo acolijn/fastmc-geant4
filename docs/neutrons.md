@@ -1,8 +1,8 @@
 # Neutrons
 
-Built 28 to 29 November 2026 (step 7). **Built and tested lightly on the
-laptop; not yet validated** with large plain Geant4 samples. That comparison is
-made on the cluster.
+The kernel for neutrons. Comparisons with standard Geant4 in a cryostat geometry
+are on the page [Validation](validation.md); the physics is described on
+[Neutron physics](physics_neutron.md).
 
 ## Method
 
@@ -33,7 +33,7 @@ interactions (`/fastmc/nscatter`):
 6. After the last interaction: **p4**, see "Follow-out".
 
 There is no recoil window and no p3: the recoil energy is not biased and is
-selected in the analysis (design decision 4). With
+selected in the analysis. With
 `/fastmc/neutron/forceElastic true` every forced interaction is elastic and
 p3 is the product of the elastic fractions Σ_el/Σ.
 
@@ -67,8 +67,7 @@ the first paper (p4 through all active volumes on the line);
 
 Example, preset `shielded` (PTFE, steel, water), 2 MeV neutrons from the
 steel, one forced interaction: with the neutron followed the rate is 0.58 of
-that with the straight-line weight (test of step 7, small sample). Four
-neutrons in ten come back.
+that with the straight-line weight. Four neutrons in ten come back.
 
 ### Passive materials
 
@@ -98,17 +97,22 @@ energy). The sites of an event with followed particles are clustered deposits
 with the label `edep`; the process names are kept only for events without
 followed particles.
 
-## Decisions (taken overnight, confirmed by the user on 29 November 2026)
+## Choices
 
-1. Outgoing neutron followed by Geant4 by default (`/fastmc/followOut neutron`).
-2. Gammas of inelastic scattering and capture handed to Geant4.
-3. Energy threshold for kernel calls 10 keV.
-4. Recoil energy as Geant4 gives it. The high-precision inelastic model does
-   not conserve energy event by event; this holds for plain Geant4 as well.
+- The outgoing neutron is followed by Geant4 by default (`/fastmc/followOut neutron`).
+- Gammas of inelastic scattering and capture are handed to Geant4.
+- The kernel is not called for neutrons below 10 keV (`/fastmc/neutron/minEnergy`):
+  the largest recoil on xenon is then 0.3 keV.
+- The recoil energy is as Geant4 gives it. The high-precision inelastic model does
+  not conserve energy event by event; this holds for standard Geant4 as well.
+- The companion option is on by default for events with a primary neutron
+  (`/fastmc/companions auto`). It is needed: the gammas of inelastic scatters in
+  the vessels and the water often reach the xenon and veto the event (15 to 20 %
+  at 10 MeV, [Companions](companions.md)).
 
 ## Test `step7_neutron`
 
-All in the LXe cylinder of the paper; plain Geant4 with the same physics list.
+All in the bare LXe cylinder of the first paper; standard Geant4 with the same physics list.
 
 | Check | Result (4×10⁵ plain Geant4, 10⁵ kernel primaries; chord 8×10⁵) |
 | --- | --- |
@@ -123,85 +127,24 @@ All in the LXe cylinder of the paper; plain Geant4 with the same physics list.
 | weight = p1 p2 p3 p4 | exact |
 | shielded, 2 MeV from the steel, 1 interaction: outgoing neutron followed / straight escape | 0.58 |
 
-## Cryostat geometry: two findings (29 November 2026)
+## Comparison with standard Geant4 in a cryostat
 
-A comparison of the user in the preset `cryostat` (10 MeV neutrons from the
-inner vessel, FV R = 57 cm, h = 134 cm, nuclear recoils only, 0 to 100 keV)
-showed the kernel below plain Geant4. Followed up with 8.8×10⁶ plain Geant4
-primaries and 4 to 5×10⁵ kernel primaries per variant. Kernel / plain Geant4:
+In the cryostat geometries the accelerated simulation agrees with standard Geant4
+within 3 % for single and double sites at 2, 5 and 10 MeV
+([Validation](validation.md)). Two points matter for such a comparison:
 
-| sites | as it was | walker rule changed | companions only | walker rule changed and companions |
-| --- | --- | --- | --- | --- |
-| 1 | 0.91 ± 0.02 | 1.14 ± 0.03 | 0.80 ± 0.02 | 0.94 ± 0.02 |
-| 2 | 0.93 ± 0.03 | 1.20 ± 0.04 | 0.84 ± 0.03 | 0.98 ± 0.03 |
-| 3 | 0.90 ± 0.04 | 1.13 ± 0.05 | 0.78 ± 0.04 | 0.93 ± 0.04 |
+- Use a lower limit on the deposit, 1 keV or more. Standard Geant4 has recoils
+  below 0.3 keV of neutrons slowed down in the water, for which the kernel is not
+  called (5 % of the single-site events from 0 to 100 keV). No detector sees them;
+  to have them in the kernel, lower `/fastmc/neutron/minEnergy`.
+- Compare per number of sites, with the kernel classes up to the highest number of
+  sites compared, not the totals of two runs.
 
-Two effects of opposite sign had partly cancelled:
+Test `step7c_neutron_cryostat`: 10 MeV neutrons in the preset `cryostat` against
+standard Geant4, 1 to 3 sites, and scatters in the PTFE behind the xenon skin in
+the path table.
 
-1. **The walker was stopped when it entered an active volume** (a bug in the
-   rule; 20 % of the rate here). A neutron that crosses the xenon skin without
-   an interaction and scatters in the PTFE behind it never started the kernel
-   again; neither did a particle that clips a corner of the xenon and scatters
-   beyond. The walker is now stopped only when it *interacts* in an active
-   volume. The kernel event from the last start point is the case "it
-   interacts in the fiducial volume on this flight"; the walker going on is
-   the case that it does not, so nothing is counted twice. The earlier tests
-   did not see this: bare xenon has no passive material, and the preset
-   `shielded` has no xenon outside the PTFE. Gammas in the cryostat geometry
-   are affected in the same way.
-2. **The gammas of inelastic scatters veto the event** (15 to 20 % here). At
-   10 MeV a large part of the scatters in titanium, PTFE and water are
-   inelastic; their gammas often reach the xenon. Plain Geant4 has this veto.
-   The kernel has it only with the companions option
-   ([Companions](companions.md)). **For neutrons in a real geometry the
-   companions option is needed**; without it the rate is an upper limit.
-   Since 29 November 2026 it is on by default for events with a primary
-   neutron (`/fastmc/companions auto`).
+## Not included
 
-With both, the kernel is at 0.94 to 0.98 of plain Geant4 in this sample. A
-larger sample (2.1×10⁷ plain, 1.2×10⁶ kernel primaries) shows what is left:
-
-| summed deposit | 1 site | 2 sites | 3 sites | 1 to 3 sites |
-| --- | --- | --- | --- | --- |
-| 0 to 100 keV | 0.953 ± 0.014 | 0.969 ± 0.019 | 0.911 ± 0.025 | 0.951 ± 0.011 |
-| 0.3 to 100 keV | 0.985 ± 0.015 | 0.993 ± 0.020 | 0.941 ± 0.026 | 0.980 ± 0.011 |
-| 1 to 100 keV | 0.978 ± 0.016 | 0.992 ± 0.020 | 0.941 ± 0.026 | 0.976 ± 0.011 |
-
-3. **Recoils below 0.3 keV** (5 % of the events without a lower limit). Plain
-   Geant4 has single-site events with deposits from 0.3 keV down to below
-   1 eV: 5.8 % of its single-site rate, against 2.5 % in the kernel. They are
-   scatters of neutrons that were slowed down in the water. The kernel is not
-   called for neutrons below `/fastmc/neutron/minEnergy` (10 keV, largest
-   recoil 0.3 keV), by design. No detector sees these recoils. With any lower
-   limit on the deposit the kernel is at 0.98 ± 0.01 of plain Geant4 for 1 to
-   3 sites (two standard deviations), 0.985 ± 0.015 for one site. To have them
-   in the kernel: lower `/fastmc/neutron/minEnergy`.
-
-The attenuation of the kernel equals Geant4 at 2, 10 and 14 MeV within 0.05 %.
-
-What was not the cause: the option `/fastmc/passiveSecondaries` (on and off
-agree: 2.96 ± 0.10 against 3.10 ± 0.04 ×10⁻⁴), forced elastic scattering, the
-machine (cluster and laptop agree: 3.12 ± 0.05 against 3.10 ± 0.04 ×10⁻⁴).
-A comparison of the totals of two runs is not like for like when the kernel
-run has fewer classes than the plain run has multiplicities.
-
-Test `step7c_neutron_cryostat`: kernel with companions against plain Geant4,
-1 to 3 sites, and scatters in the PTFE behind the skin present in the path
-table.
-
-## A bug found on the way
-
-The kernel call at the start of a track is a forced step of zero length.
-Geant4 gave this step the largest number as length. For gammas this had no
-effect. For neutrons the decay process subtracted it at the next step and the
-event was aborted, so that no neutron was followed after the first kernel
-call. The forced step now has length zero.
-
-## Not in this step
-
-- Recoil-window sampling for neutrons (only if the gain turns out too small).
+- Recoil-window sampling for neutrons.
 - Quenching: the recoil energy is stored as energy, not as signal.
-- Sources with several neutrons and gammas per event are treated particle by
-  particle; the veto by companion particles is a later step.
-- The gain (acceleration factor per primary and per CPU second) is not yet
-  measured.

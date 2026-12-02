@@ -29,7 +29,7 @@ switched off, and a plain Geant4 reference mode runs the same application withou
 Gammas and neutrons are validated against plain Geant4 in the example geometries (see the
 paper and the documentation). Also included: output as HDF5, ROOT or CSV with each weight
 factor stored separately, an analysis module, and a run store with a dashboard (program `fmc`)
-for a laptop and an HTCondor cluster.
+for your own computer and an HTCondor cluster.
 
 ## Quick start
 
@@ -45,20 +45,24 @@ Documentation as a web site: `mkdocs serve`. Dashboard for runs:
 `webapp/start_dashboard.sh` (prints the address to open); the same from the
 command line: `bin/fmc --help`.
 
-Run the example (1000 gammas of 1 MeV in the geometry of the paper):
+Run the example (1000 gammas of 1 MeV in the bare xenon cylinder of the first paper):
 
 ```bash
 cd build
 ./examples/detector/detector macros/paper_gamma_1MeV.mac
 ```
 
+A tutorial with three runs and their analysis, about five minutes:
+[Tutorial](https://acolijn.github.io/fastmc-geant4/tutorial/) (`docs/tutorial.md`).
+
 ## Layout
 
 | Path | Content |
 | --- | --- |
 | `include/fastmc`, `src` | the library |
-| `examples/detector` | parametrised cylindrical LXe detector with presets |
-| `spikes` | technical tests of development step 0 (not needed to use the library) |
+| `examples/detector` | parametrised cylindrical LXe detector with presets and macros |
+| `examples/analysis` | analysis script of the tutorial |
+| `spikes` | two small programs that test Geant4 calls the library relies on (not needed to use it) |
 | `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
 | `tests`, `analysis` | automated tests (ctest, pytest) and analysis helpers |
 | `studies` | studies and the scripts of the paper's runs and figures |

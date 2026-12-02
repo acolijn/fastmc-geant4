@@ -266,7 +266,7 @@ conversion is treated as full absorption unless electrons are followed.
 
 Inside the fiducial volume the kernel uses the physics of the Python FastMC
 code and of the paper: photoelectric absorption, and Compton scattering on
-bound electrons. This part describes what is implemented (step 1) and how it
+bound electrons. This part describes what is implemented and how it
 was checked.
 
 ### Compton scattering with the scattering function
@@ -371,7 +371,7 @@ The XCOM option therefore reproduces the Python code, including this
 interpolation effect, and is meant for comparison only. Physics results use
 the Geant4 coefficients.
 
-### Validation (step 1)
+### Validation
 
 | Test | Check | Result |
 | --- | --- | --- |
@@ -430,7 +430,7 @@ Findings:
 
 Reproduce with `studies/doppler/` (program `compton_models`, script `analyse.py`).
 
-### Shell binding and Doppler broadening in the kernel (step 5a)
+### Shell binding and Doppler broadening in the kernel
 
 Switch: `/fastmc/gamma/doppler true`. Default `false`: the deposit is fixed by
 the angle, exactly the method of the paper and of the Python code.

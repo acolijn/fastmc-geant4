@@ -102,15 +102,14 @@ Python-faithful configuration (reproduces the Python FastMC code):
   `/fastmc/followOut all` for gammas. With `neutron` (the default) a gamma
   that leaves the xenon after its last site, scatters back and deposits
   energy in an active volume outside the fiducial volume does not veto the
-  event: in the XENONnT-size cryostat at 2.615 MeV the kernel rate was then
-  1.36 times the plain Geant4 rate (stbc:000027/000034), and 1.055 +- 0.021
-  times with `all` (stbc:000042/000047). Cost: about 20 % more CPU.
+  event: in the XENONnT-size cryostat at 2.615 MeV the kernel rate is then
+  1.36 times the standard Geant4 rate, and agrees with `all`
+  ([Validation](validation.md)). Cost: about 20 % more CPU.
 - Look at the variance of the variance of every result
   (`fmc.score(...)["vov"]`): above 0.1 the error is not reliable.
 
 ## Limits
 
-- Gammas only. Neutrons are the next step.
 - The library sets its own `G4VUserTrackInformation` on the tracks it
   follows. An application that sets its own track information on gammas,
   electrons or positrons will conflict with it.

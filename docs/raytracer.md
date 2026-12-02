@@ -3,7 +3,7 @@
 The kernel needs to know, for a straight line from any point in any direction,
 which materials it crosses and where it is inside the fiducial volume (FV).
 Class `FmcRayTracer` gives this for any Geant4 geometry. Nothing in it assumes
-a symmetry, a shape or a position (step 2).
+a symmetry, a shape or a position.
 
 ## Volume classes
 
@@ -65,21 +65,21 @@ length over the segments; `mu` is any function of the material.
 
 - Segments: a `G4Navigator` owned by the ray tracer, separate from the
   navigator Geant4 uses for tracking, steps from boundary to boundary. It can
-  be called at any moment during a run without disturbing the tracking
-  (shown in [spike A](spikes.md)). One ray tracer per thread.
+  be called at any moment during a run without disturbing the tracking. One
+  ray tracer per thread.
 - FV intervals: the ray is transformed to the frame of the FV solid, and
   `DistanceToIn` and `DistanceToOut` of the solid are called in turn until the
   ray no longer hits the solid. Crossings shorter than the Geant4 surface
   tolerance (tangent rays) are dropped.
 
-## Validation (step 2)
+## Validation
 
 All checks compare with calculations that use neither the Geant4 navigator nor
 the Geant4 solids.
 
 | Test | Check | Result |
 | --- | --- | --- |
-| `step2_raytracer_paper` | paper geometry, 10^5 random rays: path in LXe, path in the FV, entry distance of the FV, distance to the world boundary, against the analytic cylinder intersection | largest difference 10^-8 micrometre (tolerance 1 micrometre) |
+| `step2_raytracer_paper` | bare cylinder of the first paper, 10^5 random rays: path in LXe, path in the FV, entry distance of the FV, distance to the world boundary, against the analytic cylinder intersection | largest difference 10^-8 micrometre (tolerance 1 micrometre) |
 | | rays starting on a surface, along the axis, tangent to the LXe and to the FV, starting outside the world; maximum distance; optical depth | as expected |
 | | FV and active volumes set by the macro commands | as expected |
 | `step2_raytracer_layers` | example detector with all 7 layers: central ray gives 15 segments in the right order with the layer thicknesses; volume classes by name pattern and by material | as expected |

@@ -29,7 +29,7 @@ cmake --build build
 | CMake option | Default | Meaning |
 | --- | --- | --- |
 | `FASTMC_BUILD_EXAMPLES` | `ON` | build the example detector application |
-| `FASTMC_BUILD_SPIKES` | `ON` | build the technical spikes of step 0 |
+| `FASTMC_BUILD_SPIKES` | `ON` | build two small programs that test Geant4 calls the library relies on |
 
 ## Test
 
@@ -68,79 +68,51 @@ Macros and presets are looked up relative to `examples/detector/`, so the
 command works from any directory. Without an argument the application opens an
 interactive session.
 
-## On the STBC cluster
+## On an HTCondor cluster
 
-For runs on STBC started from the dashboard on the laptop
-([Dashboard](webapp.md#a-store-on-another-machine-stbc)). Everything goes into
-one folder, here `/data/<group>/<user>/fastmc`; nothing outside it is changed
-(no other conda environment, no shell start-up file).
+Runs can be split into jobs on a batch cluster with HTCondor and started from the
+dashboard on your own computer over ssh ([Dashboard](webapp.md)). The scripts in
+`install/` and the site settings in `stbc/` are written for one such cluster and
+serve as an example; adapt the paths and the batch settings to your site.
+Everything goes into one folder, here `<base>`; nothing outside it is changed.
 
 | Folder | Content |
 | --- | --- |
 | `fastmc-geant4/` | the checkout |
-| `env/` | a new conda environment by prefix, from `environment-stbc.yml`: Geant4 11.3.2 with its data sets, compilers, Python with numpy, scipy, pandas, h5py, matplotlib. No ROOT, no Jupyter, no documentation tools |
+| `env/` | a conda environment by prefix, from `environment-stbc.yml`: Geant4 11.3.2 with its data sets, compilers, Python with numpy, scipy, pandas, h5py, matplotlib |
 | `runs/` | run folders |
 
 ```bash
-ssh stbc-i1
-mkdir -p /data/<group>/<user>/fastmc && cd /data/<group>/<user>/fastmc
+ssh <login node>
+mkdir -p <base> && cd <base>
 git clone https://github.com/acolijn/fastmc-geant4.git
-fastmc-geant4/install/install_stbc.sh
+fastmc-geant4/install/install_stbc.sh --conda <conda installation>
 ```
 
-The script (`--conda DIR` for another conda installation than
-`/data/xenon/xams_v2/anaconda/miniforge`; `--tests` to run the whole test
-suite at the end):
+The script (`--tests` to run the whole test suite at the end):
 
 1. checks the conda installation and the free disk space (15 GB needed);
-2. creates `env/` if it is not there; an incomplete `env/` stops the script;
-3. builds the library and the application with the compilers of the
-   environment (`build/`);
-4. makes a short run (`install/check_run.sh`: 20 000 primaries, seed 5) and
-   prints its rate;
-5. prints the lines for the store on the laptop.
+2. creates `env/` if it is not there;
+3. builds the library and the application (`build/`);
+4. makes a short run (`install/check_run.sh`) and prints its rate;
+5. prints the settings for the store on your computer.
 
-It can be started again; steps that are done are skipped. The environment is
-made with the conda installation that is already on STBC (that of XAMS); conda
-itself is not installed, no existing environment is touched, and CVMFS is not
-used. Geant4 version and data sets are those of the laptop (`geant4=11.3.2`
-in both environment files). The downloaded packages are removed at the end.
-
-The code comes from GitHub and only from there: a change is committed on the
-laptop, pushed to GitHub, and pulled on STBC.
-
-Afterwards:
+It can be started again; steps that are done are skipped. No existing conda
+environment is touched.
 
 | What | How |
 | --- | --- |
-| environment in a shell | `source /data/<group>/<user>/fastmc/fastmc-geant4/setup_fastmc.sh` |
+| environment in a shell | `source <base>/fastmc-geant4/setup_fastmc.sh` |
 | update | `install/update.sh` (git pull, build, check run), or the button on the page Setup |
-| limits and batch settings | `stbc/site.sh` (jobs per run, per user, memory), `stbc/condor.extra` (job category) |
-| store on the laptop | page Setup: kind `ssh`, host `stbc-i1`, runs `/data/<group>/<user>/fastmc/runs`, software `/data/<group>/<user>/fastmc/fastmc-geant4` |
+| limits and batch settings | `stbc/site.sh` (jobs per run, per user, memory), `stbc/condor.extra` (extra lines of the submit file, for example the operating system of the job) |
+| store on your computer | page Setup of the dashboard: kind `ssh`, the login node, runs `<base>/runs`, software `<base>/fastmc-geant4` |
 
-Rule for the two checkouts: changes are made on the laptop, pushed to GitHub,
-and pulled on STBC. The dashboard refuses to start runs from a checkout on STBC with
-uncommitted changes.
+Keep one place where code is changed: change and commit on your own computer,
+push, and pull on the cluster. The dashboard refuses to start runs from a
+checkout on the cluster with uncommitted changes.
 
-Installed on 29 November 2026: environment 4.4 GB, Geant4 11.3.2, gcc 15.3,
-data sets identical to those of the laptop. Check run on the login node
-(kernel, 20 000 primaries, seed 5): 12 282 events, 2.217×10⁻⁵ ± 0.13×10⁻⁵ per
-primary; the laptop gives 12 282 events and 2.123×10⁻⁵ ± 0.12×10⁻⁵. The number
-of events is the same, the weights are not: the results of the two machines
-(macOS arm64 with clang, Linux x86-64 with gcc) are not identical event by
-event, so comparisons between them are statistical.
-
-First run on worker nodes, 29 November (`stbc:000001`, kernel, 100 000
-primaries in 2 jobs): done. HTCondor on STBC needs the line `+UseOS = "el9"`
-(in `stbc/condor.extra`): the job runs in a container with the system of the
-login node. Event loop 5.1×10⁻⁵ s per primary on a worker (laptop 1.4×10⁻⁵),
-95 MB memory. Against the same two jobs on the laptop the rates agreed within errors but
-were not identical: two random numbers of the Compton sampling were taken in
-another order by gcc than by clang. After the correction (commit 5091c13) the
-same seed gives the same events on both machines: 12 282 events and 18 423
-sites in the same order, floating-point values equal to rounding (largest
-relative difference 8×10⁻¹³), rate 2.12342459862609×10⁻⁵ on both. The numbers
-of the check run given above are from before this correction.
+Results of two machines with different compilers or processors agree
+statistically; with the same seed they are equal to rounding.
 
 ## Using the library in your own application
 
@@ -156,7 +128,7 @@ physicsList->RegisterPhysics(new FmcPhysics());
 ```
 
 This makes the `/fastmc/` macro commands available: [Use in your own
-application](usage.md). What is built and tested: [Status](status.md).
+application](usage.md). What is tested: [Validation](validation.md).
 
 The library reads its data tables from the `data/` directory of the source
 tree it was built from. Set the environment variable `FASTMC_DATA` to use

@@ -2,8 +2,6 @@
 
 ## Which particles start the kernel
 
-Since 28 November 2026 (item F2 of the build list):
-
 - **Every gamma and every neutron of the event starts the kernel where it is
   born**, whatever made it: a primary, a gamma of a radioactive decay, of
   bremsstrahlung, of annihilation, of a neutron capture.
@@ -17,13 +15,11 @@ Since 28 November 2026 (item F2 of the build list):
       follow-out).
 - **Rates are per event**: the number of primaries in the output is the number
   of Geant4 events (decays), not the number of gammas.
-- The particles of one event are treated as **independent**. The rate of an
-  event class is the sum over the particles. A companion particle that would
-  veto the event in a real detector is not yet taken into account (item F5):
-  for a cascade such as Co-60 the single-site rate is an upper limit.
-
-Before this date only a gamma without a parent started the kernel; an isotope
-as primary particle gave no events.
+- Without the companion option the particles of one event are treated as
+  **independent**: the rate of an event class is the sum over the particles,
+  and for a cascade such as ⁶⁰Co the single-site rate is an upper limit. With
+  `/fastmc/companions true` the other particles of the decay veto the event
+  ([Companions](companions.md)).
 
 To make this work the process of fastmc is attached to all particles. For
 particles other than gammas, neutrons, electrons and positrons it only notes
@@ -80,14 +76,14 @@ decay = (0.9985 + 0.9998) × rate per gamma of the two-line source.
 Kernel calls per decay / per gamma: 1.996 (expected 1.998). The number of
 primaries in the file equals the number of decays.
 
-## Guards (item F1)
+## Guards
 
-Seven small changes after a code review of `src/`; test `step6g_guards`.
+Situations that would give a wrong result without a warning; test `step6g_guards`.
 
-| Situation | Behaviour now |
+| Situation | Behaviour |
 | --- | --- |
 | electron tracking with `/fastmc/windowMargin` | an event without a followed particle is written only if its deposit is inside the window |
-| general gamma process of Geant4 active | the run stops with a message (kernel and plain Geant4 gamma mode); before, the cross-sections fell back to model values without a warning |
+| general gamma process of Geant4 active | the run stops with a message (kernel and plain Geant4 gamma mode) |
 | settings changed between two runs in one program | tables, fiducial volume, volume classes and kernel are rebuilt at the start of every run |
 | fiducial volume from `/fastmc/fv/cylinder` or `box` in a multithreaded run | the solid is made once and shared |
 | a ray on which the navigator does not reach the world boundary | no event; counted (`incomplete_rays` in the run information); the run stops above 1 % of the kernel calls |

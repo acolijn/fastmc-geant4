@@ -1,0 +1,20 @@
+# Tutorial, run 1: standard Geant4 with a relaxed selection, as a reference for the
+# accelerated simulation: the whole xenon target as fiducial volume, no energy window.
+#   detector macros/tutorial_standard.mac        (about half a minute on 4 threads)
+
+/control/execute macros/tutorial_common.mac
+/fastmc/fv/cylinder 65 150 0 0 0 cm
+/fastmc/analog/enable true
+/fastmc/output/file tutorial_standard.h5
+
+/run/numberOfThreads 4
+/process/em/UseGeneralProcess false
+/run/initialize
+/random/setSeeds 101 202
+
+/control/execute presets/size_xenonnt_source_innervessel.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+
+/run/printProgress 100000
+/run/beamOn 500000

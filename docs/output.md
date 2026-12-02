@@ -101,7 +101,7 @@ print(result["rate"], result["error"])
 
 See [Analysis](analysis.md).
 
-## Validation (step 5o)
+## Test
 
 Test `step5o_output`: the same kernel run (same seed, 50 000 primaries, 1 and 2
 interactions, window 0 to 250 keV) written in the three formats.

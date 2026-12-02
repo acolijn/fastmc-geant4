@@ -20,15 +20,12 @@ and extends it to
 - any Geant4 detector geometry with several materials,
 - particles that scatter in passive materials before reaching the fiducial volume,
 - neutrons,
+- radioactive sources with several particles per decay, which veto each other,
 - selection of a recoil energy range with a lower and an upper bound.
 
-!!! note "State, 28 November 2026"
-    The accelerated simulation works for gammas: kernel, recoil window,
-    several interactions, scatters in passive materials, shell binding and
-    Doppler broadening, electron tracking, output files, a plain Geant4
-    reference mode, an analysis module and a dashboard for runs. Neutrons,
-    importance splitting and the XLZD-like geometry are not built yet.
-    See [Status](status.md) and the [Paper analysis](paper_analysis.md).
+Validated against standard Geant4 for gamma rays, radioactive sources such as
+⁶⁰Co and neutrons, in a detector with a double-walled cryostat
+([Validation](validation.md)).
 
 ## What you get
 
@@ -50,11 +47,12 @@ Monte Carlo needs thousands to millions of primaries per event.
 ## Where to start
 
 - [Installation](installation.md)
+- [Tutorial](tutorial.md): example runs and their analysis, in five minutes
 - [Use in your own application](usage.md)
 - [The kernel](kernel.md), [Passive scatters and electron tracking](passive.md)
 - [Output files](output.md), [Plain Geant4 reference and analysis](analysis.md)
 - [Dashboard and the program fmc](webapp.md)
-- [Paper analysis](paper_analysis.md): the kernel against plain Geant4 in the geometry of the first paper
+- [Validation](validation.md): the accelerated simulation against standard Geant4
 - [Example geometries](geometries.md)
 
 ## License

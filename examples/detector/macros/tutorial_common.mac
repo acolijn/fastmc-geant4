@@ -1,0 +1,27 @@
+# Tutorial: settings shared by the three runs (executed by each of them).
+# Detector with the target size of XENONnT in a double-walled titanium cryostat
+# (preset size_xenonnt); gamma rays of 1 MeV from the inner titanium vessel.
+
+/control/execute presets/size_xenonnt.mac
+
+# Volume classes: where a deposit is seen. Everything else is passive.
+/fastmc/active/add LXe
+/fastmc/active/add LXeSkin
+
+# Gamma physics of the kernel, as in the paper: Klein-Nishina x S(x) with shell
+# binding and Doppler broadening, Rayleigh scattering on the path, electrons above
+# 10 keV and positrons followed by Geant4, the outgoing photon followed as well.
+/fastmc/gamma/doppler true
+/fastmc/gamma/rayleigh true
+/fastmc/gamma/trackElectrons true
+/fastmc/gamma/electronThreshold 10 keV
+/fastmc/windowMargin 30 keV
+/fastmc/followOut all
+/fastmc/passiveScatters true
+/fastmc/companions true
+/fastmc/clusterSites true
+/fastmc/nscatter 1 2 3 4
+
+# Plain Geant4 reference: real energy deposits, merged within 3 mm into sites.
+/fastmc/analog/mode deposits
+/fastmc/analog/clusterRadius 3 mm
