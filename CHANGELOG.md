@@ -1,18 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Settings of a batch site (`site.sh`, `condor.extra`) are read from a folder outside the
-  checkout: `$FASTMC_SITE`, by default `<base>/site`. `install/install_stbc.sh` makes it from the
-  examples in `cluster/`. The folder `stbc/` is gone. **On an existing installation**, before the
-  next update: `mkdir <base>/site && cp <base>/fastmc-geant4/stbc/{site.sh,condor.extra} <base>/site/`.
-- The scripts of the paper (`studies/paper`, `stbc/production`) moved to their own repository,
-  `fastmc-paper`.
-- Removed: `spikes/` and an old study; the Compton model program of the test `step5a_doppler`
-  is in `tests/compton_models/`.
-- CI: quick tests in parallel; documentation-only changes skip the build; the whole suite runs
-  every night.
-
 ## 1.0.0 (2026-12-02)
 
 First public release, the version of the paper *Accelerated Monte Carlo simulation of gamma and
@@ -37,4 +24,13 @@ neutron backgrounds in liquid xenon detectors with Geant4* (A.P. Colijn).
 
 The simulations of the paper were made with tag `paper-v1` (9106c39). Since then the transport
 and weights are unchanged; added are the command `/fastmc/physics/sample` (sampling of Geant4
-neutron final states for the documentation), documentation, tests, CI and tools.
+neutron final states for the documentation), documentation, tests, CI and tools. Also since then:
+
+- Settings of a batch site (`site.sh`, `condor.extra`) are read from a folder outside the
+  checkout: `$FASTMC_SITE`, by default `<base>/site`. `install/install_stbc.sh` makes it from the
+  examples in `cluster/`.
+- The scripts of the paper's runs and figures moved to their own repository, `fastmc-paper`.
+- Removed: `spikes/` and an old study; the Compton model program of the test `step5a_doppler`
+  is in `tests/compton_models/`.
+- CI: quick tests in parallel; documentation-only changes skip the build; the whole suite runs
+  every night.
