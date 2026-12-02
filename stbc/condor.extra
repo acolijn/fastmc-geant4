@@ -1,8 +1,0 @@
-# Lines added to the job description of every fastmc job on STBC (HTCondor).
-# Lines that start with # are not copied.
-#
-# Operating system of the job. STBC refuses a job without it. el9 is the system of the
-# login nodes (AlmaLinux 9), where the program is built; the workers run it in a container.
-+UseOS = "el9"
-# Longest run time of a job. STBC: short (4 h), medium (24 h), long (96 h).
-+JobCategory = "medium"
