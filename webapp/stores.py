@@ -11,9 +11,9 @@ the environment variable FASTMC_STORES.
 
     {"default": "local",
      "stores": {"local": {"kind": "local", "runs": "~/fastmc/runs",
-                          "software": "~/Documents/AcceleratedMC/fastmc-geant4", "env": "fastmc"},
-                "stbc": {"kind": "ssh", "host": "stbc-i1", "runs": "/data/xenon/acolijn/fastmc/runs",
-                         "software": "/data/xenon/acolijn/fastmc/fastmc-geant4", "run": "condor"}}}
+                          "software": "~/fastmc-geant4", "env": "fastmc"},
+                "stbc": {"kind": "ssh", "host": "stbc-i1", "runs": "/data/<group>/<user>/fastmc/runs",
+                         "software": "/data/<group>/<user>/fastmc/fastmc-geant4", "run": "condor"}}}
 
 Keys of a store: kind, runs (folder of the run folders), software (checkout of fastmc there),
 host (ssh), run (how jobs run: local or condor; default local, for ssh condor), fetch (folder

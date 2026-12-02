@@ -1,0 +1,18 @@
+{
+  "title": "fastmc-geant4: accelerated Monte Carlo for gamma and neutron backgrounds, add-on library for Geant4",
+  "upload_type": "software",
+  "description": "Accelerated Monte Carlo (variance reduction) for gamma and neutron backgrounds in low-background detectors, as a C++ add-on library for Geant4 applications. It extends the method of JCAP 03 (2021) 071 to arbitrary detector geometries, to scatters in passive materials and to neutrons. Includes an example detector application, a run store and dashboard, and the documentation.",
+  "creators": [
+    {
+      "name": "Colijn, A.P.",
+      "affiliation": "Nikhef and the University of Amsterdam",
+      "orcid": "0000-0002-3118-5197"
+    }
+  ],
+  "license": "BSD-3-Clause",
+  "keywords": ["Monte Carlo", "variance reduction", "Geant4", "liquid xenon", "dark matter", "low-background detectors"],
+  "related_identifiers": [
+    {"identifier": "10.1088/1475-7516/2021/03/071", "relation": "references", "scheme": "doi"},
+    {"identifier": "https://acolijn.github.io/fastmc-geant4/", "relation": "isDocumentedBy", "scheme": "url"}
+  ]
+}

@@ -4,6 +4,7 @@
 [![build](https://github.com/acolijn/fastmc-geant4/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/acolijn/fastmc-geant4/actions/workflows/build.yml)
 [![python](https://github.com/acolijn/fastmc-geant4/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/acolijn/fastmc-geant4/actions/workflows/python.yml)
 [![license](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+[![documentation](https://img.shields.io/badge/docs-online-blue.svg)](https://acolijn.github.io/fastmc-geant4/)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue.svg)
 ![Geant4](https://img.shields.io/badge/Geant4-%E2%89%A5%2011.0-blue.svg)
 
@@ -15,13 +16,20 @@ The method follows S. Bruenner, A.P. Colijn, M.P. Decowski, O.V. Kesber,
 liquid xenon detectors*, JCAP 03 (2021) 071, arXiv:2007.07719, and extends it
 to arbitrary detector geometries, to scatters in passive materials and to neutrons.
 
-**Status, 28 November 2026.** The accelerated simulation works for gammas:
-transport kernel with recoil window and several interactions, scatters in
-passive materials, shell binding and Doppler broadening, electron tracking,
-output as HDF5, ROOT or CSV, a plain Geant4 reference mode, an analysis module
-and a dashboard for runs (program `fmc`), on a laptop and on an HTCondor cluster. Neutrons are
-built and tested lightly, not yet validated with large samples. 21 automated tests. Importance
-splitting and the XLZD-like geometry are not built yet. Documentation: `docs/` (MkDocs).
+**Documentation:** https://acolijn.github.io/fastmc-geant4/ (also in `docs/`, `mkdocs serve`).
+
+What it does: an own transport kernel forces the rare steps of a background event
+(transport to the fiducial volume, the interaction there, the deposit in a recoil window,
+the escape) and carries their probabilities as weights; Geant4 is used for geometry,
+cross-sections and neutron final states. Gammas follow the Compton sampling of the first paper
+(Klein-Nishina with the incoherent scattering function, optional Doppler broadening);
+scatters in passive materials are followed by a plain Geant4 walker. Works with any Geant4
+geometry: volumes are classed fiducial, active or passive by name in a macro. Every part can be
+switched off, and a plain Geant4 reference mode runs the same application without acceleration.
+Gammas and neutrons are validated against plain Geant4 in the example geometries (see the
+paper and the documentation). Also included: output as HDF5, ROOT or CSV with each weight
+factor stored separately, an analysis module, and a run store with a dashboard (program `fmc`)
+for a laptop and an HTCondor cluster.
 
 ## Quick start
 
@@ -50,15 +58,31 @@ cd build
 | --- | --- |
 | `include/fastmc`, `src` | the library |
 | `examples/detector` | parametrised cylindrical LXe detector with presets |
-| `spikes` | throw-away technical tests of step 0 |
+| `spikes` | technical tests of development step 0 (not needed to use the library) |
 | `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
-| `tests`, `analysis` | validation scripts and analysis helpers |
+| `tests`, `analysis` | automated tests (ctest, pytest) and analysis helpers |
+| `studies` | studies and the scripts of the paper's runs and figures |
+| `stbc` | job scripts for an HTCondor cluster (Nikhef STBC as example) |
 | `bin/fmc`, `webapp` | run store on the command line, and the dashboard |
 | `docs`, `mkdocs.yml` | documentation (`mkdocs serve`) |
 
 ## Requirements
 
 Geant4 11.0 or later, C++17, CMake 3.16 or later.
+
+## Citing
+
+If you use fastmc in your work, please cite the release you used (DOI on Zenodo; GitHub
+shows it under "Cite this repository", from `CITATION.cff`) and the papers on the method:
+
+- A.P. Colijn, *Accelerated Monte Carlo simulation of gamma and neutron backgrounds in liquid
+  xenon detectors with Geant4* (in preparation).
+- S. Bruenner, A.P. Colijn, M.P. Decowski, O.V. Kesber, JCAP 03 (2021) 071, arXiv:2007.07719.
+
+## Contributing
+
+Changes go through pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md). Changes per release:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

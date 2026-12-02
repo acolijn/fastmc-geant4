@@ -72,7 +72,7 @@ interactive session.
 
 For runs on STBC started from the dashboard on the laptop
 ([Dashboard](webapp.md#a-store-on-another-machine-stbc)). Everything goes into
-one folder, here `/data/xenon/acolijn/fastmc`; nothing outside it is changed
+one folder, here `/data/<group>/<user>/fastmc`; nothing outside it is changed
 (no other conda environment, no shell start-up file).
 
 | Folder | Content |
@@ -83,7 +83,7 @@ one folder, here `/data/xenon/acolijn/fastmc`; nothing outside it is changed
 
 ```bash
 ssh stbc-i1
-mkdir -p /data/xenon/acolijn/fastmc && cd /data/xenon/acolijn/fastmc
+mkdir -p /data/<group>/<user>/fastmc && cd /data/<group>/<user>/fastmc
 git clone https://github.com/acolijn/fastmc-geant4.git
 fastmc-geant4/install/install_stbc.sh
 ```
@@ -113,10 +113,10 @@ Afterwards:
 
 | What | How |
 | --- | --- |
-| environment in a shell | `source /data/xenon/acolijn/fastmc/fastmc-geant4/setup_fastmc.sh` |
+| environment in a shell | `source /data/<group>/<user>/fastmc/fastmc-geant4/setup_fastmc.sh` |
 | update | `install/update.sh` (git pull, build, check run), or the button on the page Setup |
 | limits and batch settings | `stbc/site.sh` (jobs per run, per user, memory), `stbc/condor.extra` (job category) |
-| store on the laptop | page Setup: kind `ssh`, host `stbc-i1`, runs `/data/xenon/acolijn/fastmc/runs`, software `/data/xenon/acolijn/fastmc/fastmc-geant4` |
+| store on the laptop | page Setup: kind `ssh`, host `stbc-i1`, runs `/data/<group>/<user>/fastmc/runs`, software `/data/<group>/<user>/fastmc/fastmc-geant4` |
 
 Rule for the two checkouts: changes are made on the laptop, pushed to GitHub,
 and pulled on STBC. The dashboard refuses to start runs from a checkout on STBC with

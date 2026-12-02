@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, and the paper on the method."
+title: "fastmc-geant4: accelerated Monte Carlo for gamma and neutron backgrounds, add-on library for Geant4"
+type: software
+authors:
+  - family-names: Colijn
+    given-names: A.P.
+    affiliation: "Nikhef and the University of Amsterdam"
+    orcid: "https://orcid.org/0000-0002-3118-5197"
+version: 1.0.0
+date-released: "2026-12-02"
+license: BSD-3-Clause
+repository-code: "https://github.com/acolijn/fastmc-geant4"
+url: "https://acolijn.github.io/fastmc-geant4/"
+keywords:
+  - Monte Carlo
+  - variance reduction
+  - Geant4
+  - liquid xenon
+  - dark matter
+  - low-background detectors
+  - gamma background
+  - neutron background
+references:
+  - type: article
+    title: "Monte Carlo simulation variance reduction techniques for photon transport in liquid xenon detectors"
+    authors:
+      - family-names: Bruenner
+        given-names: S.
+      - family-names: Colijn
+        given-names: A.P.
+      - family-names: Decowski
+        given-names: M.P.
+      - family-names: Kesber
+        given-names: O.V.
+    journal: "Journal of Cosmology and Astroparticle Physics"
+    volume: 2021
+    issue: "03"
+    start: "071"
+    year: 2021
+    doi: "10.1088/1475-7516/2021/03/071"
+    identifiers:
+      - type: other
+        value: "arXiv:2007.07719"
