@@ -1,0 +1,9 @@
+# Lines added to the job description (submit file) of every fastmc job (example).
+# install/install_stbc.sh copies this file to <home>/site/condor.extra on the first
+# installation; fmc reads it from there ($FASTMC_SITE). Lines that start with # are not copied.
+#
+# Examples; what a site needs is site specific:
+# Operating system of the job, on a cluster that runs jobs in containers:
+#+UseOS = "el9"
+# Job category or queue (longest run time):
+#+JobCategory = "medium"

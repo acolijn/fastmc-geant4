@@ -302,8 +302,8 @@ Installation there: [Installation](installation.md#on-an-htcondor-cluster).
   checkout there and shows its log.
 - If the machine cannot be reached, the dashboard works for the other stores;
   the runs of this store are shown as last seen, in grey.
-- Limits (in `stbc/site.sh` there, an example site file): 200 jobs per run,
-  400 jobs of the user in the queue, 2 GB memory request. `stbc/condor.extra`: lines added to every
+- Limits (in `<base>/site/site.sh` there): 200 jobs per run by default,
+  400 jobs of the user in the queue, 2 GB memory request. `<base>/site/condor.extra`: lines added to every
   job description.
 
 ## On another computer
@@ -345,10 +345,10 @@ webapp/start_dashboard.sh
 | `bin/fmc`, `analysis/fmccli.py` | the command line |
 | `analysis/fmcstore.py` | run store, run document, jobs and merge, summary file, comparison. Two interfaces: `Store` (a folder with run folders) and `Runner` (how the jobs run: `LocalRunner`, a subprocess; `CondorRunner`, HTCondor jobs) |
 | `analysis/fmcfig.py` | the figures, matplotlib, from the summary file |
-| `analysis/fmc.py`, `analysis/fmcrun.py` | numbers and macro, as used by the tests and studies |
+| `analysis/fmc.py`, `analysis/fmcrun.py` | numbers and macro, as used by the tests and the analysis scripts |
 | `webapp/backend.py` | the form: presets, built-in sources, defaults, checks, translation to the settings of `fmcrun`, geometry drawing |
 | `webapp/stores.py` | settings file and one client per store that calls `fmc`: `LocalClient` (subprocess), `SshClient` (through ssh; cache, version check, fetch) |
-| `setup_fastmc.sh`, `install/`, `stbc/` | environment, installation and update on the cluster; settings of the site |
+| `setup_fastmc.sh`, `install/`, `cluster/` | environment, installation and update on the cluster; examples of the site settings |
 | `tests/fake/` | stand-ins for ssh and HTCondor, for the test `step5e_stbc` |
 | `webapp/dashboard.py`, `templates/`, `static/` | the pages |
 

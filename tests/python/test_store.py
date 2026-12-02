@@ -28,3 +28,26 @@ def test_rebinned_sums_the_fine_histogram():
     assert sums == pytest.approx(np.full(10, 10.0)) and squares == pytest.approx(np.full(10, 20.0))
     with pytest.raises(fmcstore.FmcError):
         fmcstore.rebinned(arrays, 0, 7)
+
+
+def test_site_folder_from_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("FASTMC_SITE", str(tmp_path / "mysite"))
+    assert fmcstore.site_folder() == tmp_path / "mysite"
+    monkeypatch.delenv("FASTMC_SITE")
+    monkeypatch.setenv("FASTMC_HOME", str(tmp_path))
+    assert fmcstore.site_folder() == tmp_path / "site"
+    monkeypatch.delenv("FASTMC_HOME")
+    assert fmcstore.site_folder() == fmcstore.ROOT.parent / "site"
+
+
+def test_condor_description_takes_lines_of_the_site(monkeypatch, tmp_path):
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "condor.extra").write_text("# a comment\n+UseOS = \"el9\"\n\n+JobCategory = \"medium\"\n")
+    monkeypatch.setenv("FASTMC_SITE", str(site))
+    store = fmcstore.Store(tmp_path / "runs")
+    text, _ = fmcstore.CondorRunner().description(store, "000001", ["000"])
+    assert '+UseOS = "el9"' in text and '+JobCategory = "medium"' in text and "a comment" not in text
+    monkeypatch.setenv("FASTMC_SITE", str(tmp_path / "none"))
+    text, _ = fmcstore.CondorRunner().description(store, "000001", ["000"])
+    assert "UseOS" not in text

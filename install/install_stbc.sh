@@ -16,6 +16,8 @@
 #                 with its data sets, compilers, Python). Made with the conda installation
 #                 that is already there; conda itself is not installed.
 #   <home>/runs   run folders
+#   <home>/site   settings of the batch site (site.sh, condor.extra), made from the examples in
+#                 cluster/ on the first installation and never overwritten; edit them for the site
 #   <home>/conda_base
 # The downloaded packages are removed at the end.
 # Nothing outside <home> is changed: no other environment, no shell start-up file.
@@ -78,6 +80,14 @@ else
 fi
 echo "$CONDA_BASE" > "$HOME_DIR/conda_base"
 mkdir -p "$HOME_DIR/runs"
+if [ ! -d "$HOME_DIR/site" ]; then
+  mkdir -p "$HOME_DIR/site"
+  cp "$SOFTWARE/cluster/site.example.sh" "$HOME_DIR/site/site.sh"
+  cp "$SOFTWARE/cluster/condor.example" "$HOME_DIR/site/condor.extra"
+  echo "settings of the site: $HOME_DIR/site/site.sh and condor.extra (from cluster/; edit them)"
+else
+  echo "settings of the site: $HOME_DIR/site (kept)"
+fi
 
 step "3. Build"
 # The activation scripts of conda packages read variables that may not be set.

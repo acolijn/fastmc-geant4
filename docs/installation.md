@@ -71,8 +71,6 @@ interactive session.
 
 Runs can be split into jobs on a batch cluster with HTCondor and started from the
 dashboard on your own computer over ssh ([Dashboard](webapp.md)). The scripts in
-`install/` and the site settings in `stbc/` are written for one such cluster and
-serve as an example; adapt the paths and the batch settings to your site.
 Everything goes into one folder, here `<base>`; nothing outside it is changed.
 
 | Folder | Content |
@@ -80,6 +78,7 @@ Everything goes into one folder, here `<base>`; nothing outside it is changed.
 | `fastmc-geant4/` | the checkout |
 | `env/` | a conda environment by prefix, from `environment-stbc.yml`: Geant4 11.3.2 with its data sets, compilers, Python with numpy, scipy, pandas, h5py, matplotlib |
 | `runs/` | run folders |
+| `site/` | settings of the site: `site.sh` (limits) and `condor.extra` (extra lines of every job description), made from the examples in `cluster/` and not overwritten by updates |
 
 ```bash
 ssh <login node>
@@ -91,7 +90,7 @@ fastmc-geant4/install/install_stbc.sh --conda <conda installation>
 The script (`--tests` to run the whole test suite at the end):
 
 1. checks the conda installation and the free disk space (15 GB needed);
-2. creates `env/` if it is not there;
+2. creates `env/` if it is not there, and `site/` from the examples in `cluster/`;
 3. builds the library and the application (`build/`);
 4. makes a short run (`install/check_run.sh`) and prints its rate;
 5. prints the settings for the store on your computer.
@@ -103,7 +102,7 @@ environment is touched.
 | --- | --- |
 | environment in a shell | `source <base>/fastmc-geant4/setup_fastmc.sh` |
 | update | `install/update.sh` (git pull, build, check run), or the button on the page Setup |
-| limits and batch settings | `stbc/site.sh` (jobs per run, per user, memory), `stbc/condor.extra` (extra lines of the submit file, for example the operating system of the job) |
+| limits and batch settings | `<base>/site/site.sh` (jobs per run, per user, memory), `<base>/site/condor.extra` (extra lines of the submit file, for example the operating system of the job or the job category). Another place: `FASTMC_SITE` |
 | store on your computer | page Setup of the dashboard: kind `ssh`, the login node, runs `<base>/runs`, software `<base>/fastmc-geant4` |
 
 Keep one place where code is changed: change and commit on your own computer,

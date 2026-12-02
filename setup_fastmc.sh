@@ -5,6 +5,7 @@
 #          <home>/env             conda environment (Geant4 11.3.2, compilers, Python)
 #          <home>/runs            run folders of the store
 #          <home>/conda_base      one line: folder of the conda installation used for <home>/env
+#          <home>/site            settings of the batch site: site.sh, condor.extra (not in git)
 #
 # It activates <home>/env if that exists and changes nothing else: no other environment, no
 # files. On a machine without <home>/env (a laptop with the environment `fastmc` already
@@ -29,8 +30,10 @@ fi
 
 export FASTMC_EXE=${FASTMC_EXE:-$FASTMC_SOFTWARE/build/examples/detector/detector}
 
-# Settings of the site (batch system, limits), if any.
-if [ -f "$FASTMC_SOFTWARE/stbc/site.sh" ] && [ -d "$FASTMC_HOME/env/conda-meta" ]; then
+# Settings of the site (batch system, limits), outside the checkout: $FASTMC_SITE, by default
+# <home>/site (made from the examples in cluster/ by install/install_stbc.sh).
+export FASTMC_SITE=${FASTMC_SITE:-$FASTMC_HOME/site}
+if [ -f "$FASTMC_SITE/site.sh" ] && [ -d "$FASTMC_HOME/env/conda-meta" ]; then
   # shellcheck disable=SC1091
-  source "$FASTMC_SOFTWARE/stbc/site.sh"
+  source "$FASTMC_SITE/site.sh"
 fi

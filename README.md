@@ -64,8 +64,7 @@ A tutorial with three runs and their analysis, about five minutes:
 | `examples/analysis` | analysis script of the tutorial |
 | `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
 | `tests`, `analysis` | automated tests (ctest, pytest) and analysis helpers |
-| `studies/paper` | scripts of the paper's runs and figures |
-| `stbc` | job scripts for an HTCondor cluster (Nikhef STBC as example) |
+| `install`, `cluster`, `setup_fastmc.sh` | installation on a Linux machine or HTCondor cluster; examples of the site settings |
 | `bin/fmc`, `webapp` | run store on the command line, and the dashboard |
 | `docs`, `mkdocs.yml` | documentation (`mkdocs serve`) |
 
