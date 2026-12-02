@@ -428,7 +428,7 @@ Findings:
   too high by a factor 1.9. The scattering function is the dominant correction.
 - The selection of the paper (deposits below 250 keV) is not affected.
 
-Reproduce with `studies/doppler/` (program `compton_models`, script `analyse.py`).
+Reproduce with `tests/compton_models/` (program `compton_models`, script `analyse.py`).
 
 ### Shell binding and Doppler broadening in the kernel
 

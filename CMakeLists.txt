@@ -12,7 +12,6 @@ find_package(Geant4 11.0 REQUIRED)
 include(${Geant4_USE_FILE})
 
 option(FASTMC_BUILD_EXAMPLES "Build the example detector application" ON)
-option(FASTMC_BUILD_SPIKES "Build the throw-away technical spikes" ON)
 
 # --- the library -------------------------------------------------------------
 add_library(fastmc
@@ -56,19 +55,11 @@ target_include_directories(fastmc PUBLIC
 )
 target_link_libraries(fastmc PUBLIC ${Geant4_LIBRARIES})
 
-# --- examples, spikes, tests --------------------------------------------------
+# --- examples, tests -----------------------------------------------------------
 enable_testing()
 
 if(FASTMC_BUILD_EXAMPLES)
   add_subdirectory(examples/detector)
-endif()
-
-if(FASTMC_BUILD_EXAMPLES AND FASTMC_BUILD_SPIKES)
-  add_subdirectory(spikes)
-endif()
-
-if(FASTMC_BUILD_EXAMPLES)
-  add_subdirectory(studies)
 endif()
 
 option(FASTMC_BUILD_TESTS "Build the validation tests" ON)

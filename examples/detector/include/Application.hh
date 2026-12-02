@@ -3,7 +3,7 @@
 
 class G4VUserActionInitialization;
 
-/// Shared main program of the detector example and of the spikes.
+/// Shared main program of the detector example.
 ///
 /// Sets up the run manager, the geometry, the physics list (Shielding with
 /// Livermore electromagnetic physics, plus fastmc) and the given actions.

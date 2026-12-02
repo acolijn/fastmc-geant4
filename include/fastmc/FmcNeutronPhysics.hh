@@ -22,7 +22,7 @@ class G4ParticleDefinition;
 ///     store of the process, the value the Geant4 tracking uses. Evaluated on
 ///     demand, not tabulated: the high-precision data have resonances.
 ///   - Final state of an interaction by a call of the PostStepDoIt of the real
-///     process on a scratch track at the interaction point (spike B).
+///     process on a scratch track at the interaction point.
 ///
 /// The hadronic processes are objects of one thread: one FmcNeutronPhysics per
 /// thread. Energies and lengths in Geant4 units.

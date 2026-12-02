@@ -29,7 +29,6 @@ cmake --build build
 | CMake option | Default | Meaning |
 | --- | --- | --- |
 | `FASTMC_BUILD_EXAMPLES` | `ON` | build the example detector application |
-| `FASTMC_BUILD_SPIKES` | `ON` | build two small programs that test Geant4 calls the library relies on |
 
 ## Test
 
