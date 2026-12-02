@@ -37,7 +37,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exe", required=True)
     parser.add_argument("--data", required=True)
+    parser.add_argument("--formats", nargs="+", default=["csv", "h5", "root"],
+                        help="output formats this build can write (ROOT only with FMC_WITH_ROOT)")
     args = parser.parse_args()
+    # The plain Geant4 deposits run goes to ROOT when the build has it, else to a second HDF5 file.
+    deposits = "s.root" if "root" in args.formats else "s_deposits.h5"
     ok = True
     beam = str(Path(__file__).resolve().parent / "beam_chord.mac")
 
@@ -61,9 +65,10 @@ def main():
                         fv=("cylinder", 60.0, 140.0, 0, 0, 0))
         times = {}
         times["kernel"] = fmcrun.run(args.exe, directory / "s.h5", mode="kernel", seed=113, **shielded)
-        fmcrun.run(args.exe, directory / "s.root", mode="analog-deposits", seed=114, **shielded)
+        fmcrun.run(args.exe, directory / deposits, mode="analog-deposits", seed=114, **shielded)
         fmcrun.run(args.exe, directory / "s.csv", mode="analog-gamma", seed=115, **shielded)
-        tables = {name: fmc.read_physics(directory / f"s.{name}") for name in ("h5", "root", "csv")}
+        tables = {name: fmc.read_physics(directory / file)
+                  for name, file in (("h5", "s.h5"), ("deposits", deposits), ("csv", "s.csv"))}
 
     # 1. values
     table = at(physics["gamma"], "LXe", ("phot", "compt", "conv"), 1.0) * CHORD
@@ -85,14 +90,14 @@ def main():
 
     # 2. and 3.
     report(all(t is not None for t in tables.values()),
-           "kernel (HDF5), plain Geant4 deposits (ROOT) and plain Geant4 gamma mode (CSV) "
+           f"kernel (HDF5), plain Geant4 deposits ({deposits}) and plain Geant4 gamma mode (CSV) "
            "all hold the tables")
     if all(t is not None for t in tables.values()):
         materials = set(tables["h5"]["gamma"]["materials"])
         report({"LXe", "G4_TEFLON", "G4_STAINLESS-STEEL", "G4_WATER"} <= materials,
                f"materials of the shielded geometry: {sorted(materials)}")
         worst = 0.0
-        for other in ("root", "csv"):
+        for other in ("deposits", "csv"):
             for particle in ("gamma", "neutron"):
                 for material, entry in tables["h5"][particle]["materials"].items():
                     for process, values in entry["curves"].items():

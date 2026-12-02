@@ -138,7 +138,7 @@ if(TARGET detector)
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
   add_test(NAME step9p_physics_tables
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_physics.py
-            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA} --formats ${FMC_TEST_FORMATS})
 endif()
 
 # Label "quick": the tests below about 10 s on a laptop (ctest -L quick). GitHub Actions runs
