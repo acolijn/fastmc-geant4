@@ -146,8 +146,8 @@ if(TARGET detector)
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA} --formats ${FMC_TEST_FORMATS})
 endif()
 
-# Label "quick": the tests below about 10 s on a laptop (ctest -L quick). GitHub Actions runs
-# these on every pull request; the full suite runs nightly and on demand.
+# Label "quick": the tests run on every pull request (workflow build, in parallel: about
+# 3 minutes). The whole suite runs every night and on demand (workflow full).
 foreach(name python_unit step1_compton step1_attenuation step2_raytracer_paper
              step2_raytracer_layers step2_raytracer_asymmetric step3_kernel_python step5_geant4
              step5o_output step5c_electrons step5d_dashboard step5d_hp_doppler step6g_guards

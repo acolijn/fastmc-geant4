@@ -2,6 +2,8 @@ name: build
 
 # Builds the library and the example application with Geant4 11.3.2 from conda-forge (with its
 # data sets) and runs the quick tests (ctest -L quick) on every pull request and push to main.
+# The tests run in parallel, one per core. A change that touches only documentation skips the
+# build and the tests; the check then passes at once, so that it does not block a merge.
 # The conda environment, Geant4 data included, is cached between runs.
 
 on:
@@ -20,13 +22,43 @@ jobs:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Code changed?
+        id: changes
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          # Documentation only: docs/, Markdown files, mkdocs.yml, the docs and pages workflows.
+          if git cat-file -e "$base^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$base" HEAD)
+          else
+            changed="unknown"
+          fi
+          echo "$changed"
+          other=$(echo "$changed" | grep -vE \
+              '^(docs/|[^/]*\.md$|mkdocs\.yml$|requirements-docs\.txt$|\.github/workflows/(docs|pages)\.yml$)' || true)
+          code=true
+          if [ -n "$changed" ] && [ "$changed" != "unknown" ] && [ -z "$other" ]; then
+            code=false
+            echo "Only documentation changed: build and tests skipped."
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       - uses: mamba-org/setup-micromamba@v2
+        if: steps.changes.outputs.code == 'true'
         with:
           environment-file: environment-ci.yml
           cache-environment: true
       - name: Configure
+        if: steps.changes.outputs.code == 'true'
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
+        if: steps.changes.outputs.code == 'true'
         run: cmake --build build
       - name: Quick tests
-        run: ctest --test-dir build -L quick --output-on-failure
+        if: steps.changes.outputs.code == 'true'
+        run: ctest --test-dir build -L quick -j "$(nproc)" --output-on-failure

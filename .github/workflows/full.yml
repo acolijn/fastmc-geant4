@@ -1,0 +1,32 @@
+name: full
+
+# The whole test suite (ctest, all tests), every night at 02:00 UTC and on demand
+# (Actions > full > Run workflow). Pull requests run only the quick tests (workflow build).
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment-ci.yml
+          cache-environment: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build
+      - name: All tests
+        run: ctest --test-dir build -j "$(nproc)" --output-on-failure
