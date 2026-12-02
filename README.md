@@ -58,16 +58,25 @@ A tutorial with three runs and their analysis, about five minutes:
 
 ## Layout
 
+The library, its example and its documentation:
+
 | Path | Content |
 | --- | --- |
 | `include/fastmc`, `src` | the library |
 | `examples/detector` | parametrised cylindrical LXe detector with presets and macros |
 | `examples/analysis` | analysis script of the tutorial |
 | `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
-| `tests`, `analysis` | automated tests (ctest, pytest) and analysis helpers |
-| `install`, `cluster`, `setup_fastmc.sh` | installation on a Linux machine or HTCondor cluster; examples of the site settings |
-| `bin/fmc`, `webapp` | run store on the command line, and the dashboard |
+| `analysis/fmc.py`, `analysis/fmcrun.py` | reading the output files, rates and errors; running the example from Python |
+| `tests` | automated tests (ctest, pytest) |
 | `docs`, `mkdocs.yml` | documentation (`mkdocs serve`) |
+
+Tools of the author for running the example in a run store, locally and on an HTCondor cluster;
+not needed to use the library:
+
+| Path | Content |
+| --- | --- |
+| `bin/fmc`, `webapp`, `analysis/fmcstore.py`, `fmccli.py`, `fmcfig.py` | run store on the command line, and the dashboard |
+| `install`, `cluster`, `setup_fastmc.sh`, `environment-stbc.yml` | installation and update on a Linux machine or cluster; examples of the site settings |
 
 ## Requirements
 
