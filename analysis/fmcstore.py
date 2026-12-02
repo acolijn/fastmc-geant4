@@ -43,6 +43,15 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def site_folder():
+    """Folder with the settings of a batch site (site.sh, condor.extra), outside the checkout:
+    $FASTMC_SITE, else <home>/site with <home> = $FASTMC_HOME or the folder that holds the
+    checkout. Examples of both files: cluster/ in the repository."""
+    if os.environ.get("FASTMC_SITE"):
+        return Path(os.environ["FASTMC_SITE"])
+    return Path(os.environ.get("FASTMC_HOME") or ROOT.parent) / "site"
 FMC = ROOT / "bin" / "fmc"
 INTERFACE = 2   # version of the fmc command-line interface; raised when commands or output change
 SCHEMA = 1      # version of the layout of run.json and summary.npz
@@ -305,12 +314,12 @@ class CondorRunner(Runner):
     """One HTCondor job per job of the run. The job runs `fmc execute RUN --job K` on a
     worker node, in the environment set up by setup_fastmc.sh of the software folder.
 
-    Settings, from the environment (set them in setup_fastmc.sh or stbc/site.sh):
+    Settings, from the environment (set them in site.sh of the site folder, see site_folder()):
       FASTMC_MAX_JOBS        jobs per run, default 200
       FASTMC_MAX_USER_JOBS   jobs of this user in the queue, default 400
       FASTMC_CONDOR_MEMORY   memory request per job, default 2 GB
-    Lines of the file stbc/condor.extra of the software folder are added to every job
-    description (job category, operating system and the like).
+    Lines of the file condor.extra of the site folder are added to every job description
+    (job category, operating system and the like).
     """
 
     name = "condor"
@@ -351,7 +360,7 @@ class CondorRunner(Runner):
             "# Job of a fastmc run; made by fmc, do not edit.",
             f"source {setup}" if setup.exists() else "# no setup_fastmc.sh in the software folder",
             f"exec {' '.join(_quote(part) for part in _fmc(store, 'execute', number))} --job \"$1\"", ""])
-        extra = ROOT / "stbc" / "condor.extra"
+        extra = site_folder() / "condor.extra"
         lines = ["# Job description of a fastmc run; made by fmc, do not edit.",
                  "universe = vanilla",
                  f"executable = {folder / 'job.sh'}",

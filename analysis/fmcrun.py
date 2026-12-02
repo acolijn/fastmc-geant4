@@ -1,7 +1,7 @@
 """Start runs of the example application `detector` from Python.
 
 A run is described by keyword arguments; a macro is written from them and
-executed. Used by the tests, the studies and the web application.
+executed. Used by the tests, analysis scripts and the web application.
 
     from fmcrun import run
     run(exe, out="events.csv", mode="kernel", energy_MeV=1.0, n=1000000)

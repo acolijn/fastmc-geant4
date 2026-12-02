@@ -100,6 +100,11 @@ def main():
                           FAKE_CONDOR=str(directory / "condor"),
                           PATH=str(ROOT / "tests" / "fake") + os.pathsep + os.environ["PATH"])
         os.environ.pop("FASTMC_WHERE", None)
+        # Settings of the site, outside the checkout (FASTMC_SITE): extra lines of every job.
+        site = directory / "site"
+        site.mkdir()
+        (site / "condor.extra").write_text('# comment, not copied\n+UseOS = "el9"\n+JobCategory = "medium"\n')
+        os.environ["FASTMC_SITE"] = str(site)
         import backend
         import fmc
         import fmcrun
