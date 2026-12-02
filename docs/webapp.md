@@ -309,6 +309,38 @@ Installation there: [Installation](installation.md#on-the-stbc-cluster).
   the queue, 2 GB memory request. `stbc/condor.extra`: lines added to every
   job description.
 
+## On another computer
+
+The dashboard runs on any macOS or Linux computer; on Windows only inside
+WSL (the start scripts are bash, the STBC store uses ssh). Nothing in the code
+is tied to one machine: everything that is (folders, ssh host, how jobs run)
+sits in `~/.config/fastmc/stores.json`, which is not in the repository.
+
+What the computer needs:
+
+| Needed for | What |
+| --- | --- |
+| always | a checkout of `fastmc-geant4` and the conda environment `fastmc` (`environment.yml`: Flask, matplotlib and the Python packages of `fmc`); `start_dashboard.sh` activates it itself |
+| runs on this computer | the example application built with Geant4 ([Installation](installation.md)) |
+| a store on STBC | ssh login to `stbc-i1` with a key, without a password (the dashboard never types one) |
+| the same stores as on another computer | a copy of its `~/.config/fastmc/stores.json` |
+
+Looking at runs and starting runs on STBC need no local Geant4 build.
+
+```bash
+git clone https://github.com/acolijn/fastmc-geant4.git
+cd fastmc-geant4
+conda env create -f environment.yml
+webapp/start_dashboard.sh
+```
+
+- The server listens on 127.0.0.1 only and needs the token: it serves the
+  computer it runs on. From another computer, use an ssh tunnel
+  (`ssh -L 8050:127.0.0.1:8050 <host>`) and open the printed address.
+- Two computers (or two people) that point to the same run folder on STBC
+  share one run list and one numbering. Without `stores.json` a computer has
+  only its own store in `webapp/runs/`.
+
 ## How it is built
 
 | File | Role |
