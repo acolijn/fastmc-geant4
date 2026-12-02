@@ -1,0 +1,21 @@
+# Conda environment of the GitHub Actions build (workflow build): environment.yml without what
+# the tests do not need (ROOT, documentation, Jupyter, the Python FastMC reference).
+name: fastmc-ci
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - geant4=11.3.2
+  - hdf5
+  - cxx-compiler
+  - cmake
+  - ninja
+  - python=3.13
+  - numpy
+  - scipy
+  - pandas
+  - h5py
+  - uproot
+  - matplotlib
+  - flask
+  - pytest
