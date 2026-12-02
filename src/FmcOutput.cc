@@ -8,7 +8,9 @@
 #include "G4SystemOfUnits.hh"
 #include "G4ios.hh"
 
+#include <climits>
 #include <cmath>
+#include <set>
 #include <sstream>
 
 namespace
@@ -235,6 +237,10 @@ void FmcOutput::FlushThread(int thread)
       continue;
     }
     // Companions: deposits of the other particles of the event.
+    // Walkers (particles with kernel events of their own) other than this one
+    // that leave sites in the fiducial volume: their kernel events hold the
+    // same configuration of sites, so each of the m events counts 1/m.
+    std::set<long> others;
     if (deferred.walker >= 0) {
       const auto companions = fCompanions.find(deferred.thread);
       if (companions != fCompanions.end()) {
@@ -254,6 +260,12 @@ void FmcOutput::FlushThread(int thread)
             site.deposit = deposit.deposit;
             site.depositNR = deposit.nuclearRecoil ? deposit.deposit : 0.;
             deferred.sites.push_back(site);
+            // Made by walker w itself after its last start point (or by what it
+            // made then): w has a kernel event with the same sites.
+            if (!deposit.ancestry.empty() && deposit.ancestry.back().second == INT_MAX
+                && deposit.ancestry.back().first != deferred.walker) {
+              others.insert(deposit.ancestry.back().first);
+            }
           }
         }
       }
@@ -265,6 +277,10 @@ void FmcOutput::FlushThread(int thread)
       const double limit =
         threshold != config.vetoThresholds.end() ? threshold->second : config.vetoThreshold;
       if (energy > limit) veto = true;
+    }
+    if (!veto && !others.empty()) {
+      deferred.event.pm = 1. / static_cast<double>(others.size() + 1);
+      deferred.event.weight *= deferred.event.pm;
     }
     if (!veto) {
       const bool fromGeant4 = deferred.tracked || deferred.sites.size() != deferred.nLocal;

@@ -34,6 +34,7 @@ Energies in keV, lengths in mm.
 | `nscatter` | number of forced interactions (kernel) or number of sites (plain Geant4 mode) |
 | `weight` | weight of the event |
 | `p1`, `p2`, `p3`, `p4` | the weight factors ([kernel](kernel.md)) |
+| `pm` | 1/m when m particles of the decay that start kernel events have sites in the fiducial volume, else 1 ([Companions](companions.md)); weight = walker weight × p1 p2 p3 p4 pm |
 | `particle` | primary particle |
 | `e0` | energy of the primary |
 | `x0`, `y0`, `z0` | start point of the primary |

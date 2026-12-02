@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Companions: a decay whose particles with kernel events of their own (for example both gamma
+  rays of Co-60) leave sites in the fiducial volume was counted once per such particle. Each of
+  these kernel events now gets the weight factor `pm` = 1/m, stored as a new column of the
+  events table. Affects only events with sites of more than one particle; rates of releases up
+  to 1.0.0 for such events are too high by that factor.
+
 ## 1.0.0 (2026-12-02)
 
 First public release, the version of the paper *Accelerated Monte Carlo simulation of gamma and
