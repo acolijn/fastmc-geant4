@@ -1,3 +1,3 @@
-# Documentation build (GitHub Actions and Read the Docs). Same versions as the conda env fastmc.
+# Documentation build (GitHub Actions, GitHub Pages). Same versions as the conda env fastmc.
 mkdocs==1.6.1
 mkdocs-material==9.8.2

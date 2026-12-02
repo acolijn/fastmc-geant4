@@ -1,4 +1,7 @@
 site_name: fastmc-geant4
+site_url: https://acolijn.github.io/fastmc-geant4/
+repo_url: https://github.com/acolijn/fastmc-geant4
+edit_uri: edit/main/docs/
 site_description: Accelerated Monte Carlo for gamma and neutron backgrounds, as an add-on for Geant4
 theme:
   name: material

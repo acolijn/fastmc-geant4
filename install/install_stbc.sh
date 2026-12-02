@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install fastmc on the STBC cluster (or any Linux machine with conda), from a checkout.
 #
-#   mkdir -p /data/xenon/acolijn/fastmc && cd /data/xenon/acolijn/fastmc
+#   mkdir -p /data/<group>/<user>/fastmc && cd /data/<group>/<user>/fastmc
 #   git clone https://github.com/acolijn/fastmc-geant4.git
 #   fastmc-geant4/install/install_stbc.sh
 #

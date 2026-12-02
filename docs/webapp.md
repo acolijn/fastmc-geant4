@@ -266,7 +266,7 @@ variable `FASTMC_STORES`):
 {"default": "local",
  "stores": {
    "local": {"kind": "local", "runs": "~/fastmc/runs",
-             "software": "~/Documents/AcceleratedMC/fastmc-geant4", "env": "fastmc"}}}
+             "software": "~/fastmc-geant4", "env": "fastmc"}}}
 ```
 
 Without the file there is one store `local` with the run folder `webapp/runs/`
@@ -280,8 +280,8 @@ A second local store (another disk) can be added there.
 
 ```json
 "stbc": {"kind": "ssh", "host": "stbc-i1",
-         "runs": "/data/xenon/acolijn/fastmc/runs",
-         "software": "/data/xenon/acolijn/fastmc/fastmc-geant4", "run": "condor"}
+         "runs": "/data/<group>/<user>/fastmc/runs",
+         "software": "/data/<group>/<user>/fastmc/fastmc-geant4", "run": "condor"}
 ```
 
 Installation there: [Installation](installation.md#on-the-stbc-cluster).
