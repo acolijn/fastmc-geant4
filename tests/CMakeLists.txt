@@ -77,11 +77,16 @@ if(TARGET detector)
 endif()
 
 # Step 5a: shell binding and Doppler broadening against G4LivermoreComptonModel.
+# compton_models: single Compton scatters with the Compton models of Geant4.
+if(TARGET detector_common)
+  add_executable(compton_models compton_models/compton_models.cc)
+  target_link_libraries(compton_models PRIVATE detector_common)
+endif()
 if(TARGET detector AND TARGET compton_models)
   add_test(NAME step5a_doppler
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_doppler.py
             --exe $<TARGET_FILE:detector> --study $<TARGET_FILE:compton_models>
-            --macro ${PROJECT_SOURCE_DIR}/studies/doppler/compton_models.mac
+            --macro ${CMAKE_CURRENT_SOURCE_DIR}/compton_models/compton_models.mac
             --data ${FASTMC_DATA})
 endif()
 

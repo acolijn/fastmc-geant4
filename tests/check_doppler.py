@@ -3,7 +3,7 @@
 
 1. Deposit spectrum of single Compton scatters in liquid xenon, 0 to 50 keV,
    at 0.2, 1 and 2.6 MeV: the fastmc sampler with the option on against
-   G4LivermoreComptonModel (program compton_models of study V3). Probabilities
+   G4LivermoreComptonModel (program tests/compton_models). Probabilities
    per window must agree within 3 % plus the statistical error.
 2. Kernel with the option on: sampling inside a recoil window against sampling
    without window and selecting afterwards. Tests the widened angle range.

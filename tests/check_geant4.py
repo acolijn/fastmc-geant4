@@ -4,7 +4,7 @@
 Short version for the automated tests, in a fiducial volume large enough for
 plain Geant4 to have events (R = 62 cm, h = 144 cm in the LXe cylinder of the
 paper, 1 MeV gammas). The comparison in the selection of the paper needs 10^8
-and more Geant4 primaries and is run separately (studies/paper).
+and more Geant4 primaries and is run separately (see the Validation page of the documentation).
 
 Matched physics: Geant4 standard electromagnetic physics (free Klein-Nishina
 Compton scattering), Rayleigh scattering switched off, sites = interactions of the

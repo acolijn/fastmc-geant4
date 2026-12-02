@@ -62,10 +62,9 @@ A tutorial with three runs and their analysis, about five minutes:
 | `include/fastmc`, `src` | the library |
 | `examples/detector` | parametrised cylindrical LXe detector with presets and macros |
 | `examples/analysis` | analysis script of the tutorial |
-| `spikes` | two small programs that test Geant4 calls the library relies on (not needed to use it) |
 | `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
 | `tests`, `analysis` | automated tests (ctest, pytest) and analysis helpers |
-| `studies` | studies and the scripts of the paper's runs and figures |
+| `studies/paper` | scripts of the paper's runs and figures |
 | `stbc` | job scripts for an HTCondor cluster (Nikhef STBC as example) |
 | `bin/fmc`, `webapp` | run store on the command line, and the dashboard |
 | `docs`, `mkdocs.yml` | documentation (`mkdocs serve`) |
