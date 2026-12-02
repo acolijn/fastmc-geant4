@@ -7,8 +7,7 @@
 #
 # Updates afterwards: commit and push on the laptop, then install/update.sh here (git pull, build).
 #
-# Options:  --conda DIR   conda installation to use (default: the conda on PATH, else
-#                         /data/xenon/xams_v2/anaconda/miniforge)
+# Options:  --conda DIR   conda installation to use (default: the conda on PATH)
 #           --tests       run the whole test suite after the build (hours)
 #
 # Everything goes into the folder that holds the checkout (<home>):
@@ -43,8 +42,6 @@ echo "home:     $HOME_DIR"
 if [ -z "$CONDA_BASE" ]; then
   if command -v conda >/dev/null 2>&1; then
     CONDA_BASE=$(conda info --base)
-  else
-    CONDA_BASE=/data/xenon/xams_v2/anaconda/miniforge
   fi
 fi
 if [ ! -f "$CONDA_BASE/etc/profile.d/conda.sh" ]; then
