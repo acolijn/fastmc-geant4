@@ -1,7 +1,7 @@
 # Plain Geant4 reference and analysis
 
 Two tools to judge the accelerated simulation: a plain Geant4 run written in
-the same format (step 5), and an analysis module with rates, errors and the
+the same format, and an analysis module with rates, errors and the
 acceleration factor.
 
 ## Plain Geant4 reference mode
@@ -94,7 +94,7 @@ The option without S(x) exists for this comparison only.
 
 ### Cross-sections must be those of the tracking
 
-Finding of step 5. Geant4 has two values for a cross-section: the value of the
+Geant4 has two values for a cross-section: the value of the
 model, and the value in the tables that the tracking uses (7 points per decade
 of energy, interpolated). They differ by up to about a percent. With the model
 values the kernel differed from plain Geant4 by 1 to 3 % per event class
@@ -107,11 +107,11 @@ values the kernel differed from plain Geant4 by 1 to 3 % per event class
 | 3, absorption | 0.998 (−1.3 σ) | 1.001 (+0.4 σ) |
 | 4, absorption | 1.003 (+1.6 σ) | 1.001 (+0.5 σ) |
 
-The kernel now asks Geant4 for the tracking value
+The kernel therefore asks Geant4 for the tracking value
 (`G4EmCalculator::GetCrossSectionPerVolume`) for every material of the
 geometry.
 
-## Validation (step 5)
+## Test
 
 Test `step5_geant4`, short version in a large FV (R = 62 cm, h = 144 cm,
 1 MeV), matched physics, 2×10⁶ Geant4 and 5×10⁵ kernel primaries:
@@ -132,12 +132,11 @@ Root mean square of the nine differences / errors: 1.05. Plain Monte Carlo
 $c^2$ from the scores equals $(1-R)/R$. The mode with real deposits gives
 0.1272 events per primary against 0.1268 from the gamma interactions.
 
-The comparison in the geometry and selection of the paper, with 10⁹ Geant4
-primaries, is on the page [Paper analysis](paper_analysis.md).
+Comparisons with 10⁹ and more standard primaries: [Validation](validation.md).
 
 ## Speed
 
-Single thread, initialisation excluded, 1.5 MeV, paper geometry:
+Single thread, initialisation excluded, 1.5 MeV, bare cylinder:
 
 | Run | Time per primary |
 | --- | --- |
@@ -146,6 +145,8 @@ Single thread, initialisation excluded, 1.5 MeV, paper geometry:
 | kernel, one class | 13.5 µs |
 | kernel, three classes | 17 µs |
 
-The time per primary is about the same: it is dominated by the event
-handling of Geant4, not by the physics. The gain of the method is therefore
-the acceleration factor itself.
+In the bare cylinder the time per primary is about the same on both sides,
+and the gain in computing time is the acceleration factor itself. With passive
+materials around the xenon the kernel is called after every scatter of the
+walker, and a primary costs more: in the cryostat geometry of the
+[Validation](validation.md) page about 40 times more for gamma rays.

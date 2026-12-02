@@ -1,0 +1,22 @@
+# Tutorial, run 3: accelerated simulation in the fiducial volume of 4 t with the energy
+# window of a dark matter search, where a standard simulation finds almost nothing.
+# Fiducial volume: 7.83 cm of xenon to every face of the target.
+#   detector macros/tutorial_accelerated.mac     (about 3 minutes on 4 threads)
+
+/control/execute macros/tutorial_common.mac
+/fastmc/fv/cylinder 57.17 134.34 0 0 0 cm
+/fastmc/window 0 250 keV
+/fastmc/enable true
+/fastmc/output/file tutorial_accelerated.h5
+
+/run/numberOfThreads 4
+/process/em/UseGeneralProcess false
+/run/initialize
+/random/setSeeds 505 606
+
+/control/execute presets/size_xenonnt_source_innervessel.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+
+/run/printProgress 50000
+/run/beamOn 300000

@@ -1,0 +1,19 @@
+# Tutorial, run 2: accelerated simulation with the same relaxed selection as run 1.
+#   detector macros/tutorial_check.mac           (about a minute on 4 threads)
+
+/control/execute macros/tutorial_common.mac
+/fastmc/fv/cylinder 65 150 0 0 0 cm
+/fastmc/enable true
+/fastmc/output/file tutorial_check.h5
+
+/run/numberOfThreads 4
+/process/em/UseGeneralProcess false
+/run/initialize
+/random/setSeeds 303 404
+
+/control/execute presets/size_xenonnt_source_innervessel.mac
+/gps/particle gamma
+/gps/ene/mono 1 MeV
+
+/run/printProgress 20000
+/run/beamOn 100000

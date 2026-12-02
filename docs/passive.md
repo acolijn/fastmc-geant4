@@ -1,8 +1,8 @@
 # Scatters in passive materials and electron tracking
 
 Two parts of the simulation are left to plain Geant4, each behind a switch:
-the path of the particle through the passive materials (step 6), and the fate
-of energetic electrons and positrons made in the fiducial volume (step 5c).
+the path of the particle through the passive materials, and the fate of
+energetic electrons and positrons made in the fiducial volume.
 
 ## Scatters in passive materials (edge effects)
 
@@ -10,13 +10,7 @@ In the first paper every gamma started at the surface of the xenon. In a real
 detector it starts in a passive material and may scatter there, once or more,
 before it reaches the fiducial volume (FV). These contributions are included
 by a **walker** (a Rayleigh scatter of the walker is not a start point for
-the kernel; see [Rayleigh scattering](rayleigh.md)). Since 29 November 2026
-the walker is stopped only when it **interacts** in an active volume, not when
-it enters one: it may cross a xenon skin or a corner of the target without an
-interaction and scatter in a passive material behind it, which is a start
-point like any other ([Neutrons](neutrons.md), cryostat geometry). Text below
-that says "stopped when it enters an active volume" describes the rule before
-that date:
+the kernel; see [Rayleigh scattering](rayleigh.md)):
 
 1. The primary gamma is the walker. At its start point the kernel is called:
    it gives the weighted events of the gamma going straight from there.
@@ -24,8 +18,11 @@ that date:
    application, through the passive materials.
 3. After every real interaction of the walker in a passive material the
    kernel is called again, with the new position, direction and energy.
-4. The walker is stopped when it enters an active volume. What can happen
-   from there is already in the kernel events made before.
+4. The walker goes on through any volume, also through xenon it crosses
+   without interaction (a skin, a corner of the target), and is stopped at
+   its first interaction in an active volume. An interaction in the FV on
+   that flight is the kernel event of the last start point; the walker going
+   on is the case that it does not interact there.
 
 Each kernel call estimates the probability that the particle, in the state it
 has at that moment, goes on to the FV and makes an event there. Summed over
@@ -47,18 +44,17 @@ Every event carries the number of passive scatters before its kernel call
 material, process, energy before and after ([Output files](output.md)). The
 contribution of each material can be read from it.
 
-Not included: a particle that enters an active volume, leaves it without
-interaction, scatters in a passive material and comes back; and the veto of an
-event by another particle of the same decay or of the same interaction in a
-passive material.
+The veto of an event by another particle of the same decay, or by the
+electron of a scatter in a passive material, is the companion option
+([Companions](companions.md)).
 
 ### Preset `shielded`
 
-`presets/shielded.mac`: the LXe cylinder of the paper, 5 mm PTFE, 2 cm
+`presets/shielded.mac`: the LXe cylinder of the first paper, 5 mm PTFE, 2 cm
 stainless steel, 50 cm water. `presets/shielded_source.mac`: source uniform in
 the steel.
 
-### Validation (step 6)
+### Test
 
 Test `step6_passive`: 1 MeV gammas from the steel, FV R = 60 cm, h = 140 cm,
 matched physics (Geant4 standard; kernel without S(x)), sites = interactions
@@ -89,6 +85,8 @@ With 10 cm PTFE (test against double counting):
 - The kernel is called 6.8 times per primary and class with 5 mm PTFE, and 8.9
   times with 10 cm.
 
+Larger comparisons in a cryostat geometry: [Validation](validation.md).
+
 ## Electrons and positrons followed by Geant4
 
 In the kernel every deposit is local. An energetic electron can radiate a
@@ -102,7 +100,7 @@ Negligible for deposits up to about 100 keV, not for MeV deposits.
 | `/fastmc/gamma/electronThreshold 200 keV` | the threshold (default) |
 | `/fastmc/windowMargin E unit` | the kernel samples the window up to Emax + margin (default 0) |
 
-Default: off, every deposit local, the method of the paper.
+Default: off, every deposit local, the method of the first paper.
 
 With the option on, after the kernel has made an event:
 
@@ -131,7 +129,7 @@ A deposit can only go down by the tracking. Events that the kernel would have
 made above the window and that come down into it are missing unless the
 margin is set; events that drop out of the window are removed correctly.
 
-### Validation (step 5c)
+### Test
 
 Test `step5c_electrons`, large FV (R = 62 cm, h = 144 cm), kernel with shell
 binding and Doppler broadening on.
@@ -152,7 +150,7 @@ all numbers of sites together:
   within 1 %.
 - Threshold above the source energy: output identical to the option off.
 - 1 MeV, window 0 to 250 keV, same seed: the option changes the rate by
-  0.01 %. For the selection of the paper it is not needed.
+  0.01 %. For that selection it is not needed.
 - No followed event has more energy than the kernel gave it.
 
 Effect of the sampling margin, large FV, electrons followed.
@@ -178,34 +176,13 @@ low.
 | window, margin 0, electrons followed | (4.346 ± 0.020)×10⁻⁴ | (3.728 ± 0.019)×10⁻⁴ | (5.596 ± 0.037)×10⁻⁵ |
 | window, deposits local | (4.360 ± 0.020)×10⁻⁴ | (3.739 ± 0.019)×10⁻⁴ | (5.638 ± 0.037)×10⁻⁵ |
 
-All four agree. For the selection of the paper neither the electron tracking
-nor the margin changes the result (ratio of the last two rows 0.997 ± 0.006).
-A first run of this comparison with 3×10⁵ primaries gave 1.09 ± 0.03 for the
-second row against the first; with seven times more primaries it is
-0.990 ± 0.011. The error of the small sample was too small.
+All four agree: for a window of 0 to 250 keV at 1 MeV neither the electron
+tracking nor the margin changes the result (ratio of the last two rows
+0.997 ± 0.006).
 
-Single-site events at full energy, 2.6 MeV. The step 5c test showed the
-kernel 15 % above plain Geant4 at 3 standard deviations, with few events.
-Repeated on 28 November 2026 with 8×10⁶ plain Geant4 and 8×10⁵ kernel
-primaries (FV R = 62 cm, h = 144 cm, Livermore, electrons followed, up to ten
-interactions), once with and once without bremsstrahlung
-(`/process/inactivate eBrem`). Kernel / plain Geant4 by number of sites:
-
-| sites | full energy, bremsstrahlung on | all deposits, on | full energy, bremsstrahlung off | all deposits, off |
-| --- | --- | --- | --- | --- |
-| 1 | 1.017 ± 0.013 | 1.009 ± 0.008 | 1.023 ± 0.011 | 1.016 ± 0.007 |
-| 2 | 1.009 ± 0.005 | 1.008 ± 0.005 | 1.005 ± 0.005 | 1.004 ± 0.005 |
-| 3 | 1.004 ± 0.004 | 1.005 ± 0.004 | 0.996 ± 0.004 | 0.996 ± 0.004 |
-| 4 and more | 0.999 ± 0.003 | 0.999 ± 0.003 | 0.996 ± 0.003 | 0.996 ± 0.003 |
-| all | 1.002 ± 0.003 | 1.002 ± 0.003 | 0.999 ± 0.003 | 0.999 ± 0.003 |
-
-- The 15 % was a fluctuation: the ratio is 1.017 ± 0.013.
-- Bremsstrahlung is handled correctly. Without it the single-site full-energy
-  rate rises by 46 % in the kernel and by 45 % in plain Geant4.
-- A small trend remains: one site 1 to 2 % high (2 standard deviations),
-  four and more sites 0.1 to 0.4 % low, total 1.000. It does not depend on
-  bremsstrahlung. Possible cause: the start direction of the photoelectron
-  (along the photon in the kernel) or the energy sharing in pair production,
-  which change how often a track splits into two clusters. Not followed up.
-- Lesson: with 6×10⁴ kernel primaries the quoted error of the single-site
-  rate was too small.
+With up to ten interactions at 2.6 MeV, 8×10⁶ standard and 8×10⁵ accelerated
+primaries, the kernel with electrons followed agrees with standard Geant4 for
+every number of sites within 2 %, total 1.002 ± 0.003. Switching
+bremsstrahlung off (`/process/inactivate eBrem`) raises the single-site
+full-energy rate by 46 % in the kernel and by 45 % in standard Geant4: it is
+handled the same way on both sides.

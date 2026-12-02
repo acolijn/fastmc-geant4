@@ -1,8 +1,7 @@
 # Dashboard and the program `fmc`
 
 A dashboard to start runs of the example application and to look at the
-results (step 5d), on the laptop and on the STBC cluster (step 5e). It
-replaces the Streamlit application of step 5b.
+results, on your own computer and on a batch cluster reached over ssh.
 
 - All logic sits in one command-line program, `bin/fmc`. It runs where the
   data are and prints JSON; figures are PNG, PDF or CSV files.
@@ -24,9 +23,8 @@ site that MkDocs builds from `docs/` (folder `site/`); `start_dashboard.sh`
 builds it again when a page of `docs/` is newer.
 
 `stop_dashboard.sh` stops only a process that runs the dashboard; runs that
-were started go on. A summary file made before 29 November 2026 has no 1 keV
-histogram and no maps per selection: `bin/fmc summarise RUN` makes it again
-from the event files.
+were started go on. `bin/fmc summarise RUN` makes the summary file of a run again
+from its event files.
 
 The script prints the address to open, for example
 `http://127.0.0.1:8050/?token=...`. The server listens on this machine only
@@ -48,8 +46,7 @@ JSON interface: `/api/runs`, `/api/run/<store>:<number>`, `/api/compare?run=...&
 
 ### Form of a new run: sources, neutrons, event as a whole
 
-Added 29 November 2026, with the settings of steps 7 and 9. Meaning of the
-settings: [Neutrons](neutrons.md), [Sources](sources.md),
+Meaning of the settings: [Neutrons](neutrons.md), [Sources](sources.md),
 [Companions](companions.md).
 
 | Part of the form | Settings |
@@ -258,7 +255,7 @@ bin/fmc compare 1 2 --nsites 1 --high 250
 
 ## Stores and the page Setup
 
-The stores are defined in a settings file on the laptop,
+The stores are defined in a settings file on the computer of the dashboard,
 `~/.config/fastmc/stores.json` (not in the repository; another file: environment
 variable `FASTMC_STORES`):
 
@@ -276,15 +273,15 @@ The page Setup shows the stores, saves the file, and has a Check per store:
 folder exists and is writable, number of runs, free space, software version.
 A second local store (another disk) can be added there.
 
-### A store on another machine (STBC)
+### A store on another machine
 
 ```json
-"stbc": {"kind": "ssh", "host": "stbc-i1",
-         "runs": "/data/<group>/<user>/fastmc/runs",
-         "software": "/data/<group>/<user>/fastmc/fastmc-geant4", "run": "condor"}
+"cluster": {"kind": "ssh", "host": "<login node>",
+            "runs": "<base>/runs",
+            "software": "<base>/fastmc-geant4", "run": "condor"}
 ```
 
-Installation there: [Installation](installation.md#on-the-stbc-cluster).
+Installation there: [Installation](installation.md#on-an-htcondor-cluster).
 
 - Every call is `ssh <host> bash -c 'source <software>/setup_fastmc.sh; python <software>/bin/fmc --runs <runs> ...'`.
   The connection is kept open for ten minutes (ssh ControlMaster), so a call
@@ -294,25 +291,25 @@ Installation there: [Installation](installation.md#on-the-stbc-cluster).
   to open the connection by hand (`ssh <host>`).
 - Event files stay on the other machine. Run document and summary file of a
   finished run are copied once into `~/.cache/fastmc/<store>/<number>/`; the
-  figures of the Run page and comparisons are made from these on the laptop.
+  figures of the Run page and comparisons are made from these locally.
 - "Fetch to this machine" copies the whole run folder with rsync to
   `~/fastmc/fetched/<store>/<number>/` (key `fetch` of the store) and compares
   the SHA-256 of every file with `fmc checksum` on the other side.
-- Version check before a run is started: another git hash than the laptop
+- Version check before a run is started: another git hash than here
   gives a warning in the form; uncommitted changes there, another version of
   the `fmc` interface, or no built application there refuse the run.
 - "Update the software there" (page Setup) runs `install/update.sh` in the
   checkout there and shows its log.
 - If the machine cannot be reached, the dashboard works for the other stores;
   the runs of this store are shown as last seen, in grey.
-- Limits (in `stbc/site.sh` there): 200 jobs per run, 400 jobs of the user in
-  the queue, 2 GB memory request. `stbc/condor.extra`: lines added to every
+- Limits (in `stbc/site.sh` there, an example site file): 200 jobs per run,
+  400 jobs of the user in the queue, 2 GB memory request. `stbc/condor.extra`: lines added to every
   job description.
 
 ## On another computer
 
 The dashboard runs on any macOS or Linux computer; on Windows only inside
-WSL (the start scripts are bash, the STBC store uses ssh). Nothing in the code
+WSL (the start scripts are bash, a store on another machine uses ssh). Nothing in the code
 is tied to one machine: everything that is (folders, ssh host, how jobs run)
 sits in `~/.config/fastmc/stores.json`, which is not in the repository.
 
@@ -322,10 +319,10 @@ What the computer needs:
 | --- | --- |
 | always | a checkout of `fastmc-geant4` and the conda environment `fastmc` (`environment.yml`: Flask, matplotlib and the Python packages of `fmc`); `start_dashboard.sh` activates it itself |
 | runs on this computer | the example application built with Geant4 ([Installation](installation.md)) |
-| a store on STBC | ssh login to `stbc-i1` with a key, without a password (the dashboard never types one) |
+| a store on a cluster | ssh login to its login node with a key, without a password (the dashboard never types one) |
 | the same stores as on another computer | a copy of its `~/.config/fastmc/stores.json` |
 
-Looking at runs and starting runs on STBC need no local Geant4 build.
+Looking at runs and starting runs on a cluster need no local Geant4 build.
 
 ```bash
 git clone https://github.com/acolijn/fastmc-geant4.git
@@ -337,7 +334,7 @@ webapp/start_dashboard.sh
 - The server listens on 127.0.0.1 only and needs the token: it serves the
   computer it runs on. From another computer, use an ssh tunnel
   (`ssh -L 8050:127.0.0.1:8050 <host>`) and open the printed address.
-- Two computers (or two people) that point to the same run folder on STBC
+- Two computers (or two people) that point to the same run folder on a cluster
   share one run list and one numbering. Without `stores.json` a computer has
   only its own store in `webapp/runs/`.
 
@@ -352,12 +349,14 @@ webapp/start_dashboard.sh
 | `webapp/backend.py` | the form: presets, built-in sources, defaults, checks, translation to the settings of `fmcrun`, geometry drawing |
 | `webapp/stores.py` | settings file and one client per store that calls `fmc`: `LocalClient` (subprocess), `SshClient` (through ssh; cache, version check, fetch) |
 | `setup_fastmc.sh`, `install/`, `stbc/` | environment, installation and update on the cluster; settings of the site |
-| `tests/fake/` | stand-ins for ssh and HTCondor, for the test of step 5e |
+| `tests/fake/` | stand-ins for ssh and HTCondor, for the test `step5e_stbc` |
 | `webapp/dashboard.py`, `templates/`, `static/` | the pages |
 
-## Validation (step 5d)
+## Tests
 
-Test `step5d_dashboard` (`tests/check_dashboard.py`), 36 checks:
+### `step5d_dashboard`
+
+Test `tests/check_dashboard.py`, 36 checks:
 
 | Check | Result |
 | --- | --- |
@@ -385,12 +384,12 @@ Test `step5d_dashboard` (`tests/check_dashboard.py`), 36 checks:
 | spectrum at most 2 sites (`--nsites <=2`, page `?most=2`) | 1 or 2 sites = 1 site + 2 sites = the stored class "1 or 2 sites"; page and fmc give the same file; K above the stored numbers of sites refused |
 | link to the documentation | pages of the built site are served |
 
-## Validation (step 5e)
+### `step5e_stbc`
 
-Test `step5e_stbc` (`tests/check_stbc.py`), 27 checks. No cluster is used:
-HTCondor and ssh are replaced by stand-ins (`tests/fake/`). Jobs are processes
-on the laptop; "the other machine" is a second checkout with its own run
-folder, reached through the same command lines as STBC.
+Test `tests/check_stbc.py`, 27 checks. No cluster is used: HTCondor and ssh are
+replaced by stand-ins (`tests/fake/`). Jobs are local processes; "the other
+machine" is a second checkout with its own run folder, reached through the
+same command lines as a cluster.
 
 | Check | Result |
 | --- | --- |
@@ -411,16 +410,7 @@ folder, reached through the same command lines as STBC.
 | other store not reachable | pages answer, its runs marked as last seen, a local run starts |
 | local run | state `starting`, then `running`; stop, edit of name and tags, start again, delete of several runs |
 
-**Not shown by this test**, and to be done after the installation on STBC: a
-job on a real worker node (built on the login node, AlmaLinux; workers
-Debian), real ssh, the real batch system, and the same result on STBC as on
-the laptop for one seed.
+## Limits
 
-## Not yet in this version
-
-- First installation and first jobs on STBC (needs the user).
-- Fiducial volumes other than a centred cylinder.
+- Fiducial volumes other than a centred cylinder in the form.
 - Selections on the nuclear recoil in the summary file and on the pages.
-- Importance splitting (step 8), preset `xlzd`.
-- Selections in Compare on more than one number of sites at a time (the
-  summary keeps "all" and each number of sites separately).

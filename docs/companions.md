@@ -1,7 +1,8 @@
 # Companions, veto and the selection volume
 
-Built 28 to 29 November 2026 (items F5, F6, F7 of the build list). **Built and
-tested lightly; not yet validated with large samples.**
+The other particles of an event, the energy threshold of a veto, the volume
+of the analysis and the merging of sites. Comparisons with standard Geant4 for
+⁶⁰Co and for neutrons: [Validation](validation.md).
 
 ## The problem
 
@@ -19,10 +20,10 @@ for the gammas that come with an (α,n) neutron.
 /fastmc/companionWindow 1 ms       # default
 ```
 
-`auto` (default since 29 November 2026, decision of the user): on for events
+`auto` (default): on for events
 whose primary particles include a neutron, off otherwise. A neutron makes
 gammas in the passive materials (inelastic scattering, capture) that veto its
-own events; without the option the neutron rate was 15 to 20 % too high in the
+own events; without the option the neutron rate is 15 to 25 % too high in a
 cryostat geometry ([Neutrons](neutrons.md)). For gamma sources the default
 stays off: a single gamma has no companion but the electrons of its own
 scatters (0.7 % in the test below); set `true` for isotopes with more than one
@@ -83,8 +84,8 @@ Particles handed to Geant4 by one kernel event (followed electrons, particles
 of a neutron interaction, the outgoing neutron) belong to that event only, as
 before; they are not companions of other events.
 
-This is also the veto by electrons from passive materials (item F6, finding 4
-of the code review): no separate code.
+The same mechanism gives the veto by electrons that a scatter in a passive
+material sends into the xenon.
 
 ### Time window
 
@@ -104,7 +105,7 @@ Rates are per Geant4 event. For an isotope with a chain that is one chain.
 ```
 
 An event is vetoed if the summed energy in an active volume outside the FV is
-above the threshold of that volume. **Limit of this version**: the threshold
+above the threshold of that volume. **Limit**: the threshold
 acts on the deposits of particles that Geant4 follows (companions, followed
 electrons, particles of neutron interactions, the outgoing neutron). The
 particle of the kernel itself still may not interact outside the FV at all on
@@ -114,7 +115,7 @@ threshold, is therefore still counted as a veto, and the rate with a threshold
 is too low by the share of such events. Plain Geant4 with a threshold
 (`/fastmc/vetoThreshold` acts there too) is not comparable for this reason.
 A full treatment needs event classes with scatters below threshold outside
-the FV; not built.
+the FV; they are not part of fastmc.
 
 ## Sampling volume and analysis volume
 
@@ -165,20 +166,18 @@ gamma of the decay vetoes four events in ten.
 
 One gamma per event (1 MeV from the steel), same seed: rate with the option /
 without = 0.993. The 0.7 % are the electrons that the scatters of the gamma in
-the passive materials send into the xenon (item F6).
+the passive materials send into the xenon.
 
 Veto threshold 100 keV for followed particles: single-site rate
 2.18×10⁻³ → 2.20×10⁻³ per decay.
 
-### A finding on the way: sites must be clustered
+### Sites must be merged in the same way on both sides
 
-The first version of this test compared without `/fastmc/clusterSites`. The
-single-site rate of the kernel was then 19 % below plain Geant4 (0.81 ± 0.02),
-with and without companions, and the double-site rate agreed. Cause: gammas
-that reach the xenon with low energy after scatters in the steel and the water
-scatter once and are absorbed within a millimetre or two. Plain Geant4 with
-clustered deposits sees one site; the kernel counted two forced interactions
-as two sites. With the kernel sites clustered the difference is gone. For a
-source at the surface of bare xenon the effect is small (about 1 % of the
-single-site rate, see [Paper analysis](paper_analysis.md)); it is one part of
-the 2 % found there with realistic physics.
+Without `/fastmc/clusterSites` the single-site rate of the kernel in this test
+is 19 % below standard Geant4 (0.81 ± 0.02), with and without companions, while
+the double-site rate agrees. Gammas that reach the xenon with low energy after
+scatters in the steel and the water scatter once and are absorbed within a
+millimetre or two: standard Geant4 with merged deposits sees one site, the
+kernel two forced interactions. With the kernel sites merged the difference is
+gone. For a source at the surface of bare xenon the effect is about 1 % of the
+single-site rate.

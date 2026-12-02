@@ -20,6 +20,7 @@ extra_javascript:
 nav:
   - Home: index.md
   - Installation: installation.md
+  - Tutorial: tutorial.md
   - Use in your own application: usage.md
   - Example geometries: geometries.md
   - Volumes and ray tracing: raytracer.md
@@ -31,13 +32,9 @@ nav:
   - Companions, veto, selection volume: companions.md
   - Output files: output.md
   - Plain Geant4 reference and analysis: analysis.md
-  - Paper analysis: paper_analysis.md
+  - Validation: validation.md
   - Dashboard and fmc: webapp.md
-  - Study, large fiducial volume: geant4_comparison.md
   - Physics:
       - Overview: physics_overview.md
       - Gamma physics: physics_gamma.md
       - Neutron physics: physics_neutron.md
-  - Development:
-      - Status: status.md
-      - Technical spikes (step 0): spikes.md
