@@ -5,6 +5,7 @@
 [![python](https://github.com/acolijn/fastmc-geant4/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/acolijn/fastmc-geant4/actions/workflows/python.yml)
 [![license](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
 [![documentation](https://img.shields.io/badge/docs-online-blue.svg)](https://acolijn.github.io/fastmc-geant4/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24755385.svg)](https://doi.org/10.5281/zenodo.24755385)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue.svg)
 ![Geant4](https://img.shields.io/badge/Geant4-%E2%89%A5%2011.0-blue.svg)
 
@@ -74,8 +75,11 @@ Geant4 11.0 or later, C++17, CMake 3.16 or later.
 
 ## Citing
 
-If you use fastmc in your work, please cite the release you used (DOI on Zenodo; GitHub
-shows it under "Cite this repository", from `CITATION.cff`) and the papers on the method:
+If you use fastmc in your work, please cite the release you used and the papers on the method.
+All releases are archived on Zenodo: [doi:10.5281/zenodo.24755385](https://doi.org/10.5281/zenodo.24755385)
+(always the newest version, with links to each version); release 1.0.0 is
+[doi:10.5281/zenodo.24755386](https://doi.org/10.5281/zenodo.24755386). GitHub shows the citation
+under "Cite this repository", from `CITATION.cff`.
 
 - A.P. Colijn, *Accelerated Monte Carlo simulation of gamma and neutron backgrounds in liquid
   xenon detectors with Geant4* (in preparation).

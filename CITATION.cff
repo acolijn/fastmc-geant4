@@ -8,6 +8,14 @@ authors:
     affiliation: "Nikhef and the University of Amsterdam"
     orcid: "https://orcid.org/0000-0002-3118-5197"
 version: 1.0.0
+doi: "10.5281/zenodo.24755386"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24755385"
+    description: "All versions on Zenodo (concept DOI)"
+  - type: doi
+    value: "10.5281/zenodo.24755386"
+    description: "Version 1.0.0 on Zenodo"
 date-released: "2026-12-02"
 license: BSD-3-Clause
 repository-code: "https://github.com/acolijn/fastmc-geant4"

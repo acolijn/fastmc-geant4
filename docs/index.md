@@ -55,6 +55,12 @@ Monte Carlo needs thousands to millions of primaries per event.
 - [Validation](validation.md): the accelerated simulation against standard Geant4
 - [Example geometries](geometries.md)
 
+## Citing
+
+Cite the release you used and the papers on the method. All releases are archived on Zenodo:
+[doi:10.5281/zenodo.24755385](https://doi.org/10.5281/zenodo.24755385); release 1.0.0 is
+[doi:10.5281/zenodo.24755386](https://doi.org/10.5281/zenodo.24755386).
+
 ## License
 
 fastmc is distributed under the BSD 3-Clause License (file `LICENSE` in the repository).
