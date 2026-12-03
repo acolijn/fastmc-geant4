@@ -101,6 +101,27 @@ weighted event and one per site, with the weight factors p1 to p4 stored
 separately. Primaries whose ray misses the FV give no event; the rate per
 primary is the sum of the weights divided by the number of primaries.
 
+## Russian roulette
+
+Option, off by default (`/fastmc/roulette/use true`). Most events from start points far
+from the fiducial volume carry a negligible weight: in a XENONnT-size detector with a
+2.6 MeV source about 80 % of the events have a weight below 1e-12 and together they carry
+about 1e-8 of the rate. Since p2, p3 and p4 are probabilities, walker weight × p1 is an
+upper bound of the weight of every event of a start point. With the option on, the first
+ray of a start point is traced once and shared by all numbers of interactions; if the bound
+is below the threshold (`/fastmc/roulette/threshold`, default 1e-12), the kernel runs with
+probability q (`/fastmc/roulette/survival`, default 0.1) and its events get the factor
+1/q, stored as `p_roulette`. The estimate stays unbiased; works for any geometry (p1 is
+taken along the actual ray).
+
+With the option off nothing changes: the output is identical, event by event, to that of
+the code without the option. Measured on a laptop (XENONnT-size inner vessel source,
+2.615 MeV, nscatter 1 to 4, follow-out all): 0.263 ms per primary without, 0.251 ms with
+the shared ray only, 0.225 ms with the roulette at 1e-12. Most of the remaining time goes
+to the Geant4 walker, the first ray and the follow-out of the events that are kept.
+
+Test: `step10_roulette`.
+
 ## Validation against the Python code
 
 The tests `step3_kernel_python` and `step4_window` compare the kernel with the

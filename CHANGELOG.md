@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Russian roulette on kernel calls (option, off by default): `/fastmc/roulette/use`,
+  `/fastmc/roulette/threshold`, `/fastmc/roulette/survival`; weight factor `p_roulette` and
+  run counter `roulette_skipped` in the output; settings in the web form. Test `step10_roulette`.
+
 ## 1.0.0 (2026-12-02)
 
 First public release, the version of the paper *Accelerated Monte Carlo simulation of gamma and

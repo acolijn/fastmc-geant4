@@ -48,6 +48,9 @@ DEFAULTS = dict(
     companion_window_ms=1.0,       # time window for companions and followed particles
     veto_threshold_keV=0.0,        # energy outside the FV (per volume) that vetoes an event
     veto_thresholds_keV=None,      # {logical volume name: threshold in keV}
+    roulette=False,           # Russian roulette on kernel calls with a small largest weight
+    roulette_threshold=1e-12, # largest possible event weight below which the roulette is played
+    roulette_survival=0.1,    # probability q that such a start point is kept (weight 1/q)
     window_keV=None,          # (Emin, Emax) or None
     nscatter=(1,),
     rayleigh=True,            # False: Rayleigh scattering switched off in Geant4 (plain Geant4, and
@@ -89,6 +92,10 @@ def macro(out, **settings):
                   f"/fastmc/passiveScatters {'true' if s['passive_scatters'] else 'false'}",
                   f"/fastmc/passiveSecondaries {'true' if s['passive_secondaries'] else 'false'}",
                   "/fastmc/nscatter " + " ".join(str(k) for k in s["nscatter"])]
+        if s["roulette"]:
+            lines += ["/fastmc/roulette/use true",
+                      f"/fastmc/roulette/threshold {s['roulette_threshold']:g}",
+                      f"/fastmc/roulette/survival {s['roulette_survival']:g}"]
     else:
         lines += ["/fastmc/analog/enable true",
                   "/fastmc/analog/mode " + {"analog-gamma": "gamma", "analog-neutron": "neutron"}.get(

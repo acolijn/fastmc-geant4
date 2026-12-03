@@ -76,6 +76,9 @@ low-energy electromagnetic physics (Livermore or `option4`).
 | `/fastmc/gamma/trackElectrons <bool>` | false | electrons above the threshold, and positrons, followed by Geant4 |
 | `/fastmc/gamma/electronThreshold E unit` | 200 keV | |
 | `/fastmc/windowMargin E unit` | 0 | extra sampling range above Emax with electron tracking |
+| `/fastmc/roulette/use <bool>` | false | Russian roulette on kernel calls that can only give small weights ([kernel](kernel.md#russian-roulette)) |
+| `/fastmc/roulette/threshold w` | 1e-12 | largest possible event weight (walker weight × p1) below which the roulette is played |
+| `/fastmc/roulette/survival q` | 0.1 | probability to keep such a call; its events get the factor 1/q |
 | `/fastmc/gamma/xsec geant4\|xcom` | geant4 | source of the attenuation coefficients |
 | `/fastmc/gamma/comptonGrid accurate\|python` | accurate | angular grid of the Compton distribution |
 | `/fastmc/gamma/scatteringFunction <bool>` | true | false: free Klein-Nishina (comparison only) |

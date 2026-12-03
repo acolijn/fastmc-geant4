@@ -34,6 +34,7 @@ Energies in keV, lengths in mm.
 | `nscatter` | number of forced interactions (kernel) or number of sites (plain Geant4 mode) |
 | `weight` | weight of the event |
 | `p1`, `p2`, `p3`, `p4` | the weight factors ([kernel](kernel.md)) |
+| `p_roulette` | 1/q if the start point survived the Russian roulette, else 1 (option `/fastmc/roulette/use`); part of `weight` |
 | `particle` | primary particle |
 | `e0` | energy of the primary |
 | `x0`, `y0`, `z0` | start point of the primary |
@@ -42,7 +43,9 @@ Energies in keV, lengths in mm.
 | `nrayleigh` | number of Rayleigh scatters on the photon path of the kernel (option `/fastmc/gamma/rayleigh`) |
 
 Run information also holds `incomplete_rays`: kernel calls that gave no event
-because a ray did not reach the world boundary (geometry problem; should be 0).
+because a ray did not reach the world boundary (geometry problem; should be 0),
+and `roulette_skipped`: kernel calls skipped by the Russian roulette (counted in
+`kernel_calls`).
 Sites have the column `edep_nr`: the part of `edep` that is a nuclear recoil
 ([Neutrons](neutrons.md)).
 | `nsites` | number of deposits in the FV |
