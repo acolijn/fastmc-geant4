@@ -62,6 +62,10 @@ struct FmcEvent
   double p2 = 1.;  ///< interactions inside the fiducial volume
   double p3 = 1.;  ///< deposits inside the recoil window
   double p4 = 1.;  ///< escape without a deposit in an active volume
+  /// Companions: 1/m when m particles of the event that start kernel events of
+  /// their own (this one included) have sites in the fiducial volume; each of
+  /// their m kernel events holds the same configuration, so each counts 1/m.
+  double pm = 1.;
   double pRoulette = 1.;  ///< 1/q if the start point survived the Russian roulette, else 1
   int nRayleigh = 0;  ///< Rayleigh scatters on the path of the photon (option)
   std::vector<FmcSite> sites;
@@ -78,7 +82,7 @@ struct FmcEvent
   void Clear()
   {
     weight = 0.;
-    p1 = p2 = p3 = p4 = pRoulette = 1.;
+    p1 = p2 = p3 = p4 = pm = pRoulette = 1.;
     nRayleigh = 0;
     sites.clear();
     hasExit = false;

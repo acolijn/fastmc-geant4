@@ -165,7 +165,7 @@ def _rows(path):
         "event": merged.primary.values, "nscatter": merged.nscatter.values,
         "site": merged.site.values, "weight": merged.weight.values,
         "p1": merged.p1.values, "p2": merged.p2.values, "p3": merged.p3.values,
-        "p4": merged.p4.values,
+        "p4": merged.p4.values, "pm": merged.pm.values if "pm" in merged.columns else 1.0,
         "p_roulette": merged.p_roulette.values if "p_roulette" in merged.columns else 1.0,
         "e0_keV": merged.e0.values, "x0_mm": merged.x0.values,
         "y0_mm": merged.y0.values, "z0_mm": merged.z0.values, "x_mm": merged.x.values,
@@ -188,7 +188,7 @@ def load(paths, columns=None):
         path = Path(path)
         rows, meta = _rows(path)
         # Files written before these columns existed.
-        for column, default in (("npassive", 0), ("tracked", 0), ("edep_kernel_keV", np.nan),
+        for column, default in (("npassive", 0), ("tracked", 0), ("edep_kernel_keV", np.nan), ("pm", 1.0),
                                 ("nrayleigh", 0), ("edep_nr_keV", 0.0), ("particle", "gamma"),
                                 ("p_roulette", 1.0)):
             if column not in rows.columns:
@@ -202,7 +202,7 @@ def load(paths, columns=None):
         group = rows.groupby("index", sort=False)
         events = group.agg(nscatter=("nscatter", "first"), event=("event", "first"),
                            weight=("weight", "first"), p1=("p1", "first"), p2=("p2", "first"),
-                           p3=("p3", "first"), p4=("p4", "first"),
+                           p3=("p3", "first"), p4=("p4", "first"), pm=("pm", "first"),
                            p_roulette=("p_roulette", "first"), edep=("edep_keV", "sum"),
                            nsites=("site", "size"), r2=("r2", "first"), z=("z", "first"),
                            r2_last=("r2", "last"), z_last=("z", "last"),

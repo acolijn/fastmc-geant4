@@ -44,8 +44,10 @@ the **other** particles that fall within the time window of it:
 - a deposit in an active volume outside the FV vetoes the event;
 - a deposit inside the FV is added to the event as a site (coincidence).
 
-The weight of the kernel event is not changed. The veto is 0 or 1 from the
-real fate of the companions.
+The veto is 0 or 1 from the real fate of the companions. The weight of the
+kernel event is not changed, except in one case: when other particles that
+start kernel events of their own leave sites in the FV, the event gets the
+factor `pm` (below).
 
 ### Why this is unbiased
 
@@ -56,6 +58,17 @@ weight; the Geant4 fate of B is a fair sample of the second. A decay with two
 gammas enters twice: events where the first gamma makes the sites, vetoed by
 the fate of the second, and the other way round. These are different events;
 they add.
+
+**Sites of two particles in the FV (factor `pm`).** If both gammas of a decay
+leave sites in the FV, the same configuration of sites is held twice: by the
+kernel event of A, with the real sites of B added, and by the kernel event of
+B, with the real sites of A added. Each has the expectation P(A sites) ×
+P(B sites), so together they would count the decay twice. Each of them
+therefore gets the factor `pm` = 1/m, where m is the number of particles with
+kernel events of their own (this one included) that leave sites in the FV.
+Sites of particles without kernel events (the beta of the decay, an electron
+from a passive material) do not count in m: no other kernel event holds them.
+`pm` is stored per event, as the other weight factors.
 
 ### No deposit is counted twice
 

@@ -99,6 +99,19 @@ def main():
            f"veto threshold 100 keV for followed particles: {low['rate']:.3e} -> {high['rate']:.3e} "
            f"(1 site)")
 
+    # A decay whose two gamma rays both leave sites in the fiducial volume is held by the kernel
+    # events of both; each counts 1/2 (factor pm). A photon made by the gamma in a passive material
+    # (fluorescence, annihilation) is a particle with kernel events of its own as well.
+    events = runs["on"].events
+    shared = events[events.pm < 1.0]
+    product = events.p1 * events.p2 * events.p3 * events.p4 * events.pm
+    report(len(shared) > 0 and set(np.round(1.0 / shared.pm).astype(int)) <= {2, 3, 4},
+           f"Co-60: {len(shared)} of {len(events)} kernel events hold sites of another particle with kernel "
+           f"events in the fiducial volume and have pm = 1/m (values {sorted(set(np.round(1.0 / shared.pm).astype(int)))}; "
+           f"share of the rate {shared.weight.sum() / events.weight.sum():.4f})")
+    report(np.allclose(events.weight[events.npassive == 0], product[events.npassive == 0], rtol=1e-6),
+           "weight = p1 p2 p3 p4 pm for events started at the emission point")
+
     on, off = fmc.score(runs["single_on"]), fmc.score(runs["single_off"])
     ratio = on["rate"] / off["rate"]
     report(0.85 < ratio <= 1.0 + 1e-9,
