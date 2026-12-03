@@ -141,6 +141,9 @@ class FmcOutput
     void Count(bool eventMade, long incompleteRays = 0);
     /// A kernel call skipped by the Russian roulette (counted as a call without event).
     void CountRouletteSkip();
+    /// Path statistics of the gamma kernel and the time spent in kernel calls;
+    /// printed at the end of the run.
+    void AddTraceStats(const FmcTraceStats& stats, double kernelSeconds);
     void Close();
 
   private:
@@ -173,6 +176,8 @@ class FmcOutput
     std::unique_ptr<FmcVWriter> fWriter;
     G4String fName;
     FmcRunInfo fInfo;
+    FmcTraceStats fTraceStats;
+    double fKernelSeconds = 0.;
     long fEventIndex = 0;
     std::chrono::steady_clock::time_point fStart;
 };

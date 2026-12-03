@@ -4,6 +4,8 @@
 #include "fastmc/FmcNeutronPhysics.hh"
 #include "fastmc/FmcRayTracer.hh"
 
+#include <chrono>
+
 #include "G4AtomicShells.hh"
 #include "G4DynamicParticle.hh"
 #include "G4Element.hh"
@@ -38,8 +40,23 @@ FmcKernel::FmcKernel(FmcRayTracer& tracer, const FmcGammaPhysics& physics)
 FmcKernel::~FmcKernel() = default;
 
 void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& direction,
-                          double energy)
+                          double energy, int phase)
 {
+  // Path statistics of this call (step 0 of the Rayleigh speed-up).
+  struct Clock
+  {
+    FmcTraceStats& stats;
+    int phase;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~Clock()
+    {
+      stats.seconds[phase] +=
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    }
+  } clock{fStats, phase};
+  ++fStats.paths[phase];
+  ++fStats.traces[phase];
+
   fTracer.Trace(position, direction, fRay);
   if (!fRayleigh || !fRay.complete) return;
 
@@ -75,6 +92,8 @@ void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& di
     if (fRay.legs.empty()) fRay.legs.push_back({0., fRay.origin, fRay.direction});
     fRay.legs.push_back({at, point, scattered});
 
+    ++fStats.kinks[phase];
+    ++fStats.traces[phase];
     fTracer.Trace(point, scattered, fNext);
     first = fRay.segments.size();
     for (auto segment : fNext.segments) {
@@ -215,7 +234,7 @@ double FmcKernel::PrepareFirstRay(bool neutron, double energy, const G4ThreeVect
   if (neutron)
     fTracer.Trace(position, direction, fRay);
   else
-    TracePath(position, direction, energy);
+    TracePath(position, direction, energy, 0);
   fFirst = fRay;
   fUseFirst = true;
   if (!fRay.complete || fRay.fiducial.empty()) return 1.;
@@ -242,7 +261,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
   if (fUseFirst)
     fRay = fFirst;
   else
-    TracePath(position, currentDirection, energy);
+    TracePath(position, currentDirection, energy, 0);
   if (!fRay.complete) {
     // The navigator did not reach the world boundary: the attenuation along
     // the ray is not known. No event.
@@ -378,7 +397,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     energy -= site.deposit;
     if (energy <= 0.) break;  // all energy transferred: no photon left
     currentDirection = scattered;
-    TracePath(site.position, currentDirection, energy);
+    TracePath(site.position, currentDirection, energy, last ? 2 : 1);
     if (!fRay.complete) {
       ++fIncompleteRays;
       return false;

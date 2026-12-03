@@ -29,6 +29,7 @@
 #include "G4VProcess.hh"
 
 #include <cfloat>
+#include <chrono>
 #include <climits>
 
 namespace
@@ -380,6 +381,19 @@ void FmcProcess::RunKernel(const G4Track& track, const FmcTrackInfo* info)
   fKernel->SetWindow(config.windowMin, config.trackElectrons
                                          ? config.windowMax + config.windowMargin
                                          : config.windowMax);
+
+  // Time in the kernel and path statistics (step 0 of the Rayleigh speed-up).
+  struct Clock
+  {
+    FmcKernel& kernel;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~Clock()
+    {
+      FmcOutput::Instance().AddTraceStats(
+        kernel.TakeTraceStats(),
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+    }
+  } clock{*fKernel};
 
   // Russian roulette (option): the first ray is traced once and shared by the
   // runs below. If no event of this start point can weigh more than the
