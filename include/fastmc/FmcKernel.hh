@@ -162,6 +162,12 @@ class FmcKernel
     /// method of the paper). Needs a physics list with Rayleigh scattering.
     void SetRayleigh(bool use) { fRayleigh = use; }
 
+    /// Rayleigh option: no more scatters are drawn on a path once the optical
+    /// depth of the other processes in active volumes passes the cut (the path
+    /// goes on straight). Changes the result by at most exp(-cut) per call.
+    /// 0 = no cut.
+    void SetRayleighCut(double cut) { fRayleighCut = cut; }
+
     /// Number of calls that gave no event because a ray did not reach the
     /// world boundary (navigator stuck: overlap or tangent surface). Reset on reading.
     long TakeIncompleteRays()
@@ -264,6 +270,7 @@ class FmcKernel
     double fEMin = 0.;
     double fEMax = DBL_MAX;
     bool fRayleigh = false;
+    double fRayleighCut = 0.;
     bool fFollowOut = false;
     FmcNeutronPhysics* fNeutron = nullptr;
     bool fNeutronSecondaries = true;

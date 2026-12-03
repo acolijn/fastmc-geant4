@@ -28,6 +28,35 @@ This is exact: Rayleigh scattering and the other processes are independent,
 so one can be sampled as it happens and the other forced. No symmetry is
 assumed; it works in every material and with every other option.
 
+### Cut on the optical depth
+
+```
+/fastmc/gamma/rayleighCut 50     # default 50; 0 = no cut
+```
+
+A photon degraded by Compton scattering has a short Rayleigh length in xenon (about 2 cm at
+100 keV) but an even shorter absorption length (below 1 mm). Without a cut its drawn path
+is a random walk of hundreds of Rayleigh scatters to the world boundary, each one a new
+navigator trace, far beyond the point where the photon would have been absorbed: in the
+XENONnT-size geometry at 2.615 MeV (settings of the paper's run X2) about 2500 scatters per
+primary, 90 % of the run time.
+
+With the cut, no more scatters are drawn once the optical depth of the other processes
+(Compton, photoelectric absorption, pair production) in active volumes, counted from the
+start of the path, passes the cut; the path goes on straight. Every use of the path beyond
+that point carries a factor exp(−τ) ≤ exp(−cut): the survival in p1 and p2, and the escape
+probability p4, which counts active volumes only. The result of a kernel call therefore
+changes by at most exp(−50) ≈ 2·10⁻²², far below any statistical error.
+
+The first ray of a start point is drawn once and shared by all numbers of interactions.
+
+Measured on a laptop with the settings of X2 (ms per primary): 1.90 before, 1.19 with the
+shared first ray, 0.249 with the cut at 50; with kernel Rayleigh off 0.21. The kernel
+counts its paths, navigator traces and Rayleigh scatters per phase (first ray, after a site,
+after the last site) and prints them at the end of the run. Test: `step10r_rayleigh_cut`
+(a cut that is never reached gives the same events as no cut; the default cut gives the
+same rates with about 8 times fewer scatters).
+
 From Geant4, of the physics list in use:
 
 | Quantity | Call |
@@ -40,9 +69,9 @@ The physics list must have Rayleigh scattering (process `Rayl`); every
 electromagnetic constructor of Geant4 has it, also `G4EmStandardPhysics`.
 
 Output: column `nrayleigh` per event, the number of Rayleigh scatters on the
-path. On the last part of the path (after the last interaction) all scatters
-up to the world boundary are counted, also far behind the point where the
-photon would have interacted; use the weighted mean.
+path. On the last part of the path (after the last interaction) the scatters
+are counted up to the cut, also behind the point where the photon would have
+interacted; use the weighted mean.
 
 ## Walker in passive materials
 

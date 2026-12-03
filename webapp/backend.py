@@ -36,7 +36,7 @@ DEFAULT_CONFIG = dict(
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
     track_electrons=False, electron_threshold_keV=200.0, window_margin_keV=0.0,
-    kernel_rayleigh=False, rayleigh=True, hp_doppler=True,
+    kernel_rayleigh=False, kernel_rayleigh_cut=50.0, rayleigh=True, hp_doppler=True,
     roulette=False, roulette_threshold=1e-12, roulette_survival=0.1,
     neutron_min_energy_keV=10.0, neutron_secondaries=True, neutron_force_elastic=False,
     follow_out="neutron", companions="auto", companion_window_ms=1.0, veto_threshold_keV=0.0,
@@ -144,6 +144,7 @@ def settings_of(config):
         cluster_sites=bool(get("cluster_sites")),
         electron_threshold_keV=float(get("electron_threshold_keV")),
         window_margin_keV=float(get("window_margin_keV")),
+        kernel_rayleigh_cut=float(get("kernel_rayleigh_cut")),
         roulette=bool(get("roulette")), roulette_threshold=float(get("roulette_threshold")),
         roulette_survival=float(get("roulette_survival")))
     if not bool(get("hp_doppler")):
@@ -238,6 +239,8 @@ def validate(config):
                          f"(radius {lxe_radius:g} cm, height {lxe_height:g} cm)")
     if result["electron_threshold_keV"] <= 0 or result["window_margin_keV"] < 0:
         raise ValueError("electron threshold must be above 0 and the window margin cannot be negative")
+    if result["kernel_rayleigh_cut"] < 0:
+        raise ValueError("the Rayleigh cut cannot be negative (0 = no cut)")
     if result["roulette_threshold"] < 0 or not 0 < result["roulette_survival"] <= 1:
         raise ValueError("roulette: the threshold cannot be negative and q must be above 0 and at most 1")
     if result["window"] and not 0 <= result["window_min"] < result["window_max"]:

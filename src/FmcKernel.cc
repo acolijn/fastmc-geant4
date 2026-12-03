@@ -62,6 +62,21 @@ void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& di
 
   // Rayleigh scattering is independent of the other processes: its place is
   // drawn from its own attenuation coefficient, as in an analog simulation.
+  //
+  // Cut (fRayleighCut > 0): no more scatters are drawn once the optical depth
+  // of the other processes in active volumes, from the start of the path,
+  // passes the cut; the path goes on straight from there. Every use of the
+  // path beyond that point carries a factor exp(-tau) <= exp(-cut): the
+  // survival in p1 and p2, and the escape probability p4 (which counts active
+  // volumes only). So the result changes by at most exp(-cut) per kernel call.
+  // A degraded photon in xenon would otherwise make hundreds of scatters, far
+  // beyond the point where it would have been absorbed.
+  auto activeDepth = [this, energy](const FmcSegment& segment, double length) {
+    return segment.volumeClass == FmcVolumeClass::Active
+             ? fPhysics.Attenuation(segment.material, energy).Total() * length
+             : 0.;
+  };
+  double depth = 0.;  // optical depth of the other processes in active volumes so far
   std::size_t first = 0;  // first segment of the leg that is being followed
   for (int kink = 0; kink < kMaxKinks; ++kink) {
     double target = -std::log(1. - G4UniformRand());  // optical depth to the scatter
@@ -74,11 +89,15 @@ void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& di
       if (mu > 0. && tau >= target) {
         at = segment.begin + target / mu;
         index = i;
+        depth += activeDepth(segment, at - segment.begin);
         break;
       }
       target -= tau;
+      depth += activeDepth(segment, segment.Length());
+      if (fRayleighCut > 0. && depth >= fRayleighCut) return;
     }
     if (at < 0.) return;  // the photon leaves the world first
+    if (fRayleighCut > 0. && depth >= fRayleighCut) return;
 
     const G4ThreeVector point = fRay.PointAt(at);
     const G4ThreeVector scattered =

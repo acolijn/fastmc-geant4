@@ -85,6 +85,7 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithABool> fScatteringFunctionCmd;
     std::unique_ptr<G4UIcmdWithABool> fDopplerCmd;
     std::unique_ptr<G4UIcmdWithABool> fRayleighCmd;
+    std::unique_ptr<G4UIcmdWithADouble> fRayleighCutCmd;
     std::unique_ptr<G4UIcmdWithABool> fNeutronSecondariesCmd;
     std::unique_ptr<G4UIcmdWithAString> fCompanionsCmd;
     std::unique_ptr<G4UIcmdWithABool> fClusterSitesCmd;

@@ -36,6 +36,7 @@ std::map<std::string, std::string> Settings()
   s["/fastmc/gamma/scatteringFunction"] = config.scatteringFunction ? "true" : "false";
   s["/fastmc/gamma/doppler"] = config.doppler ? "true" : "false";
   s["/fastmc/gamma/rayleigh"] = config.rayleigh ? "true" : "false";
+  s["/fastmc/gamma/rayleighCut"] = Number(config.rayleighCut);
   s["/fastmc/neutron/minEnergy"] = Number(config.neutronMinEnergy / keV) + " keV";
   s["/fastmc/neutron/secondaries"] = config.neutronSecondaries ? "true" : "false";
   s["/fastmc/neutron/forceElastic"] = config.neutronForceElastic ? "true" : "false";
