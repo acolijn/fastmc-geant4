@@ -24,6 +24,7 @@
 #include "G4SystemOfUnits.hh"
 #include "G4Threading.hh"
 #include "G4Track.hh"
+#include "Randomize.hh"
 #include "G4TransportationManager.hh"
 #include "G4VProcess.hh"
 
@@ -379,6 +380,23 @@ void FmcProcess::RunKernel(const G4Track& track, const FmcTrackInfo* info)
   fKernel->SetWindow(config.windowMin, config.trackElectrons
                                          ? config.windowMax + config.windowMargin
                                          : config.windowMax);
+
+  // Russian roulette (option): the first ray is traced once and shared by the
+  // runs below. If no event of this start point can weigh more than the
+  // threshold, the kernel runs with probability q and its events carry 1/q.
+  fKernel->ResetStartPoint();
+  if (config.roulette) {
+    const double bound =
+      track.GetWeight()
+      * fKernel->PrepareFirstRay(neutron, energy, position, track.GetMomentumDirection());
+    if (bound < config.rouletteThreshold) {
+      if (G4UniformRand() >= config.rouletteSurvival) {
+        for (std::size_t i = 0; i < config.nScatter.size(); ++i) output.CountRouletteSkip();
+        return;
+      }
+      fKernel->SetRouletteFactor(1. / config.rouletteSurvival);
+    }
+  }
 
   // One weighted event per requested number of interactions. The classes are
   // independent estimates that add up.
