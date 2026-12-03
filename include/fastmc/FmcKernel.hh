@@ -66,6 +66,7 @@ struct FmcEvent
   /// their own (this one included) have sites in the fiducial volume; each of
   /// their m kernel events holds the same configuration, so each counts 1/m.
   double pm = 1.;
+  double pRoulette = 1.;  ///< 1/q if the start point survived the Russian roulette, else 1
   int nRayleigh = 0;  ///< Rayleigh scatters on the path of the photon (option)
   std::vector<FmcSite> sites;
 
@@ -81,7 +82,7 @@ struct FmcEvent
   void Clear()
   {
     weight = 0.;
-    p1 = p2 = p3 = p4 = pm = 1.;
+    p1 = p2 = p3 = p4 = pm = pRoulette = 1.;
     nRayleigh = 0;
     sites.clear();
     hasExit = false;
@@ -188,6 +189,29 @@ class FmcKernel
     bool RunGamma(double energy, const G4ThreeVector& position, const G4ThreeVector& direction,
                   double walkerWeight, int nScatter, FmcEvent& event);
 
+    /// Russian roulette on kernel calls (option). Traces the first ray of a
+    /// start point once; the following RunGamma or RunNeutron calls of the
+    /// same start point use it instead of tracing their own. Returns p1 along
+    /// it. Since p2, p3 and p4 are probabilities, walker weight x p1 is an
+    /// upper bound of the weight of every event from this start point.
+    /// Returns 1 if the ray is incomplete or misses the fiducial volume: the
+    /// runs then give no event anyway and no decision is needed. For neutrons
+    /// SetNeutronPhysics must have been called.
+    double PrepareFirstRay(bool neutron, double energy, const G4ThreeVector& position,
+                           const G4ThreeVector& direction);
+
+    /// The events of this start point get the weight factor pRoulette = factor
+    /// (1/q after surviving the roulette).
+    void SetRouletteFactor(double factor) { fRouletteFactor = factor; }
+
+    /// Forgets the shared first ray and the roulette factor: called before
+    /// every new start point.
+    void ResetStartPoint()
+    {
+      fUseFirst = false;
+      fRouletteFactor = 1.;
+    }
+
   private:
     struct Piece
     {
@@ -226,6 +250,9 @@ class FmcKernel
     long fIncompleteRays = 0;
     FmcRay fRay;
     FmcRay fNext;
+    FmcRay fFirst;  ///< first ray of the start point (roulette)
+    bool fUseFirst = false;
+    double fRouletteFactor = 1.;
     std::vector<Piece> fPieces;
     G4VEmModel* fRayleighModel = nullptr;  ///< of this thread; not owned
     std::map<const G4Material*, const G4MaterialCutsCouple*> fCouples;

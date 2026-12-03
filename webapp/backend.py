@@ -37,6 +37,7 @@ DEFAULT_CONFIG = dict(
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
     track_electrons=False, electron_threshold_keV=200.0, window_margin_keV=0.0,
     kernel_rayleigh=False, rayleigh=True, hp_doppler=True,
+    roulette=False, roulette_threshold=1e-12, roulette_survival=0.1,
     neutron_min_energy_keV=10.0, neutron_secondaries=True, neutron_force_elastic=False,
     follow_out="neutron", companions="auto", companion_window_ms=1.0, veto_threshold_keV=0.0,
     veto_thresholds="", cluster_sites=False, n=200000, threads=1, seed=1)
@@ -142,7 +143,9 @@ def settings_of(config):
         veto_thresholds_keV=veto_thresholds(get("veto_thresholds")) or None,
         cluster_sites=bool(get("cluster_sites")),
         electron_threshold_keV=float(get("electron_threshold_keV")),
-        window_margin_keV=float(get("window_margin_keV")))
+        window_margin_keV=float(get("window_margin_keV")),
+        roulette=bool(get("roulette")), roulette_threshold=float(get("roulette_threshold")),
+        roulette_survival=float(get("roulette_survival")))
     if not bool(get("hp_doppler")):
         # Neutron cross-sections of Geant4 (ParticleHP) at 0 K: no on-the-fly thermal averaging.
         settings["extra"] = ("/process/had/particle_hp/neglect_Doppler_broadening true",)
@@ -235,6 +238,8 @@ def validate(config):
                          f"(radius {lxe_radius:g} cm, height {lxe_height:g} cm)")
     if result["electron_threshold_keV"] <= 0 or result["window_margin_keV"] < 0:
         raise ValueError("electron threshold must be above 0 and the window margin cannot be negative")
+    if result["roulette_threshold"] < 0 or not 0 < result["roulette_survival"] <= 1:
+        raise ValueError("roulette: the threshold cannot be negative and q must be above 0 and at most 1")
     if result["window"] and not 0 <= result["window_min"] < result["window_max"]:
         raise ValueError("recoil window: E min must be below E max")
     if result["mode"] == "kernel" and not result["nscatter"]:

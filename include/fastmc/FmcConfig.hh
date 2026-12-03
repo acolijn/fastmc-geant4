@@ -133,6 +133,15 @@ class FmcConfig
     /// start the kernel.
     bool passiveSecondaries = true;
 
+    /// Russian roulette on kernel calls (option, default off). The first ray
+    /// of a start point gives the upper bound walker weight x p1 of the
+    /// weight of its events. Below rouletteThreshold the kernel runs with
+    /// probability rouletteSurvival (q) and its events get the factor 1/q
+    /// (pRoulette); otherwise no events are made from that start point.
+    bool roulette = false;
+    double rouletteThreshold = 1e-12;
+    double rouletteSurvival = 0.1;
+
   private:
     FmcConfig() = default;
     FmcConfig(const FmcConfig&) = delete;

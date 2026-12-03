@@ -46,7 +46,7 @@ class CsvWriter : public FmcVWriter
     {
       fFile.precision(9);
       fFile << "event,nscatter,site,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,"
-               "edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh,edep_nr_keV,pm\n";
+               "edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh,edep_nr_keV,pm,p_roulette\n";
     }
 
     void Write(long eventIndex, const FmcRecord& record) override
@@ -63,7 +63,7 @@ class CsvWriter : public FmcVWriter
               << site.position.z() / mm << "," << site.deposit / keV << ","
               << ProcessName(record, site) << "," << nPassive << "," << (record.tracked ? 1 : 0)
               << "," << record.depositKernel / keV << "," << eventIndex << "," << event.nRayleigh
-              << "," << site.depositNR / keV << "," << event.pm << "\n";
+              << "," << site.depositNR / keV << "," << event.pm << "," << event.pRoulette << "\n";
       }
     }
 
@@ -75,6 +75,7 @@ class CsvWriter : public FmcVWriter
       meta << "{\n \"mode\": \"" << info.mode << "\",\n \"primaries\": " << info.primaries
            << ",\n \"kernel_calls\": " << info.kernelCalls << ",\n \"weighted_events\": "
            << info.weightedEvents << ",\n \"incomplete_rays\": " << info.incompleteRays
+           << ",\n \"roulette_skipped\": " << info.rouletteSkipped
            << ",\n \"wall_seconds\": " << info.wallSeconds
            << ",\n \"settings\": {";
       bool first = true;
@@ -147,7 +148,7 @@ class Hdf5Writer : public FmcVWriter
       }
       fEvents.Create(fFile, "events",
                      {{"event", true}, {"primary", true}, {"nscatter", true}, {"weight", false},
-                      {"p1", false}, {"p2", false}, {"p3", false}, {"p4", false},
+                      {"p1", false}, {"p2", false}, {"p3", false}, {"p4", false}, {"p_roulette", false},
                       {"particle", true}, {"e0", false}, {"x0", false}, {"y0", false},
                       {"z0", false}, {"volume0", true}, {"material0", true}, {"npassive", true},
                       {"nsites", true}, {"tracked", true}, {"edep_kernel", false},
@@ -166,7 +167,7 @@ class Hdf5Writer : public FmcVWriter
       const auto& event = *record.event;
       const long nPassive = record.path != nullptr ? static_cast<long>(record.path->size()) : 0;
       fEvents.Row({double(eventIndex), double(record.primary), double(record.nScatter),
-                   event.weight, event.p1, event.p2, event.p3, event.p4,
+                   event.weight, event.p1, event.p2, event.p3, event.p4, event.pRoulette,
                    double(fParticles.Index(record.particle)), record.energy / keV,
                    record.origin.x() / mm, record.origin.y() / mm, record.origin.z() / mm,
                    double(fVolumes.Index(record.volume0)),
@@ -212,6 +213,7 @@ class Hdf5Writer : public FmcVWriter
       NumberAttribute(fFile, "kernel_calls", static_cast<double>(info.kernelCalls));
       NumberAttribute(fFile, "weighted_events", static_cast<double>(info.weightedEvents));
       NumberAttribute(fFile, "incomplete_rays", static_cast<double>(info.incompleteRays));
+      NumberAttribute(fFile, "roulette_skipped", static_cast<double>(info.rouletteSkipped));
       NumberAttribute(fFile, "wall_seconds", info.wallSeconds);
       const hid_t group = H5Gcreate2(fFile, "settings", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
       for (const auto& [command, value] : info.settings) {
@@ -415,6 +417,7 @@ class RootWriter : public FmcVWriter
       fEvents->Branch("p3", &fP[2]);
       fEvents->Branch("p4", &fP[3]);
       fEvents->Branch("pm", &fPm);
+      fEvents->Branch("p_roulette", &fP[4]);
       fEvents->Branch("particle", &fParticle);
       fEvents->Branch("e0", &fE0);
       fEvents->Branch("x0", &fX);
@@ -462,6 +465,7 @@ class RootWriter : public FmcVWriter
       fP[2] = event.p3;
       fP[3] = event.p4;
       fPm = event.pm;
+      fP[4] = event.pRoulette;
       fParticle = record.particle;
       fE0 = record.energy / keV;
       fX = record.origin.x() / mm;
@@ -513,6 +517,7 @@ class RootWriter : public FmcVWriter
       TParameter<double>("kernel_calls", static_cast<double>(info.kernelCalls)).Write();
       TParameter<double>("weighted_events", static_cast<double>(info.weightedEvents)).Write();
       TParameter<double>("incomplete_rays", static_cast<double>(info.incompleteRays)).Write();
+      TParameter<double>("roulette_skipped", static_cast<double>(info.rouletteSkipped)).Write();
       TParameter<double>("wall_seconds", info.wallSeconds).Write();
       auto* directory = fFile->mkdir("settings");
       directory->cd();
@@ -567,7 +572,7 @@ class RootWriter : public FmcVWriter
     int fPrimary = 0, fNScatter = 0, fNPassive = 0, fNSites = 0, fIndex = 0, fTracked = 0;
     int fNRayleigh = 0;
     double fENR = 0.;
-    double fWeight = 0., fPm = 1., fP[4] = {0., 0., 0., 0.}, fE0 = 0., fEOut = 0., fX = 0., fY = 0., fZ = 0.;
+    double fWeight = 0., fPm = 1., fP[5] = {0., 0., 0., 0., 0.}, fE0 = 0., fEOut = 0., fX = 0., fY = 0., fZ = 0.;
     std::string fParticle, fVolume, fMaterial, fProcess;
 };
 #endif

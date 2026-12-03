@@ -209,14 +209,40 @@ double FmcKernel::ForceInteraction(const std::function<double(const G4Material*)
   return total;
 }
 
+double FmcKernel::PrepareFirstRay(bool neutron, double energy, const G4ThreeVector& position,
+                                  const G4ThreeVector& direction)
+{
+  if (neutron)
+    fTracer.Trace(position, direction, fRay);
+  else
+    TracePath(position, direction, energy);
+  fFirst = fRay;
+  fUseFirst = true;
+  if (!fRay.complete || fRay.fiducial.empty()) return 1.;
+
+  const double to = fRay.fiducial.front().begin;
+  const double tau =
+    neutron ? fRay.OpticalDepth([this, energy](const G4Material* m) { return fNeutron->Total(m, energy); },
+                                0., to)
+            : fRay.OpticalDepth(
+                [this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); },
+                0., to);
+  return std::exp(-tau);
+}
+
 bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
                          const G4ThreeVector& direction, double walkerWeight, int nScatter,
                          FmcEvent& event)
 {
   event.Clear();
 
+  event.pRoulette = fRouletteFactor;
+
   G4ThreeVector currentDirection = direction;
-  TracePath(position, currentDirection, energy);
+  if (fUseFirst)
+    fRay = fFirst;
+  else
+    TracePath(position, currentDirection, energy);
   if (!fRay.complete) {
     // The navigator did not reach the world boundary: the attenuation along
     // the ray is not known. No event.
@@ -367,7 +393,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     }
   }
 
-  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4;
+  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4 * event.pRoulette;
   return true;
 }
 
@@ -382,8 +408,13 @@ bool FmcKernel::RunNeutron(double energy, const G4ThreeVector& position,
     return false;
   }
 
+  event.pRoulette = fRouletteFactor;
+
   G4ThreeVector currentDirection = direction;
-  fTracer.Trace(position, currentDirection, fRay);
+  if (fUseFirst)
+    fRay = fFirst;
+  else
+    fTracer.Trace(position, currentDirection, fRay);
   if (!fRay.complete) {
     ++fIncompleteRays;
     return false;
@@ -459,6 +490,6 @@ bool FmcKernel::RunNeutron(double energy, const G4ThreeVector& position,
     if (last) Escape(sigma, energy, G4Neutron::Definition(), event);
   }
 
-  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4;
+  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4 * event.pRoulette;
   return true;
 }

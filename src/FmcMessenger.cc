@@ -7,6 +7,7 @@
 #include "G4Threading.hh"
 
 #include "G4UIcmdWithABool.hh"
+#include "G4UIcmdWithADouble.hh"
 #include "G4UIcmdWithAString.hh"
 #include "G4UIcmdWithoutParameter.hh"
 #include "G4UIcommand.hh"
@@ -205,6 +206,30 @@ FmcMessenger::FmcMessenger()
   fWindowMarginCmd = energyCommand("/fastmc/windowMargin",
                                    "With trackElectrons: the kernel samples up to Emax + margin.");
 
+  fRouletteDirectory = std::make_unique<G4UIdirectory>("/fastmc/roulette/");
+  fRouletteDirectory->SetGuidance("Russian roulette on kernel calls.");
+  fRouletteCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/roulette/use", this);
+  fRouletteCmd->SetGuidance("Russian roulette on kernel calls from start points whose events");
+  fRouletteCmd->SetGuidance("can only have a small weight (walker weight x p1 below the threshold).");
+  fRouletteCmd->SetGuidance("Such a start point is kept with probability q, its events get 1/q (pRoulette).");
+  fRouletteCmd->SetGuidance("false (default): every start point runs the kernel.");
+  fRouletteCmd->SetParameterName("use", true);
+  fRouletteCmd->SetDefaultValue(true);
+  fRouletteCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+  fRouletteThresholdCmd =
+    std::make_unique<G4UIcmdWithADouble>("/fastmc/roulette/threshold", this);
+  fRouletteThresholdCmd->SetGuidance("Upper bound of the event weight below which the roulette is played.");
+  fRouletteThresholdCmd->SetParameterName("weight", false);
+  fRouletteThresholdCmd->SetRange("weight >= 0");
+  fRouletteThresholdCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+  fRouletteSurvivalCmd = std::make_unique<G4UIcmdWithADouble>("/fastmc/roulette/survival", this);
+  fRouletteSurvivalCmd->SetGuidance("Probability q that a start point below the threshold is kept.");
+  fRouletteSurvivalCmd->SetParameterName("q", false);
+  fRouletteSurvivalCmd->SetRange("q > 0 && q <= 1");
+  fRouletteSurvivalCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
   fPassiveScattersCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/passiveScatters", this);
   fPassiveScattersCmd->SetGuidance("true (default): the particle is followed by Geant4 through the");
   fPassiveScattersCmd->SetGuidance("passive materials and the kernel is started after every scatter there.");
@@ -347,6 +372,15 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fScatteringFunctionCmd.get()) {
     config.scatteringFunction = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fRouletteCmd.get()) {
+    config.roulette = G4UIcmdWithABool::GetNewBoolValue(value);
+  }
+  else if (command == fRouletteThresholdCmd.get()) {
+    config.rouletteThreshold = G4UIcmdWithADouble::GetNewDoubleValue(value);
+  }
+  else if (command == fRouletteSurvivalCmd.get()) {
+    config.rouletteSurvival = G4UIcmdWithADouble::GetNewDoubleValue(value);
   }
   else if (command == fRayleighCmd.get()) {
     config.rayleigh = G4UIcmdWithABool::GetNewBoolValue(value);
