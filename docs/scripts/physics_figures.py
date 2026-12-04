@@ -8,8 +8,11 @@ Inputs
         ../../build/examples/detector/detector ../../docs/scripts/physics_tables_cryostat.mac
         ../../build/examples/detector/detector ../../docs/scripts/physics_tables_shielded.mac
     They give LXe, PTFE, Ti, water (cryostat) and stainless steel (shielded).
-  - NIST XCOM table and Hubbell form factors of xenon from the Python FastMC
-    repository (``--xcom-dir``), for comparison and for the Compton figures.
+  - NIST XCOM table and the Hubbell coherent form factor F(x) of xenon from the
+    Python FastMC repository (``--xcom-dir``), for comparison.
+  - Incoherent scattering function S(x) of xenon from the Geant4 data set
+    G4EMLOW (``$G4LEDATA/comp/ce-sf-54.dat``, or ``--g4ledata``), the file the
+    kernel reads. Used for the Compton figures and numbers.
   - Optional: sampled Geant4 neutron final states (``--samples-dir``), CSV
     files of ``/fastmc/physics/sample`` made with physics_samples.mac, for the
     recoil figure. Without it that figure is skipped.
@@ -19,7 +22,8 @@ standard output that the text of the pages quotes.
 
 Usage
   python docs/scripts/physics_figures.py --cryostat C.h5 --shielded S.h5 \
-      --xcom-dir ../FastMC/data/xenon_cross_section [--samples-dir DIR] [--out docs/img]
+      --xcom-dir ../FastMC/data/xenon_cross_section [--g4ledata DIR] [--samples-dir DIR] \
+      [--out docs/img]
 """
 
 import argparse
@@ -96,8 +100,23 @@ def read_xcom(xdir):
 
 
 def read_formfactors(xdir):
+    """Hubbell coherent form factor of xenon: x (1/Angstrom), F."""
     a = np.loadtxt(os.path.join(xdir, "formfactors.txt"), skiprows=2)
-    return a[:, 0], a[:, 1], a[:, 2]  # x (1/Angstrom), F, S
+    return a[:, 0], a[:, 1]
+
+
+def read_scattering_function(g4ledata, Z=Z_XE):
+    """S(x) of G4EMLOW, as read by the kernel (FmcScatteringFunction): x (1/Angstrom), S."""
+    rows = []
+    for line in open(os.path.join(g4ledata, "comp", f"ce-sf-{Z}.dat")):
+        v = line.split()
+        if len(v) != 2:
+            continue
+        if float(v[0]) < 0:  # end markers "-1 -1", "-2 -2"
+            break
+        rows.append([float(v[0]) * 1e-8, float(v[1])])  # x in 1/cm in the file
+    a = np.array(rows)
+    return a[:, 0], a[:, 1]
 
 
 def total(d, procs):
@@ -190,7 +209,7 @@ def fig_gamma_lengths(t, out):
     plt.close(fig)
 
 
-def fig_compton_angle(xS, F, S, out):
+def fig_compton_angle(xF, F, xS, S, out):
     cos = np.linspace(-1, 1, 4001)
     fig, axs = plt.subplots(1, 2, figsize=(9.6, 3.9))
     for E, c in zip([100, 500, 1000, 2614.5], ["C0", "C1", "C2", "C3"]):
@@ -202,11 +221,11 @@ def fig_compton_angle(xS, F, S, out):
     axs[0].set_title("Klein–Nishina (dashed) and × S(x)/Z (solid)")
     axs[0].legend(fontsize=8)
     axs[0].set_xlim(0, 180)
-    axs[1].semilogx(xS[1:], S[1:] / Z_XE, label="S(x)/Z, incoherent")
-    axs[1].semilogx(xS[1:], (F[1:] / Z_XE) ** 2, label="[F(x)/Z]², coherent")
+    axs[1].semilogx(xS[1:], S[1:] / Z_XE, label="S(x)/Z, incoherent (G4EMLOW)")
+    axs[1].semilogx(xF[1:], (F[1:] / Z_XE) ** 2, label="[F(x)/Z]², coherent (Hubbell 1975)")
     axs[1].set_xlabel("momentum transfer x = sin(θ/2)/λ (1/Å)")
     axs[1].set_ylabel("fraction of free-electron value")
-    axs[1].set_title("Xenon, Hubbell et al. (1975)")
+    axs[1].set_title("Xenon")
     axs[1].set_xlim(1e-2, 1e2)
     axs[1].legend(fontsize=8)
     fig.tight_layout()
@@ -255,7 +274,7 @@ def fig_neutron_xs_xe(t, out):
         ax.set_xlim(lo, 20)
         ax.set_xlabel("neutron energy (MeV)")
         ax.set_ylabel("cross-section per atom (b)")
-    axs[0].loglog(E, 24.0 * np.sqrt(2.53e-8 / E), color="C2", ls=":", lw=0.9, label="1/v, 24 b at 0.0253 eV")
+    axs[0].loglog(E, 24.9 * np.sqrt(2.53e-8 / E), color="C2", ls=":", lw=0.9, label="1/v, 24.9 b at 0.0253 eV")
     axs[0].set_ylim(1e-3, 1e4)
     axs[0].set_title("Natural xenon, Geant4 (G4NDL), 1 meV to 20 MeV")
     axs[0].legend(fontsize=8, loc="lower left")
@@ -445,17 +464,22 @@ def main():
     ap.add_argument("--cryostat", required=True, help="output file of physics_tables_cryostat.mac")
     ap.add_argument("--shielded", required=True, help="output file of physics_tables_shielded.mac")
     ap.add_argument("--xcom-dir", required=True, help="FastMC/data/xenon_cross_section")
+    ap.add_argument("--g4ledata", default=os.environ.get("G4LEDATA"),
+                    help="G4EMLOW directory (default: $G4LEDATA)")
     ap.add_argument("--samples-dir", help="directory with the CSV files of physics_samples.mac (optional)")
     ap.add_argument("--out", default=os.path.join(here, "..", "img"))
     a = ap.parse_args()
     t = merge(read_tables(a.cryostat), read_tables(a.shielded))
     xc = read_xcom(a.xcom_dir)
-    xS, F, S = read_formfactors(a.xcom_dir)
+    if not a.g4ledata:
+        ap.error("G4EMLOW not found: set G4LEDATA or give --g4ledata")
+    xF, F = read_formfactors(a.xcom_dir)
+    xS, S = read_scattering_function(a.g4ledata)
     os.makedirs(a.out, exist_ok=True)
     fig_gamma_mass_attenuation(t, xc, a.out)
     fig_gamma_fractions(t, a.out)
     fig_gamma_lengths(t, a.out)
-    fig_compton_angle(xS, F, S, a.out)
+    fig_compton_angle(xF, F, xS, S, a.out)
     fig_compton_spectrum(xS, S, a.out)
     fig_neutron_xs_xe(t, a.out)
     fig_neutron_lengths(t, a.out)

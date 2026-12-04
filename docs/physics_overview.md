@@ -73,8 +73,15 @@ every fastmc run stores in its output (group `physics`, see
 `docs/scripts/physics_tables_shielded.mac` give the materials of the example
 geometries; `docs/scripts/physics_figures.py` turns them into the figures and
 prints the numbers quoted in the tables. The sampled neutron final states
-come from `/fastmc/physics/sample` with `docs/scripts/physics_samples.mac`. The XCOM table and the Hubbell
-scattering functions come from the Python FastMC repository.
+come from `/fastmc/physics/sample` with `docs/scripts/physics_samples.mac`.
+
+For the figures, the script takes the NIST XCOM table and the Hubbell coherent
+form factor of xenon from the Python FastMC repository (`--xcom-dir`). The
+incoherent scattering function $S(x)$ it reads from the Geant4 data set
+G4EMLOW (`$G4LEDATA/comp/ce-sf-54.dat`), the same file the kernel reads. The
+kernel itself needs no file of the Python repository: $S(x)$ comes from
+G4EMLOW, and the XCOM table of the option `/fastmc/gamma/xsec xcom` is shipped
+with fastmc in `data/xcom_Z54.txt`.
 
 ```
 cd examples/detector
@@ -88,3 +95,6 @@ python docs/scripts/physics_figures.py \
     --xcom-dir ../FastMC/data/xenon_cross_section \
     --samples-dir examples/detector
 ```
+
+The script finds G4EMLOW through `G4LEDATA` (set in the `fastmc` conda
+environment), or with `--g4ledata <directory>`.

@@ -28,29 +28,37 @@ scatters in passive materials are followed by a plain Geant4 walker. Works with 
 geometry: volumes are classed fiducial, active or passive by name in a macro. Every part can be
 switched off, and a plain Geant4 reference mode runs the same application without acceleration.
 Gammas and neutrons are validated against plain Geant4 in the example geometries (see the
-paper and the documentation). Also included: output as HDF5, ROOT or CSV with each weight
+paper and the documentation). Also included: output as HDF5, CSV or (optionally) ROOT with each weight
 factor stored separately, an analysis module, and a run store with a dashboard (program `fmc`)
 for your own computer and an HTCondor cluster.
 
 ## Quick start
 
+With conda (for example [Miniforge](https://github.com/conda-forge/miniforge)); all commands
+from the folder of the checkout:
+
 ```bash
+git clone https://github.com/acolijn/fastmc-geant4.git && cd fastmc-geant4
 conda env create -f environment.yml
 conda activate fastmc
 cmake -S . -B build -G Ninja
 cmake --build build
-cd build && ctest --output-on-failure
+ctest --test-dir build -L quick -j 4 --output-on-failure
 ```
+
+The last line runs the quick tests, as on every pull request; `ctest --test-dir build
+-j 4 --output-on-failure` runs the whole suite, about 20 minutes (see
+[CONTRIBUTING.md](CONTRIBUTING.md)).
 
 Documentation as a web site: `mkdocs serve`. Dashboard for runs:
 `webapp/start_dashboard.sh` (prints the address to open); the same from the
 command line: `bin/fmc --help`.
 
-Run the example (1000 gammas of 1 MeV in the bare xenon cylinder of the first paper):
+Run the example: 1000 gammas of 1 MeV in the bare xenon cylinder of the first paper, with
+plain Geant4 (the kernel is off in this macro):
 
 ```bash
-cd build
-./examples/detector/detector macros/paper_gamma_1MeV.mac
+./build/examples/detector/detector macros/paper_gamma_1MeV.mac
 ```
 
 A tutorial with three runs and their analysis, about five minutes:
@@ -63,7 +71,7 @@ The library, its example and its documentation:
 | Path | Content |
 | --- | --- |
 | `include/fastmc`, `src` | the library |
-| `examples/detector` | parametrised cylindrical LXe detector with presets and macros |
+| `examples/detector` | example application: a parametrised cylindrical detector of liquid xenon or argon, with presets and macros |
 | `examples/analysis` | analysis script of the tutorial |
 | `data` | NIST XCOM cross-sections of xenon (option `/fastmc/gamma/xsec xcom`) |
 | `analysis/fmc.py`, `analysis/fmcrun.py` | reading the output files, rates and errors; running the example from Python |
@@ -75,12 +83,19 @@ not needed to use the library:
 
 | Path | Content |
 | --- | --- |
-| `bin/fmc`, `webapp`, `analysis/fmcstore.py`, `fmccli.py`, `fmcfig.py` | run store on the command line, and the dashboard |
+| `bin/fmc`, `webapp`, `analysis/fmcstore.py`, `analysis/fmccli.py`, `analysis/fmcfig.py` | run store on the command line, and the dashboard |
 | `install`, `cluster`, `setup_fastmc.sh`, `environment-stbc.yml` | installation and update on a Linux machine or cluster; examples of the site settings |
 
 ## Requirements
 
-Geant4 11.0 or later, C++17, CMake 3.16 or later.
+- Geant4 11.0 or newer, with the data sets G4EMLOW and G4NDL; tested with 11.3.2
+- a C++17 compiler, CMake 3.16 or newer
+- the HDF5 C library (not needed with `-DFMC_WITH_HDF5=OFF`); ROOT only for ROOT output
+  (`-DFMC_WITH_ROOT=ON`)
+- Python 3 with numpy, pandas and h5py for the analysis; the tests need Python 3 when CMake
+  configures the build
+
+`environment.yml` holds all of these. Build options: [Installation](https://acolijn.github.io/fastmc-geant4/installation/).
 
 ## Citing
 

@@ -1,17 +1,21 @@
 # Example geometries
 
 The example application `examples/detector` holds one parametrised cylindrical
-liquid xenon detector. Every dimension is a macro command, and a preset is a
+detector of liquid xenon or argon. Every dimension is a macro command, and a preset is a
 macro file in `examples/detector/presets/`.
+
+The cylinders belong to this example only. The library itself works with any Geant4
+geometry and any shape of the fiducial volume ([Use in your own application](usage.md)).
 
 ## Layers
 
 Coaxial cylinders, from the inside out. A layer adds its thickness to the radius
-and to the top and the bottom. A thickness of 0 removes the layer.
+and to the top and the bottom. A thickness of 0 removes the layer; all layer thicknesses are 0
+unless a preset or a command sets them. Lengths are in cm if no unit is given.
 
 | Layer | Volume name | Material | Command |
 | --- | --- | --- | --- |
-| Target | `Target` | liquid xenon or argon | `/detector/targetRadius`, `/detector/targetHeight`, `/detector/targetDensity` |
+| Target | `Target` | liquid xenon or argon | `/detector/targetRadius` (default 65 cm), `/detector/targetHeight` (default 150 cm) |
 | Reflector | `PTFE` | `G4_TEFLON` | `/detector/ptfeThickness` |
 | Skin | `Skin` | as the target | `/detector/skinThickness` |
 | Inner cryostat vessel | `InnerVessel` | `/detector/vesselMaterial` | `/detector/innerVesselThickness` |
@@ -25,9 +29,9 @@ warning: the example registers `LXe` and `LXeSkin` as old names of `Target` and 
 (`FmcConfig::AddVolumeAlias`; the commands that take a volume name translate them), and keeps the old
 `/detector/` commands. Output files of new runs carry the new names. The material is still named `LXe`.
 
-Further commands: `/detector/targetDensity` (default 2.953 g/cm3) and
-`/detector/vesselMaterial` (default `G4_Ti`). All `/detector/` commands must be
-given before `/run/initialize`.
+Further commands: `/detector/targetDensity` for the liquid of target and skin (default
+2.953 g/cm3; g/cm3 if no unit is given) and `/detector/vesselMaterial` (default `G4_Ti`). All
+`/detector/` commands must be given before `/run/initialize`.
 
 The liquid xenon is natural xenon with its isotopes, so that the neutron
 high-precision data are used per isotope.
@@ -46,12 +50,12 @@ Geant4 (matched physics, 1 to 3 interactions); argon has not been studied beyond
 
 ## Presets
 
-| Preset | Status | Content |
+| Preset | Files | Content |
 | --- | --- | --- |
-| `paper` | available | bare LXe cylinder, R = 65 cm, h = 150 cm, density 3.0 g/cm3, as in the paper and the Python code. Fiducial volume of the paper: R = 57 cm, h = 134 cm |
-| `shielded` | `presets/shielded.mac`, source `shielded_source.mac` | paper LXe with 5 mm PTFE, 2 cm steel vessel and 50 cm water; source in the steel |
-| `cryostat` | `presets/cryostat.mac`, sources `cryostat_source_innervessel.mac`, `_outervessel.mac`, `_ptfe.mac` | paper LXe, 1.5 cm PTFE, 4 cm LXe skin, 0.7 cm titanium inner vessel, 5 cm vacuum, 0.7 cm titanium outer vessel, 50 cm water. Active volumes `Target` and `Skin`. Not the dimensions of a real experiment |
-| `size-xenonnt`, `size-lz`, `size-xlzd60`, `size-xlzd80` | `presets/size_<name>.mac`, sources `size_<name>_source_innervessel.mac`, `_outervessel.mac` | four target sizes with the same layers: 1 cm PTFE, 7 cm LXe skin, 1 cm titanium inner vessel, 5 cm vacuum, 1 cm titanium outer vessel, 50 cm water; xenon of 2.9 g/cm³. Active volumes `Target` and `Skin`. See below |
+| `paper` | `presets/paper.mac`, source `paper_source.mac` | bare xenon cylinder, R = 65 cm, h = 150 cm, density 3.0 g/cm3, as in the paper and the Python code. Fiducial volume of the paper: R = 57 cm, h = 134 cm |
+| `shielded` | `presets/shielded.mac`, source `shielded_source.mac` | paper cylinder with 5 mm PTFE, 2 cm steel vessel and 50 cm water; source in the steel |
+| `cryostat` | `presets/cryostat.mac`, sources `cryostat_source_innervessel.mac`, `_outervessel.mac`, `_ptfe.mac` | paper cylinder, 1.5 cm PTFE, 4 cm xenon skin, 0.7 cm titanium inner vessel, 5 cm vacuum, 0.7 cm titanium outer vessel, 50 cm water. Active volumes `Target` and `Skin`. Not the dimensions of a real experiment |
+| `size-xenonnt`, `size-lz`, `size-xlzd60`, `size-xlzd80` | `presets/size_<name>.mac`, sources `size_<name>_source_innervessel.mac`, `_outervessel.mac` | four target sizes with the same layers: 1 cm PTFE, 7 cm xenon skin, 1 cm titanium inner vessel, 5 cm vacuum, 1 cm titanium outer vessel, 50 cm water; xenon of 2.9 g/cm³. Active volumes `Target` and `Skin`. See below |
 
 ### The four sizes
 
@@ -60,7 +64,7 @@ book (arXiv:2410.17137). Only these follow the experiments; the layers around
 the target are the same for all four and are not the design of any of them.
 The fiducial volume is a centred cylinder with the fiducial mass of that table
 and the same distance to the target surface (the inner face of the PTFE) on
-all sides. The form of the dashboard fills it in when the preset is chosen.
+all sides. The form of the [dashboard](webapp.md) fills it in when the preset is chosen.
 
 | Preset | Target R x h (cm) | Target mass (t) | Fiducial mass (t) | Fiducial volume R x h (cm) | Distance to the target surface (cm) |
 | --- | --- | --- | --- | --- | --- |
@@ -77,10 +81,20 @@ source, a neutron run in the largest, and the form.
 
 Primaries come from the Geant4 general particle source (`/gps/` commands).
 `presets/paper_source.mac` places the source uniformly on the surface of the
-LXe cylinder of the paper with isotropic direction.
+target cylinder of the paper with isotropic direction.
 
 ## Physics list
 
 `Shielding` (neutron high-precision data) with the electromagnetic part
 replaced by `G4EmLivermorePhysics`, whose Compton model includes the
 scattering function of the bound electrons.
+
+An optional second argument of the application chooses the electromagnetic physics:
+`livermore` (default), `option4`, `penelope`, `option3` or `standard`, for example
+
+```bash
+./build/examples/detector/detector macros/paper_gamma_1MeV.mac option4
+```
+
+With `/fastmc/gamma/rayleigh true` the Rayleigh model needs a separate angular generator:
+`penelope` stops the run then ([Rayleigh scattering](rayleigh.md)).

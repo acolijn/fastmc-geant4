@@ -18,8 +18,9 @@ interactions (`/fastmc/nscatter`):
    (FV), over all materials. Σ is the sum of the macroscopic cross-sections of
    all hadronic processes of the neutron (elastic, inelastic, capture, and any
    other in the list).
-2. **p2**: the interaction is forced inside the FV, in xenon (not in a passive
-   material inside the FV solid), as for gammas.
+2. **p2**: the interaction is forced inside the FV, on the parts of it that
+   lie in active volumes (not in a passive material inside the FV solid), as
+   for gammas.
 3. The **process** is chosen in proportion to its cross-section. Its **final
    state** is sampled by Geant4: the `PostStepDoIt` of the real process is
    called on a scratch track at the interaction point.
@@ -87,7 +88,7 @@ still follows it, and its capture gammas still start the gamma kernel.
 | `/fastmc/neutron/minEnergy E unit` | 10 keV | no kernel call for neutrons below E |
 | `/fastmc/neutron/secondaries <bool>` | true | gammas, electrons, further neutrons of a forced interaction followed by Geant4 |
 | `/fastmc/neutron/forceElastic <bool>` | false | forced interactions elastic, elastic fraction as weight p3 |
-| `/fastmc/followOut none\|neutron\|all` | neutron | particle after the last interaction followed by Geant4 |
+| `/fastmc/followOut <mode>`: `none`, `neutron` or `all` | neutron | particle after the last interaction followed by Geant4 |
 | `/fastmc/analog/mode neutron` | | plain Geant4 reference: sites = interactions of the primary neutron |
 
 Output: column `edep_nr` per site; `particle` per event is the particle of the

@@ -13,7 +13,7 @@ dependencies:
   - cxx-compiler
   - cmake
   - ninja
-  # tests, analysis, figures
+  # tests, analysis (numpy, pandas, h5py), figures
   - python=3.13
   - numpy
   - scipy
@@ -26,7 +26,7 @@ dependencies:
   # documentation
   - mkdocs-material
   - doxygen
-  # Python FastMC reference
+  # pandas: analysis module; numba, jupyter: not used by this repository
   - numba
   - pandas
   - jupyter

@@ -20,7 +20,8 @@
   these kernel events now gets the weight factor `pm` = 1/m, stored as a new column of the
   events table. Affects only events with sites of more than one particle; rates of releases up
   to 1.0.0 for such events are too high by that factor.
-- Kernel Rayleigh scattering about 7.6 times faster (settings of run X2): no more Rayleigh
+- Kernel Rayleigh scattering about 7.6 times faster (2.615 MeV gammas from the inner vessel of the
+  XENONnT-size preset, all kernel options on): no more Rayleigh
   scatters on a path once the optical depth of the other processes in active volumes passes
   `/fastmc/gamma/rayleighCut` (default 50; changes a kernel call by at most exp(-50)), and the
   first ray of a start point is drawn once for all numbers of interactions. Path statistics per

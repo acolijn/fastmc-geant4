@@ -9,9 +9,9 @@ of the analysis and the merging of sites. Comparisons with standard Geant4 for
 The kernel treats the particles of an event one by one. A real event is seen
 as a whole: if a decay sends out two gammas and one makes a single site in the
 fiducial volume (FV), the event is a single-site event only if the other gamma
-leaves nothing in the xenon. The same holds for the electron that a scatter in
-the PTFE sends into the xenon, for the beta of a decay inside the xenon, and
-for the gammas that come with an (α,n) neutron.
+leaves nothing in the active volumes. The same holds for the electron that a
+scatter in the PTFE sends into the target, for the beta of a decay inside the
+target, and for the gammas that come with an (α,n) neutron.
 
 ## The option
 
@@ -35,8 +35,9 @@ With the option every particle of the event has two roles in the same event:
 
 1. It starts the kernel as before (gammas and neutrons): weighted events.
 2. It is followed by plain Geant4 all the way, also into the active volumes
-   (without the option a walker is stopped at the xenon). What it deposits in
-   an active volume is kept until the end of the event, with its time.
+   (without the option a walker is stopped at its first interaction in an
+   active volume). What it deposits in an active volume is kept until the end
+   of the event, with its time.
 
 At the end of the event every kernel event of particle A gets the deposits of
 the **other** particles that fall within the time window of it:
@@ -85,9 +86,9 @@ not be applied to its own kernel event. The rule, kept per deposit:
 - A deposit is a companion of the kernel event (walker w, start point k)
   unless its ancestry holds (w, b) with b > k.
 
-Examples. The walker itself in the xenon: b is larger than every k, so it
+Examples. The walker itself in the target: b is larger than every k, so it
 never vetoes its own events. The Compton electron of the walker's scatter
-number 2 in the PTFE, entering the xenon: b = 2. It vetoes the events started
+number 2 in the PTFE, entering the target: b = 2. It vetoes the events started
 after scatter 2, 3, ... (k ≥ 2): the gamma that goes on exists together with
 that electron. It does not veto the events started at k = 0 and 1: in those
 the gamma went to the FV instead of scattering there. A gamma of another
@@ -98,7 +99,7 @@ of a neutron interaction, the outgoing neutron) belong to that event only, as
 before; they are not companions of other events.
 
 The same mechanism gives the veto by electrons that a scatter in a passive
-material sends into the xenon.
+material sends into the target.
 
 ### Time window
 
@@ -113,8 +114,8 @@ Rates are per Geant4 event. For an isotope with a chain that is one chain.
 ## Veto threshold
 
 ```
-/fastmc/vetoThreshold 0 keV            # all active volumes outside the FV; default 0
-/fastmc/vetoThreshold 100 keV Skin  # one logical volume
+/fastmc/vetoThreshold 0 keV          # all active volumes outside the FV; default 0
+/fastmc/vetoThreshold 100 keV Skin     # one logical volume
 ```
 
 An event is vetoed if the summed energy in an active volume outside the FV is
@@ -134,8 +135,9 @@ the FV; they are not part of fastmc.
 
 The kernel forces the interactions into the FV given by `/fastmc/fv/...`
 (sampling volume). The analysis may select a smaller volume: keep the events
-with all sites inside it (`fmc.inside_cylinder(run, radius, height)`). This is
-unbiased: an event with all sites in the smaller volume has the right weight
+with all sites inside it. `fmc.inside_cylinder(run, radius, height)` does this
+for a cylinder along the z axis, centred at the origin; for any other analysis
+volume make the mask from the sites table yourself. This is unbiased: an event with all sites in the smaller volume has the right weight
 for it, and the escape weight covers everything outside. It is needed when
 the selection is made on a reconstructed position, because deposits just
 outside the analysis volume then are in the file instead of being vetoed. The

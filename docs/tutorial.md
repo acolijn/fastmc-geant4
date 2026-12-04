@@ -8,12 +8,16 @@ on a computer with 4 threads. They show the usual way of working with `fastmc`:
 2. run the accelerated simulation where standard Geant4 has (almost) none;
 3. read the output and compute rates, errors and the acceleration factor.
 
-Build first ([Installation](installation.md)). All commands below are given in
-the build folder.
+Build first ([Installation](installation.md)). The runs below are started in
+the build folder, so their output files go there:
+
+```bash
+cd build
+```
 
 ## The detector and the source
 
-Preset `size_xenonnt` ([Example geometries](geometries.md)): a xenon target of
+Preset `size-xenonnt` (file `presets/size_xenonnt.mac`, [Example geometries](geometries.md)): a xenon target of
 radius 65 cm and height 150 cm (5.8 t), 1 cm PTFE, a xenon skin of 7 cm, a
 titanium cryostat with two walls of 1 cm and 5 cm of vacuum between them, and
 water. The target and the skin are active volumes. The source is gamma rays of
@@ -32,7 +36,7 @@ The settings shared by the runs are in `macros/tutorial_common.mac`:
 /fastmc/gamma/trackElectrons true
 /fastmc/gamma/electronThreshold 10 keV
 /fastmc/windowMargin 30 keV
-/fastmc/followOut all                    # needed with material behind the xenon
+/fastmc/followOut all                    # needed with material behind the active volumes
 /fastmc/passiveScatters true
 /fastmc/companions true
 /fastmc/clusterSites true                # sites merged within 3 mm, as below
@@ -55,9 +59,9 @@ fiducial volume and no energy window.
 ./examples/detector/detector macros/tutorial_check.mac       # accelerated, 10⁵ primaries
 ```
 
-The two macros differ in one line: `/fastmc/analog/enable true` (standard
-Geant4, written in the same format) or `/fastmc/enable true` (accelerated).
-Both have
+The two macros differ in the mode, `/fastmc/analog/enable true` (standard
+Geant4, written in the same format) or `/fastmc/enable true` (accelerated), and
+in the output file, the random seeds and the number of primaries. Both have
 
 ```
 /fastmc/fv/cylinder 65 150 0 0 0 cm
@@ -78,7 +82,7 @@ the energy window of a dark matter search:
 ```
 
 The output files are `tutorial_standard.h5`, `tutorial_check.h5` and
-`tutorial_accelerated.h5` in the folder where the application runs.
+`tutorial_accelerated.h5` in the folder where the application runs, here `build/`.
 
 ## Analysis
 
@@ -86,11 +90,20 @@ The output files are `tutorial_standard.h5`, `tutorial_check.h5` and
 python ../examples/analysis/tutorial.py .
 ```
 
-The script uses the analysis module `analysis/fmc.py`
-([Plain Geant4 reference and analysis](analysis.md)):
+The argument is the folder with the three files. The script prints the table
+below and writes the figure `tutorial.png` into the same folder.
+
+It uses the analysis module `analysis/fmc.py`
+([Plain Geant4 reference and analysis](analysis.md)). The core of it, run from
+the build folder:
 
 ```python
+import sys
+sys.path.insert(0, "../analysis")                         # folder of fmc.py
+import numpy as np
 import fmc
+
+edges = np.arange(0.0, 251.0, 25.0)                       # keV
 
 run = fmc.load("tutorial_accelerated.h5")                 # one row per weighted event
 mask = run.select(nsites=1, edep=(0.0, 250.0))            # single sites, 0 to 250 keV

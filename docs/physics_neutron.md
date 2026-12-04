@@ -32,18 +32,19 @@ thorium chains:
 
 - **Spontaneous fission of U-238.** The spectrum is close to a Watt spectrum,
 
-  $$
-  \frac{dN}{dE} \propto e^{-E/a}\,\sinh\sqrt{bE},
-  $$
+    $$
+    \frac{dN}{dE} \propto e^{-E/a}\,\sinh\sqrt{bE},
+    $$
 
-  with $a$ = 0.648 MeV and $b$ = 6.81 /MeV for U-238 (mean energy 1.69 MeV,
-  computed from these parameters). About two neutrons per fission, emitted
-  together with several gammas.
+    with $a$ = 0.648 MeV and $b$ = 6.81 /MeV for U-238 (mean energy 1.69 MeV,
+    computed from these parameters). About two neutrons per fission, emitted
+    together with several gammas.
+
 - **(α,n) reactions.** The alphas of the chains react with light nuclei of
-  the material (F in PTFE, C, O, Al, B in glass). Yield and spectrum depend on
-  the material, with energies up to about 10 MeV; they are computed with
-  dedicated codes (SOURCES-4A, NeuCBOT) and given to fastmc as a spectrum file
-  ([Sources](sources.md)).
+    the material (F in PTFE, C, O, Al, B in glass). Yield and spectrum depend on
+    the material, with energies up to about 10 MeV; they are computed with
+    dedicated codes (SOURCES-4A, NeuCBOT) and given to fastmc as a spectrum file
+    ([Sources](sources.md)).
 
 Muon-induced neutrons have energies up to GeV and are outside the scope of
 this page.
@@ -71,7 +72,7 @@ on the element, and that it has resonances.
 ![Neutron cross-sections of natural xenon](img/physics_neutron_xs_xe.png)
 
 *Cross-sections per atom of natural xenon. Top: 1 meV to 20 MeV; dotted: the
-1/v law through the thermal capture cross-section. Bottom: 10 keV to 20 MeV.
+1/v law through the thermal capture cross-section (24.9 b at 0.0253 eV). Bottom: 10 keV to 20 MeV.
 The curve is drawn through the grid points (100 per decade): narrow
 resonances are not fully resolved.*
 
@@ -95,29 +96,32 @@ scattering.
 The regions of the curve:
 
 - **Thermal and epithermal (below 1 eV).** Elastic scattering is nearly
-  constant, close to the potential-scattering value $4\pi R^2$ with
-  $R \approx 1.35\,A^{1/3}$ fm ≈ 6.9 fm, which gives 6.0 b. Capture follows
-  the $1/v$ law: the probability of the neutron being near the nucleus is
-  proportional to the time it spends there.
+    constant, close to the potential-scattering value $4\pi R^2$ with
+    $R \approx 1.35\,A^{1/3}$ fm ≈ 6.9 fm, which gives 6.0 b. Capture follows
+    the $1/v$ law: the probability of the neutron being near the nucleus is
+    proportional to the time it spends there.
+
 - **Resolved resonances (10 eV to about 20 keV).** The compound nucleus
-  formed by the neutron has discrete levels. Near a level at $E_r$ the
-  capture cross-section of one isotope has the Breit–Wigner form
+    formed by the neutron has discrete levels. Near a level at $E_r$ the
+    capture cross-section of one isotope has the Breit–Wigner form
 
-  $$
-  \sigma_{\gamma}(E) = \pi \bar\lambda^2\, g\, \frac{\Gamma_n \Gamma_\gamma}
-  {(E - E_r)^2 + \Gamma^2/4},
-  $$
+    $$
+    \sigma_{\gamma}(E) = \pi \bar\lambda^2\, g\, \frac{\Gamma_n \Gamma_\gamma}
+    {(E - E_r)^2 + \Gamma^2/4},
+    $$
 
-  with $\bar\lambda$ the reduced wavelength of the neutron in the
-  centre-of-mass frame, $g$ a spin factor, and $\Gamma_n$, $\Gamma_\gamma$,
-  $\Gamma$ the neutron, gamma and total widths. The elastic cross-section has
-  the same resonances, with interference against potential scattering.
+    with $\bar\lambda$ the reduced wavelength of the neutron in the
+    centre-of-mass frame, $g$ a spin factor, and $\Gamma_n$, $\Gamma_\gamma$,
+    $\Gamma$ the neutron, gamma and total widths. The elastic cross-section has
+    the same resonances, with interference against potential scattering.
+
 - **Unresolved and continuum region (above about 20 keV).** Resonances overlap
-  and the cross-sections become smooth. Inelastic scattering starts at the
-  first excited level (39.6 keV in Xe-129, threshold $E_x(A+1)/A$ = 39.9 keV).
+    and the cross-sections become smooth. Inelastic scattering starts at the
+    first excited level (39.6 keV in Xe-129, threshold $E_x(A+1)/A$ = 39.9 keV).
+
 - **Above a few MeV** elastic scattering becomes strongly forward-peaked
-  (diffraction on the nucleus) and inelastic scattering to many levels takes
-  a large share.
+    (diffraction on the nucleus) and inelastic scattering to many levels takes
+    a large share.
 
 The thermal motion of the target nuclei is included (Doppler broadening of
 the resonances at the temperature of the material, 165 K for liquid xenon in
@@ -137,8 +141,10 @@ the example geometry, $kT$ = 14 meV).
 | 2 MeV | 11.8 | 4.4 | 4.7 | 3.3 | 4.1 |
 | 10 MeV | 15.5 | 8.1 | 6.5 | 3.8 | 9.4 |
 
-(cm.) Water has the shortest path at all energies below a few MeV because of
-hydrogen (20 b at 1 eV). Titanium, steel and PTFE show strong resonance
+(cm.) Water has a short path at all energies below a few MeV because of
+hydrogen (20 b at 1 eV), the shortest at thermal energy and at 1 MeV. At a
+resonance another material can be shorter (PTFE at 100 keV), and from about
+2 MeV on steel is. Titanium, steel and PTFE show strong resonance
 structure from 1 keV to 1 MeV.
 
 ## Elastic scattering and the recoil energy
@@ -277,7 +283,8 @@ decays by gamma emission or internal conversion.
   the time window of the event.
 - Inelastic scatters in the materials around the xenon (Ti, Fe, F) also emit
   gammas, which can reach the xenon and veto the event. In the kernel this
-  needs `/fastmc/companions true` (measured: 15 to 20 % of the single-scatter
+  needs the companion option, on by default for events with a primary neutron
+  (`/fastmc/companions auto`; measured: 15 to 20 % of the single-scatter
   rate at 10 MeV in the cryostat geometry).
 
 Inelastic scattering on xenon in Geant4 (sampled, see the figure above):
