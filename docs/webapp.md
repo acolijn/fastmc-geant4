@@ -38,7 +38,7 @@ environment variable `FASTMC_TOKEN` is set.
 | --- | --- |
 | **Runs** | table of all runs: number, name, date, mode, source, primaries, state or progress, events per primary with error, acceleration factor, CPU time per primary. Filter, sort by a click on a column title, select runs for a comparison. A click on a run opens its page |
 | **New run** | one form: name, comment, tags, store; geometry and source; physics; fiducial volume; selection; kernel switches; neutrons; event as a whole; primaries, threads, seed. The macro that will be executed and a drawing of the geometry are shown beside the form and follow the form. "New run with these settings" on a run page fills the form from that run |
-| **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures, all of one size (geometry with fiducial volume and source, spectrum with a choice of bin width and of the largest number of sites (all, or ≤ K: the events with 1 to K sites together and each of 1..K), c² against the number of primaries, r² and z of the first site, r²–z map) and the weights p1 to p4 as one row, each with PDF and CSV; two more tabs with the cross-sections of Geant4 stored with the run (see below); all settings in groups; software version; macro; jobs; files with download. Actions: stop a running run, run failed jobs again, change name, comment and tags, fetch to this machine (runs of a store on another machine), delete |
+| **Run** | summary (events per primary with error, acceleration factor per primary and per kernel call, CPU time per primary, and per number of sites: c², f, weight efficiency, largest-weight share, variance of the variance); figures, all of one size (geometry with fiducial volume and source, spectrum with a choice of bin width and of the largest number of sites (all, or ≤ K: the events with 1 to K sites together and each of 1..K), c² against the number of primaries, r² and z of the first site, r²–z map) and the weight factors (weight, p1 to p4, pm, p_roulette) as one row, each with PDF and CSV; two more tabs with the cross-sections of Geant4 stored with the run (see below); all settings in groups; software version; macro; jobs; files with download. Actions: stop a running run, run failed jobs again, change name, comment and tags, fetch to this machine (runs of a store on another machine), delete |
 | **Compare** | a reference run and others, in one selection (number of sites, range of the summed deposit): events per primary, ratio to the reference, difference / error, c², acceleration factor, CPU time per primary; overlaid spectra and their ratio, in bins of one width (1 to 100 keV, chosen on the page); r² and z of the first site overlaid, with ratio; r²–z map of the first site per run, one colour scale. Above the table of the selection: one row per number of sites with the rate of every run, ratio and difference / error to the reference. A warning says when the runs do not hold the same numbers of sites (a kernel run has only the classes asked for, plain Geant4 has all): then the rates of all events together cannot be compared. The selection on the number of sites is a choice: all, 1, 2, 3, 4, or the combined selections "1 or 2 sites" and "1 to 3 sites"; it applies to the table of the selection and to all figures (spectra, r², z, maps), so that a kernel run of classes 1 and 2 and a plain Geant4 run show the same events. The runs are chosen in a table with a filter (reference by a radio button, the others by a tick). In the figures the reference run is drawn as points with error bars, the other runs as histograms with their uncertainty as a light band; in the ratio panel the band of a run is its own error and the grey band around 1 is the error of the reference |
 | **Setup** | the stores, with Save and a Check per store; for a store on another machine the software version there against the one here, and a button that updates the software there |
 
@@ -51,14 +51,15 @@ Meaning of the settings: [Neutrons](neutrons.md), [Sources](sources.md),
 
 | Part of the form | Settings |
 | --- | --- |
-| Geometry | presets `paper`, `shielded`, and `cryostat-innervessel`, `cryostat-outervessel`, `cryostat-ptfe`: the preset `cryostat` (active volumes LXe and Skin) with the source uniform in that volume |
+| Geometry | presets `paper` (source on the surface of the target cylinder), `shielded`, and `cryostat-innervessel`, `cryostat-outervessel`, `cryostat-ptfe`: the preset `cryostat` (active volumes Target and Skin) with the source uniform in that volume; `size-xenonnt`, `size-lz`, `size-xlzd60`, `size-xlzd80`, each with `-innervessel` and `-outervessel`: targets of four sizes with the same layers around them, source uniform in that vessel |
 | Target liquid | xenon (default) or argon: `/detector/targetElement`, see [Geometries](geometries.md) |
 | Particle | gamma or neutron |
 | Physics | mode, electromagnetic physics, Rayleigh scattering, Doppler broadening of the Geant4 neutron cross-sections (neutron runs; off by default since release 1.1.0, see [Neutron physics](physics_neutron.md)) |
 | Energy | single energy; built-in gamma lines; isotope (radioactive ion at rest, Z and A; rates are then per decay); spectrum from a file (two columns, energy in MeV and intensity; the path is that on the machine where the run is made) |
 | Run mode | also `analog-neutron`: plain Geant4, sites = interactions of the primary neutron |
+| Kernel switches | Klein-Nishina × S(x) (on); Doppler broadening of Compton scatters (off); scatters in passive materials (on); electrons followed by Geant4 (off), above a threshold (200 keV), with a window margin (0 keV); Rayleigh scatters in the kernel (off) with an optical-depth cut (50); Russian roulette on kernel calls (off), threshold 10⁻¹² and survival probability q = 0.1 |
 | Neutrons (shown for neutrons and isotopes) | no kernel call below an energy (10 keV); particles of forced interactions followed by Geant4 (on); forced interactions elastic (off) |
-| Event as a whole | particle after the last site followed by Geant4: none, neutron (default), all; companions (off) and their time window (1 ms); veto threshold outside the fiducial volume, one value and per volume (`Skin=100, Water=200`); kernel sites clustered like plain Geant4 deposits (off) |
+| Event as a whole | particle after the last site followed by Geant4: none, neutron (default), all; companions (`auto`: on for neutron primaries; `on`, `off`) and their time window (1 ms); veto threshold outside the fiducial volume, one value and per volume (`Skin=100, Water=200`); kernel sites clustered like plain Geant4 deposits (off) |
 
 Settings that do not act in the chosen run mode are shown grey in the form
 (their values are kept): in the plain Geant4 modes all kernel switches, the
@@ -125,14 +126,13 @@ file and `run.json`, never the event file.
 | Array | Content |
 | --- | --- |
 | `edges` | edges of the bins of the summed deposit in keV: 1 keV to 50 keV, 10 keV to 500 keV, 50 keV to 3 MeV, one open bin above |
-| `classes` | selections: 0 = all events, k = events with k sites (the eight smallest k present) |
 | `spectrum_w`, `spectrum_w2` | per selection and bin: sum of weights, sum of squared weights |
 | `fine_edges`, `fine_w`, `fine_w2` | the same on 1 keV bins from 0 to 3 MeV. For figures only: a figure sums them to bins of 1, 2, 5, 10, 20, 50 or 100 keV (`--bin`, default on the pages 10 keV) |
 | `pair` | per selection and pair of bins (b, b'): sum over primaries of x_b x_b', with x_b the summed weight of the primary in bin b |
 | `r2_edges`, `z_edges`, `positions` | r²–z map of the first site, all events. 40 × 40 bins over the fiducial cylinder of the form, so runs with the same fiducial volume have the same bins |
 | `positions_c`, `positions_c2` | the map per selection: sum of weights, sum of squared weights (errors of the r² and z distributions). An event counts with its weight: that of the kernel event, 1 for plain Geant4 |
-| `weight_edges`, `weight_counts` | distributions of log10 of the weight and of p1 to p4 |
-| `classes` | the selections of the arrays with an index c: 0 = all events, k = events with k sites, −k = events with 1 to k sites together (k = 2, 3). The combined selections have their own sums, so their errors are exact (a primary can give events in several classes). Summaries made before 29 November 2026 have no combined selections: `fmc merge RUN` makes them |
+| `weight_edges`, `weight_counts` | distributions of log10 of the weight and of p1 to p4, pm and p_roulette |
+| `classes` | the selections of the arrays with an index c: 0 = all events, k = events with k sites (the eight smallest k present), −k = events with 1 to k sites together (k = 2, 3). The combined selections have their own sums, so their errors are exact (a primary can give events in several classes). Summaries made before 29 November 2026 have no combined selections: `fmc merge RUN` makes them |
 | `c2_primaries`, `c2` | c² from the first primaries of the run |
 | `physics\|<particle>\|energy`, `physics\|<particle>\|<material>\|<process>`, `physics\|<particle>\|<material>\|density` | the cross-sections of Geant4 of the run (group `physics` of the event file, see [Output](output.md)), copied unchanged: energies in MeV, values in 1/cm, density in g/cm³; particle `gamma` or `neutron`. Processes that are zero at every energy and materials below 10⁻¹⁰ g/cm³ (vacuum) are left out. Absent for runs made before 29 November 2026 |
 
@@ -143,8 +143,8 @@ attenuation** and **Neutron cross-sections**. The last two show, per material
 of the geometry, the values Geant4 uses in the tracking of that run: one curve
 per process (gammas: photoelectric, Compton, pair production, Rayleigh;
 neutrons: elastic, inelastic, capture and what else the physics list has) and
-their sum, on logarithmic axes. Xenon is always shown; the other materials are
-shown by a tick. The unit is 1/cm or cm²/g (value divided by the density). For
+their sum, on logarithmic axes. The target liquid (xenon or argon) is always shown first; the
+other materials are shown by a tick. The unit is 1/cm or cm²/g (value divided by the density). For
 a run with a source of one energy of that particle the source energy is marked.
 Each figure has PDF and CSV; the CSV holds the stored values.
 
@@ -226,7 +226,7 @@ bin/fmc [--runs FOLDER] [--store NAME] [--exe PATH] COMMAND ...
 | `list` | one row per run |
 | `summary RUN [--from-events]` | the numbers of the Run page; `--from-events`: computed again from the event file |
 | `compare RUN RUN ... [--nsites K\|<=K] [--low KEV] [--high KEV] [--from-events]` | the numbers of the Compare page, the first run as reference |
-| `figure KIND [RUN ...] [--format png\|pdf\|csv] [--bin KEV] [--out FILE \| --stdout]` | a figure: `spectrum`, `r2`, `z`, `positions`, `weights`, `c2`, `geometry`, `comparison`, `comparison_r2`, `comparison_z`, `comparison_map`; `spectrum` with `--nsites <=K` draws the events with 1 to K sites together (the sum of the classes 1..K) and each of 1..K; `attenuation` (gammas) and `cross_sections` (neutrons) with `--material NAME` (default: the first, xenon) and `--unit cm\|g` (1/cm or cm²/g) |
+| `figure KIND [RUN ...] [--format png\|pdf\|csv] [--bin KEV] [--out FILE \| --stdout]` | a figure: `spectrum`, `r2`, `z`, `positions`, `weights`, `c2`, `geometry`, `comparison`, `comparison_r2`, `comparison_z`, `comparison_map`; `spectrum` with `--nsites <=K` draws the events with 1 to K sites together (the sum of the classes 1..K) and each of 1..K; `attenuation` (gammas) and `cross_sections` (neutrons) with `--material NAME` (default: the target liquid, xenon or argon) and `--unit cm\|g` (1/cm or cm²/g) |
 | `cat RUN FILE` | a file of the run folder, to standard output |
 | `delete RUN [RUN ...]` | removes finished runs with their folders; nothing is removed if one of them is not finished |
 | `stop RUN` | ends the unfinished jobs (local: the process; HTCondor: `condor_rm`); jobs that are done are kept and merged |
@@ -358,7 +358,7 @@ webapp/start_dashboard.sh
 
 ### `step5d_dashboard`
 
-Test `tests/check_dashboard.py`, 36 checks:
+Test `tests/check_dashboard.py`:
 
 | Check | Result |
 | --- | --- |
@@ -388,7 +388,7 @@ Test `tests/check_dashboard.py`, 36 checks:
 
 ### `step5e_stbc`
 
-Test `tests/check_stbc.py`, 27 checks. No cluster is used: HTCondor and ssh are
+Test `tests/check_stbc.py`. No cluster is used: HTCondor and ssh are
 replaced by stand-ins (`tests/fake/`). Jobs are local processes; "the other
 machine" is a second checkout with its own run folder, reached through the
 same command lines as a cluster.
@@ -397,7 +397,7 @@ same command lines as a cluster.
 | --- | --- |
 | run of 3 jobs against 3 single runs with the seeds 21, 22, 23 | identical event tables; primaries = sum |
 | merged results against `analysis/fmc.py` on the 3 files together | equal (rate to 1e-12, error to 1e-9) |
-| 1 job against 3 jobs with other seeds, 6×10⁴ primaries | 2.13×10⁻⁵ ± 0.07 against 2.21×10⁻⁵ ± 0.07, −0.8 errors |
+| 1 job against 3 jobs with other seeds, 6×10⁴ primaries | (2.13 ± 0.07)×10⁻⁵ against (2.21 ± 0.07)×10⁻⁵, −0.8 errors |
 | c² of a merged run against c² from the spread of the rates of its 16 jobs | 63.5 against 113; ratio 1.8, allowed 1 ± 1.1 (three errors of a variance from 16 values) |
 | HTCondor: job description; batch identities; result | as expected; equal to the same jobs run locally |
 | a job lost by the batch system | job failed, run incomplete with 40 000 of 60 000 primaries; resubmit runs only that job; result then equal to the full run |

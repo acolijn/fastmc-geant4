@@ -40,7 +40,7 @@ For double-site events both options are needed. They cost a factor of about 2 in
 
 ### A detector with a cryostat
 
-Target of the size of XENONnT (preset `size_xenonnt`, [Example geometries](geometries.md)):
+Target of the size of XENONnT (preset `size-xenonnt`, [Example geometries](geometries.md)):
 5.8 t of xenon, 1 cm PTFE, 7 cm xenon skin, a double-walled titanium cryostat and
 water. Fiducial volume of 4 t, 7.8 cm of xenon to every face of the target. Sources
 uniform in the inner or outer vessel. The accelerated simulation has all physics
@@ -95,10 +95,11 @@ decays):
 ### Computing time
 
 α counts primaries. In the cryostat a primary of the accelerated simulation costs
-more time than a standard one: 8.8 ms against 0.22 ms for 2.615 MeV gamma rays, 29 ms
-against 4.3 ms for neutrons, because the kernel is called at every scatter of the
-walker. The gain in computing time is α divided by that ratio: about 40 (single-site)
-and 160 (double-site) for gamma rays, 4 to 6 for neutrons, for the rate in the whole
+more time than a standard one: 0.86 ms against 0.22 ms for 2.615 MeV gamma rays, 29 ms
+against 4.3 ms for neutrons (with Doppler broadening of the neutron cross-sections),
+because the kernel is called at every scatter of the walker. The gain in computing
+time is α divided by that ratio: about 400 (single-site) and 1600 (double-site) for
+gamma rays from the inner vessel, about 4 for neutrons, for the rate in the whole
 fiducial volume. Deeper inside the fiducial volume the gain per event is much larger.
 
 ## Automated tests
@@ -108,6 +109,7 @@ Actions does on every pull request.
 
 | Test | What it checks |
 | --- | --- |
+| `python_unit` | Python code without Geant4 (pytest): rates and errors of `fmc.py` on events made by hand, the run form of the dashboard, helpers of the run store |
 | `step0_paper_gamma_runs` | the example builds and runs 1000 gammas of 1 MeV in the bare cylinder |
 | `step1_compton` | Compton window probabilities, sampling and integrated cross-section against independent calculations |
 | `step1_attenuation` | attenuation in liquid xenon, Geant4 against NIST XCOM |
@@ -119,14 +121,20 @@ Actions does on every pull request.
 | `step5a_doppler` | single Compton scatters with shell binding and Doppler broadening against Geant4 Livermore |
 | `step5c_electrons` | electrons followed by Geant4 at 2.6 MeV against standard Geant4 with real deposits |
 | `step5d_dashboard` | runs from the dashboard equal the macro run by hand; pages equal `fmc` output |
+| `step5d_hp_doppler` | form setting `hp_doppler`: the macro gets the Geant4 command only when it is off, and Geant4 accepts it |
 | `step5e_stbc` | runs split in jobs on a batch cluster, merge, resubmit, store over ssh (with stand-ins) |
 | `step6_passive` | scatters in passive materials against standard Geant4; no double counting |
 | `step6r_rayleigh` | kernel with Rayleigh scattering against standard Geant4 |
 | `step6g_guards` | guards against silent wrong results |
+| `step6n_old_names` | old names of the example detector (`LXe`, `LXeSkin`, `/detector/lxe...`) still work and give the same events as the new ones |
+| `step6a_argon` | liquid argon target: gamma and neutron kernel runs, kernel against plain Geant4 with matched physics |
 | `step6s_start` | ⁶⁰Co as a radioactive ion against its two gamma lines; primaries counted per decay |
 | `step6c_companions` | companions: ⁶⁰Co in a steel vessel against standard Geant4; veto threshold |
 | `step7_neutron` | neutron attenuation, interactions and follow-out against standard Geant4 |
 | `step7c_neutron_cryostat` | neutrons of 10 MeV in the cryostat geometry against standard Geant4 |
 | `step9_framework` | analysis volume smaller than sampling volume; cryostat preset; source spectrum from a file |
 | `step9p_physics_tables` | Geant4 cross-sections stored with every run, in every output format |
+| `step9q_physics_sample` | `/fastmc/physics/sample`: energy conservation and kinematics of Geant4 neutron final states; the run itself is not touched |
 | `step9s_size_presets` | the four detector sizes: fiducial masses, gamma and neutron runs |
+| `step10_roulette` | Russian roulette on kernel calls: off changes nothing, on keeps the rate (gammas and neutrons) |
+| `step10r_rayleigh_cut` | optical-depth cut on the Rayleigh scatters of the kernel: same rates, far fewer scatters |

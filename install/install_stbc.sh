@@ -3,12 +3,12 @@
 #
 #   mkdir -p /data/<group>/<user>/fastmc && cd /data/<group>/<user>/fastmc
 #   git clone https://github.com/acolijn/fastmc-geant4.git
-#   fastmc-geant4/install/install_stbc.sh
+#   fastmc-geant4/install/install_stbc.sh [--conda DIR] [--tests]
 #
 # Updates afterwards: commit and push on the laptop, then install/update.sh here (git pull, build).
 #
 # Options:  --conda DIR   conda installation to use (default: the conda on PATH)
-#           --tests       run the whole test suite after the build (hours)
+#           --tests       run the whole test suite after the build (takes long)
 #
 # Everything goes into the folder that holds the checkout (<home>):
 #   <home>/env    a new conda environment by prefix, from environment-stbc.yml (Geant4 11.3.2
@@ -17,7 +17,7 @@
 #   <home>/runs   run folders
 #   <home>/site   settings of the batch site (site.sh, condor.extra), made from the examples in
 #                 cluster/ on the first installation and never overwritten; edit them for the site
-#   <home>/conda_base
+#   <home>/conda_base  one line: the conda installation used for <home>/env (read by setup_fastmc.sh)
 # The downloaded packages are removed at the end.
 # Nothing outside <home> is changed: no other environment, no shell start-up file.
 # The script can be started again; steps that are done are skipped.

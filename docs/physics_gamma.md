@@ -50,9 +50,11 @@ $$
 
 the optical depth $\tau$. The distance to the first interaction has the
 density $\mu\, e^{-\mu s}$ with mean $\lambda = 1/\mu$, the mean free path.
-These two formulas are the core of the kernel: $e^{-\tau}$ and its
-complement are the weights $p_1$ and $p_4$, and the interaction point is
-drawn from the truncated density (see [The kernel](kernel.md)).
+These two formulas are the core of the kernel: $e^{-\tau}$ gives the weights
+$p_1$ (no interaction on the way to the fiducial volume) and $p_4$ (escape),
+its complement $1 - e^{-\tau}$ gives $p_2$ (an interaction inside the
+fiducial volume), and the interaction point is drawn from the truncated
+density (see [The kernel](kernel.md)).
 
 The mass attenuation coefficient $\mu/\rho$ hardly depends on the material
 above a few hundred keV, where Compton scattering dominates: it is then
@@ -95,7 +97,8 @@ At the real liquid xenon density of 2.86 g/cm³ the lengths are 5 % longer.
 | 5000 | 0.009 | 0.574 | 0.001 | 0.416 |
 
 Photoabsorption dominates below about 300 keV in xenon, Compton scattering
-from 300 keV to 5 MeV, pair production above.
+from 300 keV to about 6 MeV, pair production above (NIST XCOM: pair production
+overtakes Compton scattering between 6 and 7 MeV).
 
 ### Photoabsorption
 
@@ -171,8 +174,11 @@ most of the smallest deposits, exactly the region of a dark matter search.
 ![Compton angle distribution and scattering functions](img/physics_gamma_compton_angle.png)
 
 *Left: angular distribution per electron, free (dashed) and with $S(x)/Z$
-(solid). Right: incoherent scattering function $S(x)/Z$ and coherent form
-factor $[F(x)/Z]^2$ of xenon (Hubbell et al. 1975), as used by the kernel.*
+(solid). Right: incoherent scattering function $S(x)/Z$ of xenon from the
+Geant4 data set G4EMLOW (`comp/ce-sf-54.dat`, as used by the kernel), and the
+coherent form factor $[F(x)/Z]^2$ of Hubbell et al. (1975), from the Python
+FastMC repository. Not Geant4 cross-sections; computed by the script from
+these tables.*
 
 ![Compton deposit spectra](img/physics_gamma_compton_spectrum.png)
 
@@ -185,9 +191,9 @@ Fraction of Compton scatters with a deposit below $T$, with $S(x)$ and
 | Gamma energy (keV) | $T$ < 1 keV | $T$ < 10 keV | $T$ < 100 keV | $\sigma$ bound / free |
 | --- | --- | --- | --- | --- |
 | 238.6 | 6.2×10⁻³ (1.2×10⁻²) | 0.093 (0.112) | 0.818 (0.825) | 0.962 |
-| 609.3 | 1.3×10⁻³ (2.6×10⁻³) | 0.021 (0.026) | 0.233 (0.241) | 0.989 |
-| 1332.5 | 4.1×10⁻⁴ (7.9×10⁻⁴) | 6.4×10⁻³ (7.9×10⁻³) | 0.075 (0.078) | 0.996 |
-| 2614.5 | 1.5×10⁻⁴ (3.0×10⁻⁴) | 2.4×10⁻³ (3.0×10⁻³) | 0.029 (0.030) | 0.998 |
+| 609.3 | 1.3×10⁻³ (2.6×10⁻³) | 0.021 (0.026) | 0.233 (0.241) | 0.990 |
+| 1332.5 | 4.1×10⁻⁴ (7.9×10⁻⁴) | 6.4×10⁻³ (7.9×10⁻³) | 0.075 (0.078) | 0.997 |
+| 2614.5 | 1.5×10⁻⁴ (3.0×10⁻⁴) | 2.4×10⁻³ (3.0×10⁻³) | 0.029 (0.030) | 0.999 |
 
 Binding halves the rate of deposits below 1 keV and lowers that below 10 keV
 by about 20 %; it hardly changes the total cross-section above 500 keV.
@@ -207,7 +213,7 @@ $J_i$ its Compton profile, and $p_z$ the projection of the electron momentum
 on the momentum transfer,
 
 $$
-p_z = -\,m_ec\;\frac{E E'(1-\cos\theta) - m_ec^2 (E - E')}
+p_z = m_ec\;\frac{E E'(1-\cos\theta) - m_ec^2 (E - E')}
 {m_ec^2\,\sqrt{E^2 + E'^2 - 2EE'\cos\theta}} .
 $$
 
@@ -300,7 +306,9 @@ The relation between deposit and angle is
 $1-\cos\theta = m_e c^2\,(1/(E-T) - 1/E)$.
 
 Tables are built once for 1 keV to 20 MeV (50 per decade) and interpolated in
-energy. The class has no Geant4 dependence and is read-only after construction.
+energy. The class is read-only after construction. Its only use of Geant4 is
+to find the data set: the scattering function is read from the directory that
+`G4FindDataDir("G4LEDATA")` gives.
 
 #### Angular grid
 
@@ -336,8 +344,9 @@ Klein-Nishina, for xenon and gamma energies from 0.2 to 2.6 MeV:
 | --- | --- | --- | --- |
 | 0.51 to 0.54 | 0.73 to 0.76 | 0.81 to 0.84 | 0.93 to 0.97 |
 
-Not included, as in the paper: Doppler broadening, the smearing of $T$ at a
-fixed angle by the momentum of the bound electron.
+Not included by default, as in the paper: Doppler broadening, the smearing
+of $T$ at a fixed angle by the momentum of the bound electron. See the option
+"Shell binding and Doppler broadening in the kernel" below.
 
 ### Attenuation coefficients in the kernel
 
@@ -355,7 +364,7 @@ Rayleigh (coherent) scattering is left out by default, as in the Python code
 | Source | Command | Definition |
 | --- | --- | --- |
 | Geant4 (default) | `/fastmc/gamma/xsec geant4` | `G4EmCalculator`, processes `phot`, `compt`, `conv` of the physics list in use, tabulated at 200 points per decade |
-| XCOM | `/fastmc/gamma/xsec xcom` | NIST XCOM table with linear interpolation, as in the Python code; for materials of one element with a table (xenon) |
+| XCOM | `/fastmc/gamma/xsec xcom` | NIST XCOM table with linear interpolation, as in the Python code; only for xenon (Z = 54, table `data/xcom_Z54.txt`) |
 
 `/fastmc/gamma/dump <material> <file>` writes the coefficients to a CSV file.
 
@@ -488,9 +497,9 @@ Livermore, 10⁷ scatters each:
 | 0 to 50 | 1.001 ± 0.001 | 0.998 ± 0.002 | 1.006 ± 0.004 | 0.98 |
 
 The steps at the shell edges are reproduced. At 0.2 MeV, where the statistics
-are best, the agreement is 0.5 % or better in every window. The remaining
-differences at that level come from the scattering function: Hubbell's table
-here, the EPDL parametrisation in the Livermore model.
+are best, the agreement is 0.5 % or better in every window. Both use the same
+scattering function data (G4EMLOW); the cause of the remaining differences at
+that level has not been identified.
 
 ![Deposit spectra with shell binding and Doppler broadening](img/doppler_step5a.png)
 

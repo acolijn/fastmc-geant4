@@ -41,7 +41,8 @@ gamma would do next towards the fiducial volume: it is transported there
 without interaction (weight p1), forced to interact inside (p2), with a deposit
 inside the chosen recoil window (p3), and the scattered photon leaves without
 a further deposit (p4). The product of the weights is the probability of that
-event. Every simulated primary so contributes to the result, where plain
+event. A primary so gives a weighted event whenever its line of flight, from
+the start point or from a scatter, crosses the fiducial volume, where plain
 Monte Carlo needs thousands to millions of primaries per event.
 
 ## Where to start

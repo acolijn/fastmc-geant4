@@ -26,7 +26,8 @@ kernel forces, and it has no weight. It is followed as it happens:
 
 This is exact: Rayleigh scattering and the other processes are independent,
 so one can be sampled as it happens and the other forced. No symmetry is
-assumed; it works in every material and with every other option.
+assumed; it works in every material and with every other option. Not every
+physics list is supported; see the end of this section.
 
 ### Cut on the optical depth
 
@@ -34,8 +35,8 @@ assumed; it works in every material and with every other option.
 /fastmc/gamma/rayleighCut 50     # default 50; 0 = no cut
 ```
 
-A photon degraded by Compton scattering has a short Rayleigh length in xenon (about 2 cm at
-100 keV) but an even shorter absorption length (below 1 mm). Without a cut its drawn path
+A photon degraded by Compton scattering has a short Rayleigh length in xenon (about 3 cm at
+100 keV, 3.0 g/cm³, NIST XCOM) but an even shorter absorption length (about 1.9 mm). Without a cut its drawn path
 is a random walk of hundreds of Rayleigh scatters to the world boundary, each one a new
 navigator trace, far beyond the point where the photon would have been absorbed: in the
 XENONnT-size geometry at 2.615 MeV (settings of the paper's run X2) about 2500 scatters per
@@ -65,8 +66,14 @@ From Geant4, of the physics list in use:
 | element of a compound | `SelectRandomAtom` of the Rayleigh model |
 | direction | angular generator of the Rayleigh model (form factor) |
 
-The physics list must have Rayleigh scattering (process `Rayl`); every
-electromagnetic constructor of Geant4 has it, also `G4EmStandardPhysics`.
+The physics list must have Rayleigh scattering as a separate process `Rayl`,
+so the general gamma process must be off (`/process/em/UseGeneralProcess false`
+before `/run/initialize`; fastmc needs this anyway). The Rayleigh model must
+have a separate angular generator. That is the Livermore Rayleigh model, used by
+the electromagnetic constructors `G4EmStandardPhysics`,
+`G4EmStandardPhysics_option3`, `G4EmStandardPhysics_option4` and
+`G4EmLivermorePhysics`. The Penelope model (`G4EmPenelopePhysics`) has no
+such generator: with it the run stops with a message that names the model.
 
 Output: column `nrayleigh` per event, the number of Rayleigh scatters on the
 path. On the last part of the path (after the last interaction) the scatters

@@ -29,7 +29,7 @@ conda env create -f environment.yml
 conda activate fastmc
 cmake -S . -B build -G Ninja && cmake --build build
 ctest --test-dir build -L quick -j 4 --output-on-failure   # the quick tests, as in CI
-ctest --test-dir build --output-on-failure            # all tests (about 10 minutes)
+ctest --test-dir build -j 4 --output-on-failure          # all tests (about 20 minutes with -j 4)
 pytest tests/python
 mkdocs build --strict
 ```

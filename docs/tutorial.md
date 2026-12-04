@@ -8,12 +8,16 @@ on a computer with 4 threads. They show the usual way of working with `fastmc`:
 2. run the accelerated simulation where standard Geant4 has (almost) none;
 3. read the output and compute rates, errors and the acceleration factor.
 
-Build first ([Installation](installation.md)). All commands below are given in
-the build folder.
+Build first ([Installation](installation.md)). The runs below are started in
+the build folder, so their output files go there:
+
+```bash
+cd build
+```
 
 ## The detector and the source
 
-Preset `size_xenonnt` ([Example geometries](geometries.md)): a xenon target of
+Preset `size-xenonnt` (file `presets/size_xenonnt.mac`, [Example geometries](geometries.md)): a xenon target of
 radius 65 cm and height 150 cm (5.8 t), 1 cm PTFE, a xenon skin of 7 cm, a
 titanium cryostat with two walls of 1 cm and 5 cm of vacuum between them, and
 water. The target and the skin are active volumes. The source is gamma rays of
@@ -32,7 +36,7 @@ The settings shared by the runs are in `macros/tutorial_common.mac`:
 /fastmc/gamma/trackElectrons true
 /fastmc/gamma/electronThreshold 10 keV
 /fastmc/windowMargin 30 keV
-/fastmc/followOut all                    # needed with material behind the xenon
+/fastmc/followOut all                    # needed with material behind the active volumes
 /fastmc/passiveScatters true
 /fastmc/companions true
 /fastmc/clusterSites true                # sites merged within 3 mm, as below
@@ -55,9 +59,9 @@ fiducial volume and no energy window.
 ./examples/detector/detector macros/tutorial_check.mac       # accelerated, 10⁵ primaries
 ```
 
-The two macros differ in one line: `/fastmc/analog/enable true` (standard
-Geant4, written in the same format) or `/fastmc/enable true` (accelerated).
-Both have
+The two macros differ in the mode, `/fastmc/analog/enable true` (standard
+Geant4, written in the same format) or `/fastmc/enable true` (accelerated), and
+in the output file, the random seeds and the number of primaries. Both have
 
 ```
 /fastmc/fv/cylinder 65 150 0 0 0 cm
@@ -78,7 +82,7 @@ the energy window of a dark matter search:
 ```
 
 The output files are `tutorial_standard.h5`, `tutorial_check.h5` and
-`tutorial_accelerated.h5` in the folder where the application runs.
+`tutorial_accelerated.h5` in the folder where the application runs, here `build/`.
 
 ## Analysis
 
@@ -86,11 +90,20 @@ The output files are `tutorial_standard.h5`, `tutorial_check.h5` and
 python ../examples/analysis/tutorial.py .
 ```
 
-The script uses the analysis module `analysis/fmc.py`
-([Plain Geant4 reference and analysis](analysis.md)):
+The argument is the folder with the three files. The script prints the table
+below and writes the figure `tutorial.png` into the same folder.
+
+It uses the analysis module `analysis/fmc.py`
+([Plain Geant4 reference and analysis](analysis.md)). The core of it, run from
+the build folder:
 
 ```python
+import sys
+sys.path.insert(0, "../analysis")                         # folder of fmc.py
+import numpy as np
 import fmc
+
+edges = np.arange(0.0, 251.0, 25.0)                       # keV
 
 run = fmc.load("tutorial_accelerated.h5")                 # one row per weighted event
 mask = run.select(nsites=1, edep=(0.0, 250.0))            # single sites, 0 to 250 keV
@@ -109,31 +122,31 @@ sites, path of the walker, run information) come from `fmc.read_tables`.
 Output of one run of the tutorial (your numbers differ within the errors):
 
 ```text
-standard Geant4, whole target, all deposits: 500000 primaries
-  1 site(s): rate 6.406e-03 +- 1.1e-04 per primary   (acceleration factor 1)
-  2 site(s): rate 1.239e-02 +- 1.6e-04 per primary
-  3 site(s): rate 1.052e-02 +- 1.4e-04 per primary
+standard Geant4, whole target, all deposits: 500000 primaries, 19362 events in the file
+  1 site(s): rate 6.120e-03 +- 1.1e-04 per primary   (3060 events; acceleration factor 1; variance of the variance 0.00032)
+  2 site(s): rate 1.263e-02 +- 1.6e-04 per primary   (6314 events; acceleration factor 1; variance of the variance 0.00015)
+  3 site(s): rate 1.072e-02 +- 1.5e-04 per primary   (5359 events; acceleration factor 1; variance of the variance 0.00018)
 
-accelerated, whole target, all deposits: 100000 primaries
-  1 site(s): rate 6.553e-03 +- 1.6e-04 per primary   (acceleration factor 3)
-  2 site(s): rate 1.256e-02 +- 1.7e-04 per primary   (acceleration factor 4)
-  3 site(s): rate 1.042e-02 +- 1.3e-04 per primary   (acceleration factor 6)
+accelerated, whole target, all deposits: 100000 primaries, 358951 events in the file
+  1 site(s): rate 6.328e-03 +- 1.5e-04 per primary   (226121 events; acceleration factor 3; variance of the variance 0.006)
+  2 site(s): rate 1.239e-02 +- 1.7e-04 per primary   (72719 events; acceleration factor 4; variance of the variance 0.0018)
+  3 site(s): rate 1.030e-02 +- 1.3e-04 per primary   (42071 events; acceleration factor 6; variance of the variance 0.0015)
 
-accelerated, fiducial volume of 4 t, 0 to 250 keV: 300000 primaries
-  1 site(s): rate 3.449e-07 +- 2.8e-08 per primary   (acceleration factor 1,503)
-  2 site(s): rate 5.609e-08 +- 5.8e-09 per primary   (acceleration factor 5,484)
-  3 site(s): rate 8.239e-09 +- 1.6e-09 per primary   (acceleration factor 11,266; variance of the variance 0.43)
+accelerated, fiducial volume of 4 t, 0 to 250 keV: 300000 primaries, 555528 events in the file
+  1 site(s): rate 3.112e-07 +- 2.3e-08 per primary   (460416 events; acceleration factor 1,978; variance of the variance 0.039)
+  2 site(s): rate 5.533e-08 +- 5.2e-09 per primary   (74249 events; acceleration factor 6,894; variance of the variance 0.059)
+  3 site(s): rate 6.974e-09 +- 1.9e-09 per primary   (18472 events; acceleration factor 6,707; variance of the variance 0.4)
+  (variance of the variance above 0.1: the error is not reliable yet, run more primaries)
 
 accelerated / standard, whole target:
-  1 site(s): 1.023 +- 0.030
-  2 site(s): 1.014 +- 0.019
-  3 site(s): 0.990 +- 0.018
+  1 site(s): 1.034 +- 0.031
+  2 site(s): 0.981 +- 0.018
+  3 site(s): 0.961 +- 0.018
 
-fiducial volume, single sites below 250 keV: 3.45e-07 per primary, i.e. 0.2 events
-expected in the 500000 primaries of the standard run
+fiducial volume, single sites below 250 keV: 3.11e-07 per primary, i.e. 0.2 events expected in the 500000 primaries of the standard run
 
 mean weight factors of single-site events in the fiducial volume:
-  p1 0.00047  p2 0.839  p3 0.332  p4 0.977
+  p1 0.000328  p2 0.816  p3 0.308  p4 0.983
   share of the rate from photons that scattered in passive material first: 20%
 ```
 
@@ -141,17 +154,18 @@ mean weight factors of single-site events in the fiducial volume:
 
 How to read it:
 
-- **The check.** In the whole target the two simulations agree. There is no
+- **The check.** In the whole target the two simulations agree within about
+  two standard deviations. There is no
   self-shielding there, so the accelerated simulation gains little (acceleration
   factor 3 to 6): this selection is for the check, not for production.
 - **The fiducial volume.** Standard Geant4 would need about 3×10⁶ primaries for
   one single-site event below 250 keV. The accelerated simulation has the rate to
-  8 % with 3×10⁵ primaries, and the spectrum. The acceleration factor is 1500
-  for single and 5500 for double sites. In computing time the gain is smaller:
-  here a primary of the accelerated simulation costs about 40 times more than a
+  7 % with 3×10⁵ primaries, and the spectrum. The acceleration factor is about 2000
+  for single and 7000 for double sites. In computing time the gain is smaller:
+  here a primary of the accelerated simulation costs about 10 times more than a
   standard one ([Validation](validation.md)).
 - **The weights.** The photon reaches the fiducial volume without interaction
-  with a probability of 5×10⁻⁴ (`p1`); that is the self-shielding. A fifth of the
+  with a probability of 3×10⁻⁴ (`p1`); that is the self-shielding. A fifth of the
   rate comes from photons that scattered in the cryostat or the PTFE first.
 - **The error.** Always look at the variance of the variance. Above 0.1, as for
   three sites here, a few primaries carry much of the weight and the quoted

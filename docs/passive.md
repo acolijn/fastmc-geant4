@@ -18,11 +18,13 @@ the kernel; see [Rayleigh scattering](rayleigh.md)):
    application, through the passive materials.
 3. After every real interaction of the walker in a passive material the
    kernel is called again, with the new position, direction and energy.
-4. The walker goes on through any volume, also through xenon it crosses
-   without interaction (a skin, a corner of the target), and is stopped at
-   its first interaction in an active volume. An interaction in the FV on
-   that flight is the kernel event of the last start point; the walker going
-   on is the case that it does not interact there.
+4. The walker goes on through any volume, also through an active volume it
+   crosses without interaction (a skin, a corner of the target), and is
+   stopped at its first interaction in an active volume: for a gamma a
+   Compton scatter, photoelectric absorption or pair production (a Rayleigh
+   scatter does not stop it), for a neutron any interaction. An interaction
+   in the FV on that flight is the kernel event of the last start point; the
+   walker going on is the case that it does not interact there.
 
 Each kernel call estimates the probability that the particle, in the state it
 has at that moment, goes on to the FV and makes an event there. Summed over

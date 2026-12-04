@@ -16,7 +16,9 @@ For a gamma of energy $E$ at point $\mathbf{r}$ with direction $\mathbf{d}$:
 3. **Forced interaction**, weight $p_2$: the probability of an interaction
    inside the FV, given arrival at the entry. For one crossing of length $L$
    in one material this is $1 - \exp(-\mu L)$. The interaction point is drawn
-   from the exponential distribution cut at the exit.
+   from the exponential distribution cut at the exit. The interaction is
+   forced only on the parts of the FV that lie in active volumes; passive
+   material inside the FV solid attenuates but gives no event.
 4. **Process**: Compton scattering or absorption, in the ratio of their
    attenuation coefficients at the interaction point.
     - Absorption (photoelectric effect, pair production): deposit $E$, no
@@ -26,9 +28,25 @@ For a gamma of energy $E$ at point $\mathbf{r}$ with direction $\mathbf{d}$:
 5. **Escape**, weight $p_4 = \exp(-\tau_4)$, Compton only: the scattered
    photon of energy $E - T$ leaves without an interaction in an active volume.
    $\tau_4$ sums over the segments in active volumes along the new direction.
+   With `/fastmc/followOut all` the sum stops where the photon leaves the
+   active volume it is in; from there Geant4 follows it
+   ([Neutrons](neutrons.md), "Follow-out").
 
-The event weight is $w = w_\text{walker}\, p_1 p_2 p_3 p_4$. Each factor is
-stored separately. Without a recoil window $p_3 = 1$.
+The event weight is
+
+$$
+w = w_\text{walker}\, p_1\, p_2\, p_3\, p_4\, p_m\, p_\text{roulette} ,
+$$
+
+with $p_m$ the factor for sites of several particles in the FV
+([Companions](companions.md), 1 without companions) and $p_\text{roulette}$
+the factor of the Russian roulette (see [below](#russian-roulette), 1 when it
+is off). Each factor is stored separately.
+
+Without a recoil window $p_3 = 1$ for one interaction. For $N$ interactions
+$p_3$ is the product of $f_{inc}$ (the Compton fraction of the attenuation
+coefficient) over the first $N - 1$ interactions: those must be Compton
+scatters, absorption is not allowed there (see "Recoil window" below).
 
 For an FV that the ray crosses more than once, step 3 is generalised: $p_2$ is
 the sum over the FV segments of (survival up to the segment) ×
@@ -81,13 +99,18 @@ Python code with its `edep_max` budget. The lower limit is new.
 `FmcPhysics` attaches the process `FmcProcess` to all particles. With
 `/fastmc/enable false` it does nothing. With `/fastmc/enable true` it calls the
 kernel where a gamma ray or neutron is born and after every interaction of it in
-a passive material, and stops it at its first interaction in an active volume
+a passive material, and stops it at its first Compton scatter, photoelectric
+absorption or pair production in an active volume (a Rayleigh scatter does not
+stop it; for neutrons any interaction does)
 ([Passive scatters and electron tracking](passive.md),
 [Sources and start rule](sources.md)).
 
-Minimal macro for the bare cylinder of the first paper:
+Minimal macro for the bare cylinder of the first paper. fastmc needs the
+separate gamma processes of Geant4: the general gamma process must be off
+before `/run/initialize`, or the run stops.
 
 ```
+/process/em/UseGeneralProcess false
 /fastmc/enable true
 /fastmc/active/add Target
 /fastmc/fv/cylinder 57 134 0 0 0 cm
@@ -105,8 +128,8 @@ primary is the sum of the weights divided by the number of primaries.
 
 Option, off by default (`/fastmc/roulette/use true`). Most events from start points far
 from the fiducial volume carry a negligible weight: in a XENONnT-size detector with a
-2.6 MeV source about 80 % of the events have a weight below 1e-12 and together they carry
-about 1e-8 of the rate. Since p2, p3 and p4 are probabilities, walker weight × p1 is an
+2.6 MeV source (settings of the paper's run X2) about 80 % of the events have a weight
+below 1e-12, and together they carry about 1e-8 of the rate. Since p2, p3 and p4 are probabilities, walker weight × p1 is an
 upper bound of the weight of every event of a start point. The first ray of a start point
 is traced once and shared by all numbers of interactions (always, also without the option);
 if the bound is below the threshold (`/fastmc/roulette/threshold`, default 1e-12), the kernel runs with
@@ -114,9 +137,9 @@ probability q (`/fastmc/roulette/survival`, default 0.1) and its events get the 
 1/q, stored as `p_roulette`. The estimate stays unbiased; works for any geometry (p1 is
 taken along the actual ray).
 
-Without kernel Rayleigh scattering the first ray is a straight line, and the output with
-the option off is identical, event by event, to that of the code before the option.
-Measured on a laptop (XENONnT-size inner vessel source, 2.615 MeV, nscatter 1 to 4,
+Sharing the first ray does not change the output: without kernel Rayleigh scattering the
+first ray is a straight line, and with the option off the events are the same, event by
+event, as when the ray is traced anew for every number of interactions. Measured on a laptop (XENONnT-size inner vessel source, 2.615 MeV, nscatter 1 to 4,
 follow-out all), ms per primary:
 
 | | kernel Rayleigh off | kernel Rayleigh on (cut 50) |
@@ -161,5 +184,7 @@ Comparisons with standard Geant4: [Validation](validation.md).
 
 ## Limits
 
-- The fiducial volume material must be a single element with a scattering
-  function table (xenon at present).
+- The fiducial volume material must be a single element. Any element works:
+  its scattering function S(x) is read from the Geant4 data set G4EMLOW
+  (`comp/ce-sf-<Z>.dat`). The XCOM option (`/fastmc/gamma/xsec xcom`) has a
+  table for Z = 54 (xenon) only.

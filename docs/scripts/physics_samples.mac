@@ -3,6 +3,7 @@
 # Writes the CSV files into the current directory; then
 #   python docs/scripts/physics_figures.py ... --samples-dir examples/detector
 /control/execute presets/size_xenonnt.mac
+/process/em/UseGeneralProcess false
 /run/numberOfThreads 1
 /run/initialize
 /fastmc/physics/sample neutron hadElastic LXe 0.1 MeV 100000 el_LXe_0.1MeV.csv

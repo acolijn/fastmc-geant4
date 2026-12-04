@@ -42,14 +42,9 @@ Energies in keV, lengths in mm.
 | `volume0`, `material0` | volume and material where the primary started |
 | `npassive` | number of scatters in passive material before the kernel start |
 | `nrayleigh` | number of Rayleigh scatters on the photon path of the kernel (option `/fastmc/gamma/rayleigh`) |
-
-Run information also holds `incomplete_rays`: kernel calls that gave no event
-because a ray did not reach the world boundary (geometry problem; should be 0),
-and `roulette_skipped`: kernel calls skipped by the Russian roulette (counted in
-`kernel_calls`).
-Sites have the column `edep_nr`: the part of `edep` that is a nuclear recoil
-([Neutrons](neutrons.md)).
 | `nsites` | number of deposits in the FV |
+| `tracked` | 1 if particles of the event were handed to Geant4 (electrons with `/fastmc/gamma/trackElectrons`, secondaries of a neutron interaction, the particle that leaves the active volume); the sites are then the clustered Geant4 deposits |
+| `edep_kernel` | summed deposit in the FV as the kernel made it, before any Geant4 tracking |
 
 `sites` — one row per energy deposit in the FV
 
@@ -58,7 +53,8 @@ Sites have the column `edep_nr`: the part of `edep` that is a nuclear recoil
 | `event`, `site` | event index; 0, 1, ... in the order of the interactions |
 | `x`, `y`, `z` | position |
 | `edep` | deposited energy |
-| `process` | `compt`, `phot`, or `edep` (clustered real deposits of the plain Geant4 mode) |
+| `process` | gammas: `compt`, `phot`, `conv`; neutrons: the name of the Geant4 process (`hadElastic`, `neutronInelastic`, `nCapture`, ...); `edep` for clustered deposits (plain Geant4 mode, tracked events, or merged sites) |
+| `edep_nr` | the part of `edep` that is a nuclear recoil ([Neutrons](neutrons.md)) |
 
 `path` — one row per scatter of the particle on its way to the FV
 
@@ -78,14 +74,34 @@ Sites have the column `edep_nr`: the part of `edep` that is a nuclear recoil
   attribute `names` of the dataset. **The numbering is per file**, in the
   order in which the names first appear: in one job file of a run 0 can be
   `gamma` and 1 `neutron`, in another the other way round. Always translate
-  through `names` (as `fmc.read_tables` does); never cut on the integer. Run information as attributes of the file
-  (`mode`, `primaries`, `kernel_calls`, `weighted_events`, `wall_seconds`) and
-  of the group `settings` (every `/fastmc/` command with its value).
+  through `names` (as `fmc.read_tables` does); never cut on the integer.
+  Run information as attributes of the file (`mode`, `units`, `primaries`,
+  `kernel_calls`, `weighted_events`, `incomplete_rays`, `roulette_skipped`,
+  `wall_seconds`) and of the group `settings` (every `/fastmc/` command with
+  its value).
 - **ROOT**: trees `events`, `sites`, `path` with the same columns; text
-  columns as strings. Run information as `TParameter` and `TNamed` objects,
-  settings in the directory `settings`.
-- **CSV**: one line per site with the event columns repeated; no `path`
-  table. Run information in `<file>.meta.json`.
+  columns as strings. Run information as `TParameter` and `TNamed` objects
+  with the same names, settings in the directory `settings`.
+- **CSV**: one line per site, with the event columns repeated. The header is
+
+    ```
+    event,nscatter,site,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,
+    edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh,edep_nr_keV,pm,p_roulette
+    ```
+
+    (one line in the file). Units are in the column names. Note the names:
+    here `event` is the Geant4 event number of the primary (`primary` in the
+    other formats) and `index` is the index of the weighted event (`event` in
+    the other formats). The columns `particle`, `volume0`, `material0` and
+    `nsites` and the `path` table are not written. Run information in
+    `<file>.meta.json` (`mode`, `primaries`, `kernel_calls`,
+    `weighted_events`, `incomplete_rays`, `roulette_skipped`,
+    `wall_seconds`, `settings`).
+
+Run information in all formats holds `incomplete_rays`: kernel calls that gave
+no event because a ray did not reach the world boundary (geometry problem;
+should be 0), and `roulette_skipped`: kernel calls skipped by the Russian
+roulette (counted in `kernel_calls`).
 
 The number of primaries is part of the run information. It is needed for
 every rate, and it cannot be found from the events: primaries without an event
@@ -136,11 +152,13 @@ afterwards (tabs on the run page of the dashboard).
 
 Layout:
 
-- HDF5: `physics/gamma/energy`, `physics/gamma/<material>/<process>`, attribute
-  `density` per material; the same under `physics/neutron`.
+- HDF5: `physics/gamma/energy` (MeV), `physics/gamma/<material>/<process>`
+  (1/cm), attribute `density` (g/cm³) per material; the same under
+  `physics/neutron`. The group `physics` has the attributes `units` and
+  `source`.
 - ROOT: tree `physics` with one row per value: `particle`, `material`,
-  `density`, `process`, `energy`, `value`.
-- CSV: file `<name>.physics.csv` with the same columns.
+  `density`, `process`, `energy`, `value` (MeV, 1/cm, g/cm³).
+- CSV: file `<name>.physics.csv` with the columns `particle,material,density_g_cm3,process,energy_MeV,value_per_cm`.
 
 In Python: `fmc.read_physics(path)`.
 

@@ -8,7 +8,7 @@
 /fastmc/active/add Target
 /fastmc/active/add Skin
 
-# Gamma physics of the kernel, as in the paper: Klein-Nishina x S(x) with shell
+# Gamma physics of the kernel: Klein-Nishina x S(x) with shell
 # binding and Doppler broadening, Rayleigh scattering on the path, electrons above
 # 10 keV and positrons followed by Geant4, the outgoing photon followed as well.
 /fastmc/gamma/doppler true

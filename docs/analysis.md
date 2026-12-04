@@ -12,7 +12,7 @@ Geant4 run in the format of the kernel, with weight 1.
 ```
 /fastmc/enable false
 /fastmc/analog/enable true
-/fastmc/analog/mode gamma        # or: deposits
+/fastmc/analog/mode gamma        # or: deposits, neutron
 /fastmc/active/add Target
 /fastmc/fv/cylinder 57 134 0 0 0 cm
 /fastmc/window 0 250 keV         # optional
@@ -25,6 +25,7 @@ volume outside the FV**. That is the selection the kernel makes.
 | Mode | Sites | Use |
 | --- | --- | --- |
 | `gamma` | the interactions of the primary gamma (Compton scatter, photoelectric absorption, pair production); deposit = energy lost by the gamma there; secondary particles are stopped | same physics as the kernel: every deposit local. Test of the method |
+| `neutron` | the interactions of the primary neutron (a neutron leaving an inelastic scatter is followed on); deposit = energy deposited in the step plus the energy of the nuclei and light ions made there; every other particle is stopped. Site `process` is the Geant4 process name | same physics as the neutron kernel. Test of the method ([Neutrons](neutrons.md)) |
 | `deposits` | all real energy deposits of all particles, grouped: deposits closer than `/fastmc/analog/clusterRadius` (default 3 mm) form one site | what a detector sees. Shows what the kernel leaves out |
 
 With a window only events inside it are written. Events that can no longer
@@ -67,10 +68,13 @@ one selection.
 
 | Key | Meaning |
 | --- | --- |
+| `primaries` | number of primaries N of the run |
+| `events` | number of selected weighted events |
+| `primaries_with_event` | number of primaries with at least one selected event |
 | `rate`, `error` | $R$ and $\sigma_R$ |
 | `c2`, `c2_error` | $c^2$ and its error |
 | `vov` | variance of the variance; above 0.1 the error is not reliable |
-| `fraction` | fraction of primaries with a selected event |
+| `fraction` | fraction of primaries with a selected event; absent when no event is selected |
 | `weight_efficiency` | $(\sum w)^2 / (n \sum w^2)$ over the selected events |
 | `largest_share` | share of the largest score in the sum |
 
@@ -149,4 +153,5 @@ In the bare cylinder the time per primary is about the same on both sides,
 and the gain in computing time is the acceleration factor itself. With passive
 materials around the xenon the kernel is called after every scatter of the
 walker, and a primary costs more: in the cryostat geometry of the
-[Validation](validation.md) page about 40 times more for gamma rays.
+[Validation](validation.md) page about 4 times more for gamma rays (0.86 ms
+against 0.22 ms).

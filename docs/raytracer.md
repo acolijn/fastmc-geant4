@@ -32,12 +32,11 @@ rotation in the world frame, which selects a region of space. It can be any
 
 The FV of the paper: `/fastmc/fv/cylinder 57 134 0 0 0 cm`.
 
-For any other shape, build the solid in code:
-
-```cpp
-auto* solid = new G4Torus("MyFV", 0., 7.*cm, 25.*cm, 0., twopi);
-FmcFiducial fiducial(solid, rotation, position);   // point p of the solid is at rotation * p + position
-```
+For any other shape, place a volume of that shape in the geometry and give
+its name to `/fastmc/fv/volume`. The volume must be placed once. Such a
+volume is a volume of its own for the classes above: if it is a daughter of
+the target, make it active too (by name or with `/fastmc/active/addMaterial`),
+because the interaction is forced only in active volumes.
 
 ## What a traced ray contains
 
@@ -53,9 +52,11 @@ has one material and lies fully inside or fully outside the FV.
 
 A convex FV gives at most one interval. An FV that is not convex can give
 several: a ray through a box with a hole enters, leaves at the hole, and
-enters again. The kernel will force the interaction on the union of the
+enters again. The kernel forces the interaction on the union of the
 intervals; the material between two intervals counts as path without
-interaction.
+interaction. Only the segments of an interval that lie in an active volume
+take the forced interaction: passive material inside the FV solid only
+attenuates.
 
 `ray.OpticalDepth(mu, from, to, onlyActive)` and
 `ray.FiducialOpticalDepth(mu, from, to)` sum attenuation coefficient times
