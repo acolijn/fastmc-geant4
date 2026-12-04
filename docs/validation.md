@@ -124,6 +124,7 @@ Actions does on every pull request.
 | `step5d_hp_doppler` | form setting `hp_doppler`: the macro gets the Geant4 command only when it is off, and Geant4 accepts it |
 | `step5e_stbc` | runs split in jobs on a batch cluster, merge, resubmit, store over ssh (with stand-ins) |
 | `step6_passive` | scatters in passive materials against standard Geant4; no double counting |
+| `step6f_followout` | follow-out: a history that crosses the PTFE into the skin of the fiducial volume is counted once |
 | `step6r_rayleigh` | kernel with Rayleigh scattering against standard Geant4 |
 | `step6g_guards` | guards against silent wrong results |
 | `step6n_old_names` | old names of the example detector (`LXe`, `LXeSkin`, `/detector/lxe...`) still work and give the same events as the new ones |

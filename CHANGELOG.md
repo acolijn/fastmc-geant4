@@ -15,6 +15,14 @@
   `roulette_skipped` of ROOT files.
 - Texts of the web form and the example say "target" instead of "LXe"; warning codes are unique
   (`fastmc005`, `fastmc093` new); comments brought up to date.
+- Follow-out (`/fastmc/followOut neutron|all`): the second and later interactions are forced
+  only up to the first segment on their line that is not active, where the follow-out hands
+  the particle to Geant4. Before, they were forced along the whole line, and a history in which
+  the particle crosses passive material and interacts in the fiducial volume again (through the
+  PTFE wall into the skin) was counted by the kernel and again by the followed particle. Affects
+  only fiducial volumes that a line can leave through passive material and enter again; in the
+  cryostat preset with a fiducial volume reaching into the skin the two-site rate was 9 % too
+  high. Test `step6f_followout`.
 - Argon target in the example detector: `/detector/targetElement Ar` (liquid argon, 1.396 g/cm3, in
   target and skin); `fmcrun` setting `target_element`, web form "Target liquid". Test
   `step6a_argon` (kernel runs for gammas and neutrons, kernel against plain Geant4 in argon).

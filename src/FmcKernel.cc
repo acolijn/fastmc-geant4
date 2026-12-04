@@ -205,19 +205,25 @@ void FmcKernel::Escape(const std::function<double(const G4Material*)>& mu, doubl
 }
 
 double FmcKernel::ForceInteraction(const std::function<double(const G4Material*)>& muOf,
-                                   double from, std::size_t& chosenSegment, double& distance)
+                                   double from, bool toFirstPassive, std::size_t& chosenSegment,
+                                   double& distance)
 {
   // Probability of the first interaction in each fiducial segment beyond
   // from: (survival up to the segment) * (1 - exp(-mu * length)).
   // For one segment the sum is 1 - exp(-mu L), as in the Python code. For a
   // fiducial volume crossed more than once, the material between the
   // crossings attenuates but gives no event.
+  // With toFirstPassive the search ends at the first segment that is not
+  // active: there the follow-out hands the particle to Geant4 (Escape), and
+  // an interaction beyond it would be counted twice, once here and once as a
+  // site of the particle followed by Geant4.
   fPieces.clear();
   double survival = 1.;
   double total = 0.;
   for (std::size_t i = 0; i < fRay.segments.size(); ++i) {
     const auto& segment = fRay.segments[i];
     if (segment.end <= from) continue;
+    if (toFirstPassive && segment.volumeClass != FmcVolumeClass::Active) break;
     const double mu = muOf(segment.material);
     const double tau = mu * (segment.end - std::max(segment.begin, from));
     // Only in an active volume: a fiducial solid may reach into passive material.
@@ -304,7 +310,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     double distance = 0.;
     const double p2 = ForceInteraction(
       [this, energy](const G4Material* m) { return fPhysics.Attenuation(m, energy).Total(); },
-      from, segmentIndex, distance);
+      from, fFollowOut && scatter > 1, segmentIndex, distance);
     if (p2 <= 0.) return false;
     event.p2 *= p2;
 
@@ -473,7 +479,7 @@ bool FmcKernel::RunNeutron(double energy, const G4ThreeVector& position,
     // p2: the interaction takes place inside the fiducial volume.
     std::size_t segmentIndex = 0;
     double distance = 0.;
-    const double p2 = ForceInteraction(sigma, from, segmentIndex, distance);
+    const double p2 = ForceInteraction(sigma, from, fFollowOut && scatter > 1, segmentIndex, distance);
     if (p2 <= 0.) return false;
     event.p2 *= p2;
 
