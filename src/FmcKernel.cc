@@ -280,8 +280,6 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
 {
   event.Clear();
 
-  event.pRoulette = fRouletteFactor;
-
   G4ThreeVector currentDirection = direction;
   if (fUseFirst)
     fRay = fFirst;
@@ -437,7 +435,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     }
   }
 
-  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4 * event.pRoulette;
+  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4;
   return true;
 }
 
@@ -451,8 +449,6 @@ bool FmcKernel::RunNeutron(double energy, const G4ThreeVector& position,
                 "No neutron physics set.");
     return false;
   }
-
-  event.pRoulette = fRouletteFactor;
 
   G4ThreeVector currentDirection = direction;
   if (fUseFirst)
@@ -534,6 +530,6 @@ bool FmcKernel::RunNeutron(double energy, const G4ThreeVector& position,
     if (last) Escape(sigma, energy, G4Neutron::Definition(), event);
   }
 
-  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4 * event.pRoulette;
+  event.weight = walkerWeight * event.p1 * event.p2 * event.p3 * event.p4;
   return true;
 }

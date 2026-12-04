@@ -34,8 +34,7 @@ Energies in keV, lengths in mm.
 | `nscatter` | number of forced interactions (kernel) or number of sites (plain Geant4 mode) |
 | `weight` | weight of the event |
 | `p1`, `p2`, `p3`, `p4` | the weight factors ([kernel](kernel.md)) |
-| `pm` | 1/m when m particles of the decay that start kernel events have sites in the fiducial volume, else 1 ([Companions](companions.md)); weight = walker weight × p1 p2 p3 p4 pm p_roulette |
-| `p_roulette` | 1/q if the start point survived the Russian roulette, else 1 (option `/fastmc/roulette/use`); part of `weight` |
+| `pm` | 1/m when m particles of the decay that start kernel events have sites in the fiducial volume, else 1 ([Companions](companions.md)); weight = walker weight × p1 p2 p3 p4 pm |
 | `particle` | primary particle |
 | `e0` | energy of the primary |
 | `x0`, `y0`, `z0` | start point of the primary |
@@ -76,7 +75,7 @@ Energies in keV, lengths in mm.
   `gamma` and 1 `neutron`, in another the other way round. Always translate
   through `names` (as `fmc.read_tables` does); never cut on the integer.
   Run information as attributes of the file (`mode`, `units`, `primaries`,
-  `kernel_calls`, `weighted_events`, `incomplete_rays`, `roulette_skipped`,
+  `kernel_calls`, `weighted_events`, `incomplete_rays`,
   `wall_seconds`) and of the group `settings` (every `/fastmc/` command with
   its value).
 - **ROOT**: trees `events`, `sites`, `path` with the same columns; text
@@ -86,7 +85,7 @@ Energies in keV, lengths in mm.
 
     ```
     event,nscatter,site,weight,p1,p2,p3,p4,e0_keV,x0_mm,y0_mm,z0_mm,x_mm,y_mm,z_mm,
-    edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh,edep_nr_keV,pm,p_roulette
+    edep_keV,process,npassive,tracked,edep_kernel_keV,index,nrayleigh,edep_nr_keV,pm
     ```
 
     (one line in the file). Units are in the column names. Note the names:
@@ -95,13 +94,11 @@ Energies in keV, lengths in mm.
     the other formats). The columns `particle`, `volume0`, `material0` and
     `nsites` and the `path` table are not written. Run information in
     `<file>.meta.json` (`mode`, `primaries`, `kernel_calls`,
-    `weighted_events`, `incomplete_rays`, `roulette_skipped`,
-    `wall_seconds`, `settings`).
+    `weighted_events`, `incomplete_rays`, `wall_seconds`, `settings`).
 
 Run information in all formats holds `incomplete_rays`: kernel calls that gave
 no event because a ray did not reach the world boundary (geometry problem;
-should be 0), and `roulette_skipped`: kernel calls skipped by the Russian
-roulette (counted in `kernel_calls`).
+should be 0).
 
 The number of primaries is part of the run information. It is needed for
 every rate, and it cannot be found from the events: primaries without an event

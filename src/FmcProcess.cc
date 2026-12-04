@@ -398,20 +398,8 @@ void FmcProcess::RunKernel(const G4Track& track, const FmcTrackInfo* info)
 
   // The first ray is traced once and shared by the runs below (with Rayleigh
   // scattering it is a drawn path: the numbers of interactions then share it).
-  // Russian roulette (option): if no event of this start point can weigh more
-  // than the threshold, the kernel runs with probability q and its events carry 1/q.
   fKernel->ResetStartPoint();
-  const double p1 = fKernel->PrepareFirstRay(neutron, energy, position, track.GetMomentumDirection());
-  if (config.roulette) {
-    const double bound = track.GetWeight() * p1;
-    if (bound < config.rouletteThreshold) {
-      if (G4UniformRand() >= config.rouletteSurvival) {
-        for (std::size_t i = 0; i < config.nScatter.size(); ++i) output.CountRouletteSkip();
-        return;
-      }
-      fKernel->SetRouletteFactor(1. / config.rouletteSurvival);
-    }
-  }
+  fKernel->PrepareFirstRay(neutron, energy, position, track.GetMomentumDirection());
 
   // One weighted event per requested number of interactions. The classes are
   // independent estimates that add up.

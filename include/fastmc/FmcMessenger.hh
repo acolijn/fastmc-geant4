@@ -99,11 +99,7 @@ class FmcMessenger : public G4UImessenger
     std::unique_ptr<G4UIcmdWithABool> fTrackElectronsCmd;
     std::unique_ptr<G4UIcommand> fElectronThresholdCmd;
     std::unique_ptr<G4UIcommand> fWindowMarginCmd;
-    std::unique_ptr<G4UIcmdWithABool> fRouletteCmd;
-    std::unique_ptr<G4UIcmdWithADouble> fRouletteThresholdCmd;
-    std::unique_ptr<G4UIcmdWithADouble> fRouletteSurvivalCmd;
     std::unique_ptr<G4UIdirectory> fAnalogDirectory;
-    std::unique_ptr<G4UIdirectory> fRouletteDirectory;
     std::unique_ptr<G4UIcmdWithABool> fAnalogEnableCmd;
     std::unique_ptr<G4UIcmdWithAString> fAnalogModeCmd;
     std::unique_ptr<G4UIcommand> fAnalogRadiusCmd;

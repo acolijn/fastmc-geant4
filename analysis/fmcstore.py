@@ -1073,7 +1073,7 @@ def selection_numbers(fmc, run, mask, calls_per_primary):   # kept for studies; 
 
 
 POINTS = 10                 # points of c^2 against the number of primaries
-WEIGHT_NAMES = ["weight", "p1", "p2", "p3", "p4", "pm", "p_roulette"]   # every factor on its own
+WEIGHT_NAMES = ["weight", "p1", "p2", "p3", "p4", "pm"]   # every factor on its own
 WEIGHT_FINE = (-60.0, 20.0, 1600)   # log10 of a weight: range and bins of the sums per job file
 WEIGHT_BINS = 60            # bins of the weight histograms of the summary
 
