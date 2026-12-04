@@ -59,7 +59,7 @@ the paper, with plain Geant4, and prints a run summary:
 ```text
 --- run summary ---------------------------------------------
  events                         : 1000
- events with deposit in LXe     : 470
+ events with deposit in target  : 470
  ...
 ```
 

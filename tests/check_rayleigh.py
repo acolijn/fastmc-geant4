@@ -76,7 +76,7 @@ def main():
         kernel = dict(mode="kernel", scattering_function=False, **common)
 
         # 1 and 2: chord
-        chord = dict(fv=("volume", "LXe"), source=beam, energy_MeV=0.8)
+        chord = dict(fv=("volume", "Target"), source=beam, energy_MeV=0.8)
         fmcrun.run(args.exe, directory / "chord_geant4.h5", mode="analog-gamma", n=args.n_geant4,
                    seed=41, **chord, **common)
         fmcrun.run(args.exe, directory / "chord_on.h5", n=args.n_kernel, seed=42, kernel_rayleigh=True,

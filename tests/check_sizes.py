@@ -16,6 +16,7 @@
 
 import argparse
 import math
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -53,7 +54,8 @@ def main():
         mass = math.pi * fv_radius**2 * fv_height * DENSITY * 1e-6
         side, end = radius - fv_radius, 0.5 * (height - fv_height)
         text = (presets / backend.PRESETS[name + "-innervessel"]["geometry"]).read_text()
-        in_macro = f"lxeRadius              {radius:g} cm" in text and f"lxeHeight              {height:g} cm" in text
+        in_macro = (re.search(rf"/detector/targetRadius\s+{radius:g} cm", text) is not None
+                    and re.search(rf"/detector/targetHeight\s+{height:g} cm", text) is not None)
         report(in_macro and abs(mass / FIDUCIAL_TONNE[name] - 1) < 0.005 and abs(side - end) < 0.02,
                f"{name}: target {radius:g} x {height:g} cm, fiducial volume {fv_radius:g} x {fv_height:g} cm "
                f"= {mass:.2f} t, {side:.2f} cm from the side and {end:.2f} cm from the ends")
@@ -87,14 +89,14 @@ def main():
                f"all sites inside the fiducial volume")
         if key in ("outer", "neutron"):
             # Passive layers only: a particle that interacts in the skin (active) is not started again.
-            report({"InnerVessel", "PTFE"} <= layers and "LXeSkin" not in layers,
+            report({"InnerVessel", "PTFE"} <= layers and "Skin" not in layers,
                    f"{key}: scatters on the way in {sorted(layers)}")
 
     # 4. form
     form = backend.validate(dict(preset="size-xenonnt-innervessel", track_electrons=True,
                                  electron_threshold_keV=10.0, window_margin_keV=30.0))
     macro = fmcrun.macro("out.h5", **backend.settings_of(form))[0]
-    wanted = ["/control/execute presets/size_xenonnt.mac", "/fastmc/active/add LXeSkin",
+    wanted = ["/control/execute presets/size_xenonnt.mac", "/fastmc/active/add Skin",
               "/control/execute presets/size_xenonnt_source_innervessel.mac",
               "/fastmc/gamma/trackElectrons true", "/fastmc/gamma/electronThreshold 10 keV",
               "/fastmc/windowMargin 30 keV"]

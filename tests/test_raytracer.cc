@@ -158,14 +158,14 @@ void TestPaper()
   DetectorConstruction detector;
   auto* world = Close(detector.Construct());
   const auto& par = detector.Parameters();
-  const double radius = par.lxeRadius, halfZ = 0.5 * par.lxeHeight;
+  const double radius = par.targetRadius, halfZ = 0.5 * par.targetHeight;
   const double fvRadius = 57. * cm, fvHalfZ = 67. * cm;
   const G4ThreeVector worldHalf(radius + 50. * cm, radius + 50. * cm, halfZ + 50. * cm);
 
   G4Tubs fvSolid("FV", 0., fvRadius, fvHalfZ, 0., twopi);
   FmcFiducial fiducial(&fvSolid, G4RotationMatrix(), G4ThreeVector());
   FmcVolumeRules rules;
-  rules.names = {"LXe"};
+  rules.names = {"Target"};
   FmcRayTracer tracer(world, rules, &fiducial);
   FmcRay ray;
 
@@ -193,7 +193,7 @@ void TestPaper()
     if (!ray.complete) ++incomplete;
     if (!Contiguous(ray)) ++notContiguous;
     if (ray.fiducial.size() > 1) ++manyIntervals;
-    maxLxe = std::max(maxLxe, std::abs(LengthIn(ray, "LXe") - CylinderChord(p, d, radius, halfZ)));
+    maxLxe = std::max(maxLxe, std::abs(LengthIn(ray, "Target") - CylinderChord(p, d, radius, halfZ)));
     double a, b;
     const bool crosses = CylinderRange(p, d, fvRadius, fvHalfZ, a, b);
     maxFv = std::max(maxFv, std::abs(ray.FiducialLength() - (crosses ? b - a : 0.)));
@@ -220,7 +220,7 @@ void TestPaper()
   // Special rays.
   auto lxe = [&](const G4ThreeVector& p, const G4ThreeVector& d) {
     tracer.Trace(p, d, ray);
-    return LengthIn(ray, "LXe");
+    return LengthIn(ray, "Target");
   };
   Check(std::abs(lxe({radius, 0., 0.}, {-1., 0., 0.}) - 2. * radius) < 1. * um && ray.complete,
         "start on the LXe surface, inwards: full diameter");
@@ -242,8 +242,8 @@ void TestPaper()
   tracer.Trace({0., 0., 0.}, {0., 0., 1.}, ray);
   Check(ray.fiducial.size() == 1 && std::abs(ray.fiducial[0].end - fvHalfZ) < 1. * um
           && ray.segments.size() == 3 && ray.segments[0].fiducial && !ray.segments[1].fiducial
-          && ray.segments[1].volume->GetName() == "LXe",
-        "start inside the FV: segments FV-LXe, LXe outside FV, world");
+          && ray.segments[1].volume->GetName() == "Target",
+        "start inside the FV: segments FV-target, target outside FV, world");
   tracer.Trace({0., 0., 10. * worldHalf.z()}, {0., 0., -1.}, ray);
   Check(ray.segments.empty() && ray.fiducial.empty(), "start outside the world: empty ray");
   tracer.Trace({0., 0., 0.}, {1., 0., 0.}, ray, 10. * cm);
@@ -269,7 +269,7 @@ void TestPaper()
   auto* ui = G4UImanager::GetUIpointer();
   auto& config = FmcConfig::Instance();
   ui->ApplyCommand("/fastmc/fv/cylinder 57 134 0 0 0 cm");
-  ui->ApplyCommand("/fastmc/active/add LXe");
+  ui->ApplyCommand("/fastmc/active/add Target");
   ui->ApplyCommand("/fastmc/active/addMaterial G4_WATER");
   FmcVolumeRules fromMacro{config.activeNames, config.activePatterns, config.activeMaterials};
   {
@@ -294,12 +294,12 @@ void TestPaper()
             && std::abs(ray.fiducial[0].begin - (halfZ - 25. * cm)) < 1. * um,
           "/fastmc/fv/box, along z");
   }
-  ui->ApplyCommand("/fastmc/fv/volume LXe");
+  ui->ApplyCommand("/fastmc/fv/volume Target");
   {
     auto fromConfig = FmcFiducial::FromConfig(world);
     FmcRayTracer macroTracer(world, fromMacro, fromConfig.get());
     macroTracer.Trace({-(radius + 20. * cm), 0., 0.}, {1., 0., 0.}, ray);
-    Check(std::abs(ray.FiducialLength() - 2. * radius) < 1. * um, "/fastmc/fv/volume LXe");
+    Check(std::abs(ray.FiducialLength() - 2. * radius) < 1. * um, "/fastmc/fv/volume Target");
   }
   ui->ApplyCommand("/fastmc/active/clear");
   Check(config.activeNames.empty() && config.activeMaterials.empty(), "/fastmc/active/clear");
@@ -326,11 +326,11 @@ void TestLayers()
     double radius, halfZ;
   };
   std::vector<Layer> layers;
-  double radius = par.lxeRadius, halfZ = 0.5 * par.lxeHeight;
-  layers.push_back({"LXe", radius, halfZ});
+  double radius = par.targetRadius, halfZ = 0.5 * par.targetHeight;
+  layers.push_back({"Target", radius, halfZ});
   const std::vector<std::pair<std::string, double>> shells = {
     {"PTFE", par.ptfeThickness},
-    {"LXeSkin", par.skinThickness},
+    {"Skin", par.skinThickness},
     {"InnerVessel", par.innerVesselThickness},
     {"VacuumGap", par.vacuumGap},
     {"OuterVessel", par.outerVesselThickness},
@@ -342,7 +342,7 @@ void TestLayers()
   }
 
   FmcVolumeRules rules;
-  rules.patterns = {"LXe*"};  // LXe and LXeSkin
+  rules.patterns = {"Targ*", "Sk?n"};  // Target and Skin
   FmcRayTracer tracer(world, rules, nullptr);
   FmcRay ray;
 
@@ -355,8 +355,8 @@ void TestLayers()
     expectedNames.push_back(it->first);
     expectedLengths.push_back(it->second);
   }
-  expectedNames.push_back("LXe");
-  expectedLengths.push_back(2. * par.lxeRadius);
+  expectedNames.push_back("Target");
+  expectedLengths.push_back(2. * par.targetRadius);
   for (const auto& [name, thickness] : shells) {
     expectedNames.push_back(name);
     expectedLengths.push_back(thickness);
@@ -379,11 +379,11 @@ void TestLayers()
   bool classes = true, materials = true;
   for (const auto& segment : ray.segments) {
     const auto& name = segment.volume->GetName();
-    const bool active = (name == "LXe" || name == "LXeSkin");
+    const bool active = (name == "Target" || name == "Skin");
     classes = classes && (segment.volumeClass == FmcVolumeClass::Active) == active;
     materials = materials && segment.material == segment.volume->GetMaterial();
   }
-  Check(classes, "name pattern LXe*: LXe and LXeSkin active, all others passive");
+  Check(classes, "name patterns Targ* and Sk?n: Target and Skin active, all others passive");
   Check(materials, "each segment carries the material of its volume");
 
   FmcVolumeRules byMaterial;
@@ -392,7 +392,7 @@ void TestLayers()
   Check(tracerByMaterial.Classify(ray.segments[7].volume) == FmcVolumeClass::Active
           && tracerByMaterial.Classify(ray.segments[2].volume) == FmcVolumeClass::Passive
           && tracerByMaterial.Classify(ray.segments[5].volume) == FmcVolumeClass::Active,
-        "rule by material LXe: LXe and LXeSkin active, vessel passive");
+        "rule by material LXe: Target and Skin active, vessel passive");
   Check(FmcVolumeRules::Match("LXe*", "LXeSkin") && !FmcVolumeRules::Match("LXe?", "LXe")
           && FmcVolumeRules::Match("*Vessel", "InnerVessel")
           && !FmcVolumeRules::Match("*Vessel", "VesselGap") && FmcVolumeRules::Match("a*b*c", "aXbYc"),

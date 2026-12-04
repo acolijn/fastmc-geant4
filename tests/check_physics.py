@@ -52,7 +52,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as directory:
         directory = Path(directory)
-        chord = dict(data=args.data, mode="kernel", fv=("volume", "LXe"), source=beam,
+        chord = dict(data=args.data, mode="kernel", fv=("volume", "Target"), source=beam,
                      energy_MeV=1.0, n=200, follow_out="none", neutron_secondaries=False)
         fmcrun.run(args.exe, directory / "gamma.h5", seed=111, **chord)
         fmcrun.run(args.exe, directory / "neutron.h5", seed=112, particle="neutron", **chord)

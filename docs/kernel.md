@@ -89,7 +89,7 @@ Minimal macro for the bare cylinder of the first paper:
 
 ```
 /fastmc/enable true
-/fastmc/active/add LXe
+/fastmc/active/add Target
 /fastmc/fv/cylinder 57 134 0 0 0 cm
 /fastmc/window 0 250 keV
 /fastmc/nscatter 1 2 3

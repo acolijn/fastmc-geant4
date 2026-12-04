@@ -11,15 +11,21 @@ and to the top and the bottom. A thickness of 0 removes the layer.
 
 | Layer | Volume name | Material | Command |
 | --- | --- | --- | --- |
-| LXe target | `LXe` | liquid xenon | `/detector/lxeRadius`, `/detector/lxeHeight` |
+| Target | `Target` | liquid xenon | `/detector/targetRadius`, `/detector/targetHeight`, `/detector/targetDensity` |
 | Reflector | `PTFE` | `G4_TEFLON` | `/detector/ptfeThickness` |
-| LXe skin | `LXeSkin` | liquid xenon | `/detector/skinThickness` |
+| Skin | `Skin` | liquid xenon | `/detector/skinThickness` |
 | Inner cryostat vessel | `InnerVessel` | `/detector/vesselMaterial` | `/detector/innerVesselThickness` |
 | Vacuum gap | `VacuumGap` | `G4_Galactic` | `/detector/vacuumGap` |
 | Outer cryostat vessel | `OuterVessel` | `/detector/vesselMaterial` | `/detector/outerVesselThickness` |
 | Water | `Water` | `G4_WATER` | `/detector/waterThickness` |
 
-Further commands: `/detector/lxeDensity` (default 2.953 g/cm3) and
+Before release 1.1.0 the target volume was named `LXe`, the skin `LXeSkin`, and the target was set
+with `/detector/lxeRadius`, `lxeHeight` and `lxeDensity`. These names still work in macros, with a
+warning: the example registers `LXe` and `LXeSkin` as old names of `Target` and `Skin`
+(`FmcConfig::AddVolumeAlias`; the commands that take a volume name translate them), and keeps the old
+`/detector/` commands. Output files of new runs carry the new names. The material is still named `LXe`.
+
+Further commands: `/detector/targetDensity` (default 2.953 g/cm3) and
 `/detector/vesselMaterial` (default `G4_Ti`). All `/detector/` commands must be
 given before `/run/initialize`.
 
@@ -32,8 +38,8 @@ high-precision data are used per isotope.
 | --- | --- | --- |
 | `paper` | available | bare LXe cylinder, R = 65 cm, h = 150 cm, density 3.0 g/cm3, as in the paper and the Python code. Fiducial volume of the paper: R = 57 cm, h = 134 cm |
 | `shielded` | `presets/shielded.mac`, source `shielded_source.mac` | paper LXe with 5 mm PTFE, 2 cm steel vessel and 50 cm water; source in the steel |
-| `cryostat` | `presets/cryostat.mac`, sources `cryostat_source_innervessel.mac`, `_outervessel.mac`, `_ptfe.mac` | paper LXe, 1.5 cm PTFE, 4 cm LXe skin, 0.7 cm titanium inner vessel, 5 cm vacuum, 0.7 cm titanium outer vessel, 50 cm water. Active volumes `LXe` and `LXeSkin`. Not the dimensions of a real experiment |
-| `size-xenonnt`, `size-lz`, `size-xlzd60`, `size-xlzd80` | `presets/size_<name>.mac`, sources `size_<name>_source_innervessel.mac`, `_outervessel.mac` | four target sizes with the same layers: 1 cm PTFE, 7 cm LXe skin, 1 cm titanium inner vessel, 5 cm vacuum, 1 cm titanium outer vessel, 50 cm water; xenon of 2.9 g/cm³. Active volumes `LXe` and `LXeSkin`. See below |
+| `cryostat` | `presets/cryostat.mac`, sources `cryostat_source_innervessel.mac`, `_outervessel.mac`, `_ptfe.mac` | paper LXe, 1.5 cm PTFE, 4 cm LXe skin, 0.7 cm titanium inner vessel, 5 cm vacuum, 0.7 cm titanium outer vessel, 50 cm water. Active volumes `Target` and `Skin`. Not the dimensions of a real experiment |
+| `size-xenonnt`, `size-lz`, `size-xlzd60`, `size-xlzd80` | `presets/size_<name>.mac`, sources `size_<name>_source_innervessel.mac`, `_outervessel.mac` | four target sizes with the same layers: 1 cm PTFE, 7 cm LXe skin, 1 cm titanium inner vessel, 5 cm vacuum, 1 cm titanium outer vessel, 50 cm water; xenon of 2.9 g/cm³. Active volumes `Target` and `Skin`. See below |
 
 ### The four sizes
 

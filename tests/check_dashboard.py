@@ -474,13 +474,13 @@ def main():
         text = form_macro(preset="cryostat-ptfe", particle="neutron", energy_MeV=2, window=False,
                           neutron_min_energy_keV=25, neutron_secondaries=False, neutron_force_elastic="on",
                           follow_out="all", companions="on", companion_window_ms=0.5, veto_threshold_keV=3,
-                          veto_thresholds="LXeSkin=100, Water=200", cluster_sites="on").get_json()["macro"]
-        expected = ["/control/execute presets/cryostat.mac", "/fastmc/active/add LXeSkin",
+                          veto_thresholds="Skin=100, Water=200", cluster_sites="on").get_json()["macro"]
+        expected = ["/control/execute presets/cryostat.mac", "/fastmc/active/add Skin",
                     "/control/execute presets/cryostat_source_ptfe.mac", "/gps/particle neutron",
                     "/fastmc/neutron/minEnergy 25 keV", "/fastmc/neutron/secondaries false",
                     "/fastmc/neutron/forceElastic true", "/fastmc/followOut all", "/fastmc/companions true",
                     "/fastmc/companionWindow 0.5 ms", "/fastmc/vetoThreshold 3 keV",
-                    "/fastmc/vetoThreshold 100 keV LXeSkin", "/fastmc/vetoThreshold 200 keV Water",
+                    "/fastmc/vetoThreshold 100 keV Skin", "/fastmc/vetoThreshold 200 keV Water",
                     "/fastmc/clusterSites true"]
         missing = [line for line in expected if line not in text.splitlines()]
         results["form: neutron, event and cryostat settings reach the macro"] = not missing
@@ -499,7 +499,7 @@ def main():
             form_macro(**changes).status_code == 400 for changes in (
                 dict(particle="neutron", spectrum="Co-60"), dict(mode="analog-neutron"),
                 dict(mode="analog-gamma", particle="neutron"), dict(follow_out="gamma"),
-                dict(veto_thresholds="LXeSkin"), dict(spectrum=backend.SPECTRUM_FILE, spectrum_file="nothing.txt"),
+                dict(veto_thresholds="Skin"), dict(spectrum=backend.SPECTRUM_FILE, spectrum_file="nothing.txt"),
                 dict(spectrum=backend.ISOTOPE, ion_z=60, ion_a=27), dict(companion_window_ms=0)))
         older = {key: value for key, value in stored["settings"]["form"].items()
                  if key in ("preset", "mode", "em", "particle", "energy_MeV", "spectrum", "fv_radius",

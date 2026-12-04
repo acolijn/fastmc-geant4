@@ -3,13 +3,13 @@
 # 1.5 cm PTFE, 4 cm LXe skin, 0.7 cm titanium inner vessel, 5 cm vacuum,
 # 0.7 cm titanium outer vessel, 50 cm water.
 #
-# Active volumes: LXe and LXeSkin (give both with /fastmc/active/add). The
+# Active volumes: Target and Skin (give both with /fastmc/active/add). The
 # fiducial volume lies in LXe. The dimensions are not those of a real
 # experiment; they are chosen to have every kind of layer of one.
 
-/detector/lxeRadius              65 cm
-/detector/lxeHeight              150 cm
-/detector/lxeDensity             3.0 g/cm3
+/detector/targetRadius           65 cm
+/detector/targetHeight           150 cm
+/detector/targetDensity          3.0 g/cm3
 /detector/ptfeThickness          1.5 cm
 /detector/skinThickness          4 cm
 /detector/innerVesselThickness   0.7 cm

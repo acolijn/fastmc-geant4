@@ -5,8 +5,8 @@
 /control/execute presets/size_xenonnt.mac
 
 # Volume classes: where a deposit is seen. Everything else is passive.
-/fastmc/active/add LXe
-/fastmc/active/add LXeSkin
+/fastmc/active/add Target
+/fastmc/active/add Skin
 
 # Gamma physics of the kernel, as in the paper: Klein-Nishina x S(x) with shell
 # binding and Doppler broadening, Rayleigh scattering on the path, electrons above

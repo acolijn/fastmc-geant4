@@ -2,9 +2,9 @@
 # Bare liquid xenon cylinder, no other materials.
 # Fiducial volume of the paper: R = 57 cm, h = 134 cm (8 cm of LXe on all sides).
 
-/detector/lxeRadius              65 cm
-/detector/lxeHeight              150 cm
-/detector/lxeDensity             3.0 g/cm3
+/detector/targetRadius           65 cm
+/detector/targetHeight           150 cm
+/detector/targetDensity          3.0 g/cm3
 /detector/ptfeThickness          0 cm
 /detector/skinThickness          0 cm
 /detector/innerVesselThickness   0 cm

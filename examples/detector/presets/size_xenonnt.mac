@@ -6,14 +6,14 @@
 # vessel, 50 cm water. Only the target size follows the experiment; the layers
 # are not its design.
 #
-# Active volumes: LXe and LXeSkin (give both with /fastmc/active/add).
+# Active volumes: Target and Skin (give both with /fastmc/active/add).
 # Fiducial volume with the fiducial mass of that table (4 t) and the same
 # distance to the target surface on all sides (7.83 cm): cylinder with
 # radius 57.17 cm and height 134.34 cm, centred.
 
-/detector/lxeRadius              65 cm
-/detector/lxeHeight              150 cm
-/detector/lxeDensity             2.9 g/cm3
+/detector/targetRadius           65 cm
+/detector/targetHeight           150 cm
+/detector/targetDensity          2.9 g/cm3
 /detector/ptfeThickness          1 cm
 /detector/skinThickness          7 cm
 /detector/innerVesselThickness   1 cm

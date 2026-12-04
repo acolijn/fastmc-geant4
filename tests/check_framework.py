@@ -53,7 +53,7 @@ def main():
         large, small = fmc.load(directory / "large.h5"), fmc.load(directory / "small.h5")
 
         # 2. cryostat
-        cryostat = dict(preset="presets/cryostat.mac", active=("LXe", "LXeSkin"),
+        cryostat = dict(preset="presets/cryostat.mac", active=("Target", "Skin"),
                         fv=("cylinder", 55.0, 130.0, 0, 0, 0), mode="kernel", companions=True,
                         cluster_sites=True, **base)
         fmcrun.run(args.exe, directory / "c_n.h5", particle="neutron", energy_MeV=2.0,

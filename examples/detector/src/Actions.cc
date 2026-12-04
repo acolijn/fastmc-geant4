@@ -49,11 +49,11 @@ void RunAction::EndOfRunAction(const G4Run* run)
 
   G4cout << "\n--- run summary ---------------------------------------------\n"
          << " events                         : " << nEvents << "\n"
-         << " events with deposit in LXe     : " << fEventsWithDeposit.GetValue() << "\n"
+         << " events with deposit in target  : " << fEventsWithDeposit.GetValue() << "\n"
          << std::setprecision(12)
-         << " summed deposit in LXe          : " << fEdepSum.GetValue() / keV << " keV\n"
+         << " summed deposit in target       : " << fEdepSum.GetValue() / keV << " keV\n"
          << std::setprecision(6)
-         << " mean deposit in LXe per event  : " << fEdepSum.GetValue() / nEvents / keV << " keV\n"
+         << " mean deposit per event        : " << fEdepSum.GetValue() / nEvents / keV << " keV\n"
          << "--------------------------------------------------------------\n"
          << G4endl;
 }
@@ -72,7 +72,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
   const G4double edep = step->GetTotalEnergyDeposit();
   if (edep <= 0.) return;
   const auto* volume = step->GetPreStepPoint()->GetTouchableHandle()->GetVolume();
-  if (volume != nullptr && volume->GetLogicalVolume()->GetName() == "LXe") {
+  if (volume != nullptr && volume->GetLogicalVolume()->GetName() == "Target") {
     fEventAction->AddEdep(edep);
   }
 }

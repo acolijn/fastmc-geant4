@@ -27,9 +27,11 @@ def test_bad_values_are_refused(form):
 
 
 def test_veto_thresholds():
-    assert backend.veto_thresholds("LXeSkin=100, Water=200") == {"LXeSkin": 100.0, "Water": 200.0}
+    assert backend.veto_thresholds("Skin=100, Water=200") == {"Skin": 100.0, "Water": 200.0}
+    # old volume name of a form made before release 1.1.0
+    assert backend.veto_thresholds("LXeSkin=100") == {"Skin": 100.0}
     with pytest.raises(ValueError):
-        backend.veto_thresholds("LXeSkin")
+        backend.veto_thresholds("Skin")
 
 
 def test_kernel_macro():

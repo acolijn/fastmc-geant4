@@ -2,9 +2,9 @@
 # around it, to test the scatters in passive materials (edge effects).
 # From the inside out: LXe, 5 mm PTFE, 2 cm stainless steel, 50 cm water.
 
-/detector/lxeRadius              65 cm
-/detector/lxeHeight              150 cm
-/detector/lxeDensity             3.0 g/cm3
+/detector/targetRadius           65 cm
+/detector/targetHeight           150 cm
+/detector/targetDensity          3.0 g/cm3
 /detector/ptfeThickness          0.5 cm
 /detector/skinThickness          0 cm
 /detector/innerVesselThickness   2 cm

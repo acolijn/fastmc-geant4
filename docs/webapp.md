@@ -51,12 +51,12 @@ Meaning of the settings: [Neutrons](neutrons.md), [Sources](sources.md),
 
 | Part of the form | Settings |
 | --- | --- |
-| Geometry | presets `paper`, `shielded`, and `cryostat-innervessel`, `cryostat-outervessel`, `cryostat-ptfe`: the preset `cryostat` (active volumes LXe and LXeSkin) with the source uniform in that volume |
+| Geometry | presets `paper`, `shielded`, and `cryostat-innervessel`, `cryostat-outervessel`, `cryostat-ptfe`: the preset `cryostat` (active volumes LXe and Skin) with the source uniform in that volume |
 | Particle | gamma or neutron |
 | Energy | single energy; built-in gamma lines; isotope (radioactive ion at rest, Z and A; rates are then per decay); spectrum from a file (two columns, energy in MeV and intensity; the path is that on the machine where the run is made) |
 | Run mode | also `analog-neutron`: plain Geant4, sites = interactions of the primary neutron |
 | Neutrons (shown for neutrons and isotopes) | no kernel call below an energy (10 keV); particles of forced interactions followed by Geant4 (on); forced interactions elastic (off) |
-| Event as a whole | particle after the last site followed by Geant4: none, neutron (default), all; companions (off) and their time window (1 ms); veto threshold outside the fiducial volume, one value and per volume (`LXeSkin=100, Water=200`); kernel sites clustered like plain Geant4 deposits (off) |
+| Event as a whole | particle after the last site followed by Geant4: none, neutron (default), all; companions (off) and their time window (1 ms); veto threshold outside the fiducial volume, one value and per volume (`Skin=100, Water=200`); kernel sites clustered like plain Geant4 deposits (off) |
 
 Settings that do not act in the chosen run mode are shown grey in the form
 (their values are kept): in the plain Geant4 modes all kernel switches, the
