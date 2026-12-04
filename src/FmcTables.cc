@@ -1,6 +1,9 @@
 #include "fastmc/FmcTables.hh"
 
-#include "G4EnvironmentUtils.hh"
+#include "G4Version.hh"
+#if G4VERSION_NUMBER >= 1110
+#  include "G4EnvironmentUtils.hh"
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -52,7 +55,11 @@ std::ifstream Open(const std::string& name)
 
 FmcScatteringFunction::FmcScatteringFunction(int Z) : fZ(Z)
 {
+#if G4VERSION_NUMBER >= 1110
   const char* directory = G4FindDataDir("G4LEDATA");
+#else
+  const char* directory = std::getenv("G4LEDATA");  // G4FindDataDir is new in Geant4 11.1
+#endif
   if (directory == nullptr) {
     throw std::runtime_error("fastmc: Geant4 data set G4EMLOW not found (set G4LEDATA)");
   }

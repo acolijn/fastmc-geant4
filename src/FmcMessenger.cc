@@ -131,7 +131,7 @@ FmcMessenger::FmcMessenger()
   fActiveClearCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
   fFvDirectory = std::make_unique<G4UIdirectory>("/fastmc/fv/");
-  fFvDirectory->SetGuidance("Fiducial volume. For any other solid, build an FmcFiducial in code.");
+  fFvDirectory->SetGuidance("Fiducial volume: a cylinder, a box, or any solid through /fastmc/fv/volume.");
   fFvVolumeCmd =
     StringCommand("/fastmc/fv/volume", this,
                   "Fiducial volume = solid and placement of an existing volume (placed once).",

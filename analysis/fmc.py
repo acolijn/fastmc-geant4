@@ -91,6 +91,8 @@ def read_tables(path, with_path=True):
                     "kernel_calls": float(handle["kernel_calls"].member("fVal")),
                     "weighted_events": float(handle["weighted_events"].member("fVal")),
                     "wall_seconds": float(handle["wall_seconds"].member("fVal")),
+                    **{name: float(handle[name].member("fVal")) for name in ("incomplete_rays", "roulette_skipped")
+                       if name in handle},
                     "settings": {"/" + key.split(";")[0].replace(".", "/"): value.member("fTitle")
                                  for key, value in handle["settings"].items()}}
         return (*tables, meta)

@@ -178,7 +178,7 @@ def z(document, arrays):
 
 
 def weights(document, arrays):
-    """Distributions of the event weight and of the factors p1 to p4."""
+    """Distributions of the event weight and of each of its factors."""
     names = [str(name) for name in arrays["weight_names"]]
     figure, axes = plt.subplots(1, len(names), figsize=WIDE)
     columns = {}

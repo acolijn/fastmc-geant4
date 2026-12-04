@@ -1073,7 +1073,7 @@ def selection_numbers(fmc, run, mask, calls_per_primary):   # kept for studies; 
 
 
 POINTS = 10                 # points of c^2 against the number of primaries
-WEIGHT_NAMES = ["weight", "p1", "p2", "p3", "p4"]
+WEIGHT_NAMES = ["weight", "p1", "p2", "p3", "p4", "pm", "p_roulette"]   # every factor on its own
 WEIGHT_FINE = (-60.0, 20.0, 1600)   # log10 of a weight: range and bins of the sums per job file
 WEIGHT_BINS = 60            # bins of the weight histograms of the summary
 
@@ -1165,6 +1165,8 @@ def partial(run, r2_edges, z_edges):
         result["selections"][k] = entry
     low, high, fine = WEIGHT_FINE
     for index, name in enumerate(WEIGHT_NAMES):
+        if name not in events:      # event files of versions without this factor
+            continue
         values = events[name].values
         values = np.clip(np.log10(values[values > 0]), low, np.nextafter(high, low))
         result["weights"][index] = np.histogram(values, bins=fine, range=(low, high))[0]

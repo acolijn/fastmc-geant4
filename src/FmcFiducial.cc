@@ -84,7 +84,7 @@ std::unique_ptr<FmcFiducial> FmcFiducial::FromVolume(const G4VPhysicalVolume* wo
     G4ExceptionDescription message;
     message << "Fiducial volume '" << name << "': " << found.size()
             << " placements found, exactly one is needed.";
-    G4Exception("FmcFiducial::FromVolume", "fastmc001", FatalException, message);
+    G4Exception("FmcFiducial::FromVolume", "fastmc005", FatalException, message);
     return nullptr;
   }
   return std::make_unique<FmcFiducial>(found[0].solid, found[0].rotation, found[0].position);

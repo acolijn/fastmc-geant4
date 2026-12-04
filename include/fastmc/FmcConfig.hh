@@ -58,7 +58,7 @@ class FmcConfig
     /// Fiducial volume. Volume: solid and placement of an existing volume.
     /// Cylinder (axis along z): fvSize = radius, full height.
     /// Box: fvSize = full lengths in x, y, z. fvPosition = centre, world frame.
-    /// Any other solid: build an FmcFiducial in code.
+    /// Any other solid: place it as a volume (for example a daughter of the target material) and use Volume.
     enum class FvShape { None, Volume, Cylinder, Box };
     FvShape fvShape = FvShape::None;
     G4String fvVolume;

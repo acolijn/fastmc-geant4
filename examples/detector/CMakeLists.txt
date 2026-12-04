@@ -1,4 +1,4 @@
-# Parametrised cylindrical LXe detector. The common sources are a small static
+# Parametrised cylindrical liquid xenon or argon detector. The common sources are a small static
 # library so that other programs (tests) can reuse geometry, physics list and actions.
 add_library(detector_common STATIC
   src/Actions.cc

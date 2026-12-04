@@ -40,8 +40,8 @@ void FmcPhysics::ConstructProcess()
 {
   // One process object per thread and particle. It is inactive unless
   // /fastmc/enable is true. It is placed last, so that it sees the complete
-  // step of every other process. It acts on gammas, electrons and positrons;
-  // on the other particles it only notes the start of a new event.
+  // step of every other process. It acts on gammas, neutrons, electrons and
+  // positrons; on the other particles it only notes the start of a new event.
   auto* iterator = GetParticleIterator();
   iterator->reset();
   while ((*iterator)()) {

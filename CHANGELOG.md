@@ -8,6 +8,13 @@
   neutrons from the inner vessel of the XENONnT-size preset, plain Geant4 and kernel).
   The command is written for neutron runs only. Forms of runs made before the setting existed read
   as on, as they ran. The library itself still follows the Geant4 default.
+- Builds again with Geant4 11.0: the S(x) loader uses `G4FindDataDir` from 11.1 on and
+  `$G4LEDATA` before (only 11.3.2 is tested).
+- Dashboard weight histograms also show the factors `pm` and `p_roulette`, so every factor of the
+  weight can be checked on its own. `fmc.read_tables` reads the run counters `incomplete_rays` and
+  `roulette_skipped` of ROOT files.
+- Texts of the web form and the example say "target" instead of "LXe"; warning codes are unique
+  (`fastmc005`, `fastmc093` new); comments brought up to date.
 - Argon target in the example detector: `/detector/targetElement Ar` (liquid argon, 1.396 g/cm3, in
   target and skin); `fmcrun` setting `target_element`, web form "Target liquid". Test
   `step6a_argon` (kernel runs for gammas and neutrons, kernel against plain Geant4 in argon).
