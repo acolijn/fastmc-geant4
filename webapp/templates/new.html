@@ -29,6 +29,7 @@
   <fieldset><legend>Geometry and source</legend>
     <label>{{ labels.preset }}
       <select name="preset" data-fiducial='{{ choices.fiducial | tojson }}'>{% for name, source in choices.presets.items() %}<option value="{{ name }}" {{ 'selected' if form.preset == name }}>{{ name }} (source: {{ source }})</option>{% endfor %}</select></label>
+    {{ select('target', choices.targets) }}
     {{ select('particle', choices.particles) }}
     {{ select('spectrum', choices.spectra) }}
     {{ number('energy_MeV', min=0) }}

@@ -17,6 +17,7 @@ DEFAULTS = dict(
     em="livermore",           # electromagnetic physics of the application
     preset="presets/paper.mac",
     source="presets/paper_source.mac",
+    target_element=None,      # None: the preset (xenon); "Xe" or "Ar": /detector/targetElement
     particle="gamma",
     ion=None,                 # (Z, A): radioactive ion at rest instead of particle and energy
     spectrum=None,            # file with two columns, energy in MeV and intensity: energy spectrum
@@ -70,6 +71,8 @@ def macro(out, **settings):
         raise ValueError(f"unknown settings: {sorted(unknown)}")
     kernel = s["mode"] == "kernel"
     lines = [f"/control/execute {s['preset']}"]
+    if s["target_element"]:
+        lines.append(f"/detector/targetElement {s['target_element']}")
     lines += [f"/fastmc/active/add {name}" for name in s["active"]]
     shape, *numbers = s["fv"]
     if shape == "volume":

@@ -36,7 +36,7 @@ RUN_FIGURES = [("geometry", "Geometry, fiducial volume and source"),
                ("positions", "Position of the first site: r² against z"),
                ("weights", "Weights: event weight and the factors p1 to p4")]
 SETTING_GROUPS = [
-    ("Geometry and source", ["preset", "source", "particle", "spectrum", "energy_MeV", "ion_z", "ion_a",
+    ("Geometry and source", ["preset", "target", "source", "particle", "spectrum", "energy_MeV", "ion_z", "ion_a",
                              "spectrum_file"]),
     ("Physics", ["mode", "em", "rayleigh", "hp_doppler"]),
     ("Fiducial volume", ["fv_radius", "fv_height"]),
@@ -50,7 +50,7 @@ SETTING_GROUPS = [
     ("Run", ["n", "threads", "seed"]),
 ]
 LABELS = dict(
-    preset="Geometry", source="Source position", particle="Particle", spectrum="Energy",
+    preset="Geometry", target="Target liquid", source="Source position", particle="Particle", spectrum="Energy",
     energy_MeV="Energy (MeV)", mode="Run mode", em="Geant4 electromagnetic physics",
     rayleigh="Rayleigh scattering in Geant4",
     hp_doppler="Doppler broadening of the Geant4 neutron cross-sections (ParticleHP)",
