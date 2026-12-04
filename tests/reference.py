@@ -1,7 +1,7 @@
 """Independent numpy reference for the gamma physics of fastmc.
 
 Two calculations of the Compton cumulative distribution (Klein-Nishina times
-the Hubbell scattering function):
+the scattering function S(x) of the Geant4 data set G4EMLOW, EPDL97 = Hubbell 1975):
 
 * ``Reference``: fine logarithmic grid in 1 - cos(theta), trapezoidal integral.
 * ``PythonFastMC``: the numerical procedure of the Python FastMC code
@@ -10,6 +10,7 @@ the Hubbell scattering function):
 Energies in MeV.
 """
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -20,9 +21,11 @@ X_FACTOR = 20.60774
 AVOGADRO = 0.6022140857  # 1e24 / mol
 
 
-def load_hubbell(data_dir, z=54):
-    table = np.loadtxt(Path(data_dir) / f"hubbell_Z{z}.txt", skiprows=2)
-    return table[:, 0], table[:, 2]
+def load_scattering_function(z=54):
+    """S(x) of G4EMLOW comp/ce-sf-<z>.dat; x converted from 1/cm to 1/Angstrom."""
+    table = np.loadtxt(Path(os.environ["G4LEDATA"]) / "comp" / f"ce-sf-{z}.dat")
+    table = table[table[:, 0] >= 0.]  # end markers -1 and -2
+    return table[:, 0] * 1e-8, table[:, 1]
 
 
 def load_xcom(data_dir, z=54):

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The incoherent scattering function S(x) of the Compton sampling is read from the Geant4 data
+  set G4EMLOW (`comp/ce-sf-<Z>.dat`, EPDL97) for every element of a one-element material in the
+  geometry, instead of the xenon table `data/hubbell_Z54.txt` (removed; same values at its 45
+  points). Kernel interactions are now possible in any one-element target, for example argon.
 - Companions: a decay whose particles with kernel events of their own (for example both gamma
   rays of Co-60) leave sites in the fiducial volume was counted once per such particle. Each of
   these kernel events now gets the weight factor `pm` = 1/m, stored as a new column of the

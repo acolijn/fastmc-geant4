@@ -24,8 +24,8 @@ const G4double kLogMin = -3.;
 const G4double kLogMax = std::log10(20.);
 const G4int kPerDecade = 200;
 
-// Elements for which a scattering function and an XCOM table are shipped.
-const G4int kElementsWithData[] = {54};
+// Elements for which an XCOM table is shipped (option /fastmc/gamma/xsec xcom).
+const G4int kElementsWithXcom[] = {54};
 }  // namespace
 
 FmcGammaPhysics& FmcGammaPhysics::Instance()
@@ -52,14 +52,8 @@ void FmcGammaPhysics::Build(Source source)
   const G4int n = static_cast<G4int>(std::ceil((kLogMax - kLogMin) * kPerDecade)) + 1;
   for (G4int i = 0; i < n; ++i) fLogEnergy.push_back(kLogMin + static_cast<G4double>(i) / kPerDecade);
 
-  for (G4int Z : kElementsWithData) {
+  for (G4int Z : kElementsWithXcom) {
     if (fXcom.count(Z) == 0) fXcom[Z] = std::make_unique<FmcXcomTable>(Z);
-    if (fCompton.count(Z) == 0) {
-      const auto grid = FmcConfig::Instance().comptonPythonGrid ? FmcCompton::Grid::Python
-                                                                 : FmcCompton::Grid::Accurate;
-      fCompton[Z] = std::make_unique<FmcCompton>(Z, grid, 1e-3, 20., 50,
-                                                 FmcConfig::Instance().scatteringFunction);
-    }
   }
 
   if (FmcConfig::Instance().doppler && !fDoppler) fDoppler = std::make_unique<FmcDoppler>();
@@ -116,6 +110,17 @@ void FmcGammaPhysics::Build(Source source)
               << ". fastmc needs the gamma processes phot, compt, conv of the physics list.";
       G4Exception("FmcGammaPhysics::Build", "fastmc004", FatalException, message);
     }
+    // Compton sampler (Klein-Nishina times S(x) of G4EMLOW) for every element
+    // that can hold a kernel interaction: the one element of a material in the geometry.
+    if (inGeometry && material->GetNumberOfElements() == 1) {
+      const G4int Z = material->GetElement(0)->GetZasInt();
+      if (fCompton.count(Z) == 0) {
+        const auto grid = FmcConfig::Instance().comptonPythonGrid ? FmcCompton::Grid::Python
+                                                                   : FmcCompton::Grid::Accurate;
+        fCompton[Z] = std::make_unique<FmcCompton>(Z, grid, 1e-3, 20., 50,
+                                                   FmcConfig::Instance().scatteringFunction);
+      }
+    }
   }
   fBuilt = true;
 }
@@ -163,9 +168,8 @@ const FmcCompton& FmcGammaPhysics::Compton(G4int Z) const
   const auto found = fCompton.find(Z);
   if (found == fCompton.end()) {
     G4ExceptionDescription message;
-    message << "No scattering function table for element Z = " << Z
-            << ". The fiducial volume material must consist of elements with a table "
-               "data/hubbell_Z<Z>.txt.";
+    message << "No Compton sampler for element Z = " << Z
+            << ": it is built for materials of one element that are in the geometry.";
     G4Exception("FmcGammaPhysics::Compton", "fastmc001", FatalException, message);
   }
   return *found->second;

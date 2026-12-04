@@ -273,7 +273,8 @@ was checked.
 
 The differential cross-section per atom is the Klein-Nishina cross-section
 times the incoherent scattering function $S(x, Z)$ of Hubbell et al.
-(J. Phys. Chem. Ref. Data 4 (1975) 471):
+(J. Phys. Chem. Ref. Data 4 (1975) 471), read for every element from the Geant4 data set
+G4EMLOW (`comp/ce-sf-<Z>.dat`, EPDL97, the same values):
 
 $$
 \frac{d\sigma}{d\Omega} = \frac{r_e^2}{2}\,P^2\left(P + \frac{1}{P} - \sin^2\theta\right) S(x,Z),

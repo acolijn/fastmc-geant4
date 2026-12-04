@@ -1,5 +1,7 @@
 #include "fastmc/FmcTables.hh"
 
+#include "G4EnvironmentUtils.hh"
+
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
@@ -50,18 +52,22 @@ std::ifstream Open(const std::string& name)
 
 FmcScatteringFunction::FmcScatteringFunction(int Z) : fZ(Z)
 {
-  auto in = Open("hubbell_Z" + std::to_string(Z) + ".txt");
-  std::string line;
-  int lineNumber = 0;
-  while (std::getline(in, line)) {
-    if (++lineNumber <= 2) continue;  // header
-    std::istringstream row(line);
-    double x = 0., formFactor = 0., s = 0.;
-    if (!(row >> x >> formFactor >> s)) continue;  // blank line
-    fX.push_back(x);
+  const char* directory = G4FindDataDir("G4LEDATA");
+  if (directory == nullptr) {
+    throw std::runtime_error("fastmc: Geant4 data set G4EMLOW not found (set G4LEDATA)");
+  }
+  const std::string path = std::string(directory) + "/comp/ce-sf-" + std::to_string(Z) + ".dat";
+  std::ifstream in(path);
+  if (!in) throw std::runtime_error("fastmc: cannot open scattering function file " + path);
+  // Two columns, x in 1/cm and S; the file ends with the lines "-1 -1" and "-2 -2".
+  constexpr double kPerCmToPerAngstrom = 1e-8;
+  double x = 0., s = 0.;
+  while (in >> x >> s) {
+    if (x < 0.) break;
+    fX.push_back(x * kPerCmToPerAngstrom);
     fS.push_back(s);
   }
-  if (fX.size() < 2) throw std::runtime_error("fastmc: empty scattering function table");
+  if (fX.size() < 2) throw std::runtime_error("fastmc: empty scattering function file " + path);
 }
 
 FmcXcomTable::FmcXcomTable(int Z) : fZ(Z)
