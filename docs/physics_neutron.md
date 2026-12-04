@@ -119,9 +119,18 @@ The regions of the curve:
   (diffraction on the nucleus) and inelastic scattering to many levels takes
   a large share.
 
-The thermal motion of the target nuclei is included (Doppler broadening of
-the resonances at the temperature of the material, 165 K for liquid xenon in
-the example geometry, $kT$ = 14 meV).
+Geant4 can include the thermal motion of the target nuclei (Doppler broadening
+of the resonances at the temperature of the material, 165 K for liquid xenon in
+the example geometry, $kT$ = 14 meV). It does so at every step, which makes
+neutron tracking several times slower. Runs started from the web form or with
+`fmc` leave it out by default (form setting "Doppler broadening of the Geant4
+neutron cross-sections", off since release 1.1.0; the macro then has
+`/process/had/particle_hp/neglect_Doppler_broadening true`). For fast neutrons
+and recoils of 1 to 100 keV this changes no rate: runs D1 to D4 (2 and 10 MeV,
+plain Geant4 and kernel) gave rate ratios off / on between 0.98 and 1.03, all
+within 2.3 standard deviations, at 5 to 8 times less CPU time per primary.
+Studies of slow neutrons (captures, activation) should turn it on. Neutron runs
+made before the setting existed ran with it on, and their forms say so.
 
 ### Other materials
 

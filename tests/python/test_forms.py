@@ -11,7 +11,7 @@ def macro_lines(**form):
 
 def test_defaults_are_valid():
     form = backend.validate({})
-    assert form["mode"] == "kernel" and form["hp_doppler"] is True
+    assert form["mode"] == "kernel" and form["hp_doppler"] is False
 
 
 def test_unknown_setting_is_refused():
@@ -48,11 +48,20 @@ def test_plain_macro():
     assert not any(line.startswith("/fastmc/nscatter") for line in lines)
 
 
-def test_hp_doppler_off_writes_command_before_initialize():
+def test_hp_doppler_off_by_default_for_neutrons():
     line = "/process/had/particle_hp/neglect_Doppler_broadening true"
-    assert not any("particle_hp" in item for item in macro_lines(particle="neutron", energy_MeV=2.0))
-    lines = macro_lines(particle="neutron", energy_MeV=2.0, hp_doppler=False)
+    lines = macro_lines(particle="neutron", energy_MeV=2.0)
     assert lines.index(line) < lines.index("/run/initialize")
+    assert not any("particle_hp" in item for item in macro_lines(particle="neutron", energy_MeV=2.0, hp_doppler=True))
+    assert not any("particle_hp" in item for item in macro_lines(particle="gamma"))
+
+
+def test_older_neutron_run_keeps_doppler_broadening():
+    # A neutron run made before hp_doppler existed ran with Doppler broadening.
+    old = backend.form_of_run(dict(particle="neutron", energy_MeV=2.0))
+    assert old["hp_doppler"] is True
+    lines = macro_lines(**old)
+    assert not any("particle_hp" in item for item in lines)
 
 
 def test_form_of_an_older_run_still_works():
@@ -61,6 +70,9 @@ def test_form_of_an_older_run_still_works():
            if key not in ("hp_doppler", "neutron_min_energy_keV", "companion_window_ms")}
     settings = backend.settings_of(old)
     assert settings["neutron_min_energy_keV"] == 10.0 and "extra" not in settings
+    neutron = {key: value for key, value in backend.validate(dict(particle="neutron", energy_MeV=2.0)).items()
+               if key != "hp_doppler"}
+    assert "extra" not in backend.settings_of(neutron)
 
 
 def test_macro_refuses_unknown_settings():
