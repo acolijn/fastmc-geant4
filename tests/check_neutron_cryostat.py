@@ -51,7 +51,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         directory = Path(directory)
         base = dict(data=args.data, preset="presets/cryostat.mac",
-                    source="presets/cryostat_source_innervessel.mac", active=("LXe", "LXeSkin"),
+                    source="presets/cryostat_source_innervessel.mac", active=("Target", "Skin"),
                     fv=("cylinder", 57.0, 134.0, 0.0, 0.0, 0.0), particle="neutron", energy_MeV=10.0,
                     window_keV=(0, 100))
         kernel = dict(mode="kernel", nscatter=(1, 2, 3), follow_out="neutron",

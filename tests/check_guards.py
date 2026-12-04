@@ -113,7 +113,7 @@ def main():
         # 5. Rayleigh option with the Penelope list
         report(stops(lambda: fmcrun.run(args.exe, directory / "penelope.h5", mode="kernel",
                                         em="penelope", kernel_rayleigh=True, n=5000,
-                                        fv=("volume", "LXe"), source=beam, **common),
+                                        fv=("volume", "Target"), source=beam, **common),
                      directory / "penelope.log", "angular generator"),
                "Rayleigh option with the Penelope list: run stops and names the model")
 

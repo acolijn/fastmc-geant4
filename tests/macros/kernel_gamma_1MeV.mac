@@ -5,7 +5,7 @@
 /fastmc/enable true
 /fastmc/gamma/xsec xcom
 /fastmc/gamma/comptonGrid python
-/fastmc/active/add LXe
+/fastmc/active/add Target
 /fastmc/fv/cylinder 57 134 0 0 0 cm
 /fastmc/output/file kernel_events.csv
 

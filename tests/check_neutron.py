@@ -67,7 +67,7 @@ def main():
         # 1. attenuation
         chords = {}
         for energy in (1.0, 5.0):
-            setup = dict(fv=("volume", "LXe"), source=beam, energy_MeV=energy)
+            setup = dict(fv=("volume", "Target"), source=beam, energy_MeV=energy)
             fmcrun.run(args.exe, directory / f"chord_g4_{energy}.h5", mode="analog-neutron",
                        n=2 * args.n_geant4, seed=81, **setup, **common)
             fmcrun.run(args.exe, directory / f"chord_k_{energy}.h5", n=200, seed=82, **setup, **matched)

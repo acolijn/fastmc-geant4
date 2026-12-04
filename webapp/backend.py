@@ -69,7 +69,7 @@ SIZES = {
     "size-xlzd80": (149.0, 396.0, 137.31, 372.61),}
 
 
-def _preset(geometry, source, text, active=("LXe",), layers=(), drawn=None, lxe=None, fiducial=(57.0, 134.0)):
+def _preset(geometry, source, text, active=("Target",), layers=(), drawn=None, lxe=None, fiducial=(57.0, 134.0)):
     """lxe: radius and height of the target in cm; fiducial: the fiducial volume the form proposes."""
     lxe = lxe or (PAPER["lxe_radius"], PAPER["lxe_height"])
     return dict(geometry=f"presets/{geometry}.mac", source=f"presets/{source}.mac", text=text,
@@ -83,24 +83,29 @@ PRESETS = {
     "shielded": _preset("shielded", "shielded_source", "uniform in the steel vessel",
                         layers=SHIELDED_LAYERS, drawn="steel"),
     "cryostat-innervessel": _preset("cryostat", "cryostat_source_innervessel",
-                                    "uniform in the titanium inner vessel", ("LXe", "LXeSkin"),
+                                    "uniform in the titanium inner vessel", ("Target", "Skin"),
                                     CRYOSTAT_LAYERS, "inner vessel (Ti)"),
     "cryostat-outervessel": _preset("cryostat", "cryostat_source_outervessel",
-                                    "uniform in the titanium outer vessel", ("LXe", "LXeSkin"),
+                                    "uniform in the titanium outer vessel", ("Target", "Skin"),
                                     CRYOSTAT_LAYERS, "outer vessel (Ti)"),
     "cryostat-ptfe": _preset("cryostat", "cryostat_source_ptfe", "uniform in the PTFE",
-                             ("LXe", "LXeSkin"), CRYOSTAT_LAYERS, "PTFE"),
+                             ("Target", "Skin"), CRYOSTAT_LAYERS, "PTFE"),
 }
 for _name, (_radius, _height, _fv_radius, _fv_height) in SIZES.items():
     for _vessel in ("inner", "outer"):
         PRESETS[f"{_name}-{_vessel}vessel"] = _preset(
             _name.replace("-", "_"), f"{_name.replace('-', '_')}_source_{_vessel}vessel",
-            f"uniform in the titanium {_vessel} vessel", ("LXe", "LXeSkin"), SIZE_LAYERS,
+            f"uniform in the titanium {_vessel} vessel", ("Target", "Skin"), SIZE_LAYERS,
             f"{_vessel} vessel (Ti)", lxe=(_radius, _height), fiducial=(_fv_radius, _fv_height))
 
 
+# Volume names of the example before release 1.1.0, in forms of older runs.
+OLD_VOLUME_NAMES = {"LXe": "Target", "LXeSkin": "Skin"}
+
+
 def veto_thresholds(text):
-    """'LXeSkin=100, Water=200' -> {volume name: threshold in keV}. Raises ValueError."""
+    """'Skin=100, Water=200' -> {volume name: threshold in keV}. Raises ValueError.
+    Old volume names (LXeSkin) are translated to the present ones."""
     result = {}
     for item in text.replace(";", ",").split(","):
         if not item.strip():
@@ -112,7 +117,7 @@ def veto_thresholds(text):
             mark = ""
         if not mark or not name.strip() or " " in name.strip() or result[name.strip()] < 0:
             raise ValueError(f"veto thresholds per volume: {item.strip()!r} is not 'volume=keV'")
-    return result
+    return {OLD_VOLUME_NAMES.get(name, name): value for name, value in result.items()}
 
 
 def settings_of(config):

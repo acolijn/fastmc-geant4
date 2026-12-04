@@ -30,7 +30,7 @@ def read(path):
 def macro(directory, name, samples):
     lines = ["/control/execute presets/size_xenonnt.mac", "/run/numberOfThreads 1", "/run/initialize"]
     lines += [f"/fastmc/physics/sample neutron {p} {m} {e} MeV {n} {directory / f}" for p, m, e, n, f in samples]
-    lines += ["/fastmc/analog/enable true", "/fastmc/analog/mode gamma", "/fastmc/active/add LXe",
+    lines += ["/fastmc/analog/enable true", "/fastmc/analog/mode gamma", "/fastmc/active/add Target",
               "/fastmc/fv/cylinder 57 134 0 0 0 cm", f"/fastmc/output/file {directory / name}",
               "/control/execute presets/size_xenonnt_source_innervessel.mac", "/gps/particle gamma",
               "/gps/energy 2.615 MeV", "/random/setSeeds 11 12", "/run/beamOn 20000"]

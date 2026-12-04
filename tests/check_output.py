@@ -81,7 +81,7 @@ def main():
                 "window stored": meta["settings"]["/fastmc/window"].startswith("0 250"),
                 "number of events": len(events) == meta["weighted_events"],
                 "number of sites": int(events.nsites.sum()) == len(sites),
-                "start volume names": set(events.volume0) <= {"World", "LXe"},
+                "start volume names": set(events.volume0) <= {"World", "Target"},
                 "process names": set(sites.process) <= {"compt", "phot"},
                 "path table empty (no passive material)": len(path) == 0,
             }

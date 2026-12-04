@@ -27,7 +27,7 @@ class PrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
     std::unique_ptr<G4GeneralParticleSource> fSource;
 };
 
-/// Run summary: energy deposited in the volume named "LXe".
+/// Run summary: energy deposited in the volume named "Target".
 class RunAction : public G4UserRunAction
 {
   public:

@@ -114,7 +114,7 @@ Rates are per Geant4 event. For an isotope with a chain that is one chain.
 
 ```
 /fastmc/vetoThreshold 0 keV            # all active volumes outside the FV; default 0
-/fastmc/vetoThreshold 100 keV LXeSkin  # one logical volume
+/fastmc/vetoThreshold 100 keV Skin  # one logical volume
 ```
 
 An event is vetoed if the summed energy in an active volume outside the FV is

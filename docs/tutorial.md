@@ -24,8 +24,8 @@ The settings shared by the runs are in `macros/tutorial_common.mac`:
 ```
 /control/execute presets/size_xenonnt.mac
 
-/fastmc/active/add LXe                   # volumes where a deposit is seen
-/fastmc/active/add LXeSkin
+/fastmc/active/add Target                   # volumes where a deposit is seen
+/fastmc/active/add Skin
 
 /fastmc/gamma/doppler true               # gamma physics of the kernel
 /fastmc/gamma/rayleigh true

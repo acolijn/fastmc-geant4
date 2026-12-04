@@ -6,6 +6,12 @@
   set G4EMLOW (`comp/ce-sf-<Z>.dat`, EPDL97) for every element of a one-element material in the
   geometry, instead of the xenon table `data/hubbell_Z54.txt` (removed; same values at its 45
   points). Kernel interactions are now possible in any one-element target, for example argon.
+- Generic names in the example detector: target volume `Target` (was `LXe`), skin `Skin` (was
+  `LXeSkin`), commands `/detector/targetRadius`, `targetHeight`, `targetDensity` (were `lxe...`).
+  The old names still work, with a warning: volume aliases in the library
+  (`FmcConfig::AddVolumeAlias`, used by `/fastmc/active/add`, `/fastmc/fv/volume` and
+  `/fastmc/vetoThreshold`), the old commands in the example, and old volume names in the veto
+  thresholds of dashboard forms. New output files carry the new volume names. Test `step6n_old_names`.
 - Companions: a decay whose particles with kernel events of their own (for example both gamma
   rays of Co-60) leave sites in the fiducial volume was counted once per such particle. Each of
   these kernel events now gets the weight factor `pm` = 1/m, stored as a new column of the

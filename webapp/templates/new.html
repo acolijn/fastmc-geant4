@@ -94,7 +94,7 @@
     {{ select('companions', choices.companions or ['auto', 'on', 'off']) }}
     {{ number('companion_window_ms', min=0) }}
     {{ number('veto_threshold_keV', min=0) }}
-    {{ text('veto_thresholds', 'LXeSkin=100, Water=200') }}
+    {{ text('veto_thresholds', 'Skin=100, Water=200') }}
     {{ check('cluster_sites') }}
     <p class="hint">Clustered sites: use for comparisons with analog-deposits.</p>
   </fieldset>

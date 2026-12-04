@@ -18,6 +18,15 @@ class FmcConfig
   public:
     static FmcConfig& Instance();
 
+    /// Old names of volumes, for macros written before a geometry renamed
+    /// them, for example AddVolumeAlias("LXe", "Target"). The commands that
+    /// take a volume name (/fastmc/active/add, /fastmc/fv/volume,
+    /// /fastmc/veto/threshold) translate an old name, with a warning.
+    void AddVolumeAlias(const G4String& oldName, const G4String& newName);
+    /// The name itself, or its new name if it is an old one (with a warning).
+    G4String ResolveVolumeName(const G4String& name) const;
+    std::map<G4String, G4String> volumeAliases;
+
     /// Master switch. false = plain Geant4, the library does nothing.
     bool enabled = false;
 

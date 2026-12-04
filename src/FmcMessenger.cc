@@ -361,7 +361,7 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
     }
   }
   else if (command == fActiveAddCmd.get()) {
-    config.activeNames.push_back(value);
+    config.activeNames.push_back(config.ResolveVolumeName(value));
   }
   else if (command == fActivePatternCmd.get()) {
     config.activePatterns.push_back(value);
@@ -453,7 +453,7 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
       config.vetoThreshold = energy;
     }
     else {
-      config.vetoThresholds[volume] = energy;
+      config.vetoThresholds[config.ResolveVolumeName(volume)] = energy;
     }
   }
   else if (command == fAnalogRadiusCmd.get()) {
@@ -475,7 +475,7 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fFvVolumeCmd.get()) {
     config.fvShape = FmcConfig::FvShape::Volume;
-    config.fvVolume = value;
+    config.fvVolume = config.ResolveVolumeName(value);
   }
   else if (command == fFvCylinderCmd.get()) {
     const auto v = ReadLengths(value, 5);

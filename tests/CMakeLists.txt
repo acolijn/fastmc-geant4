@@ -128,6 +128,9 @@ if(TARGET detector)
   add_test(NAME step6g_guards
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_guards.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
+  add_test(NAME step6n_old_names
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_old_names.py
+            --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
   add_test(NAME step6s_start
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_start.py
             --exe $<TARGET_FILE:detector> --data ${FASTMC_DATA})
@@ -159,7 +162,7 @@ endif()
 foreach(name python_unit step1_compton step1_attenuation step2_raytracer_paper
              step2_raytracer_layers step2_raytracer_asymmetric step3_kernel_python step5_geant4
              step5o_output step5c_electrons step5d_dashboard step5d_hp_doppler step10_roulette step10r_rayleigh_cut step6g_guards
-             step6s_start step9_framework step9p_physics_tables step9q_physics_sample
+             step6n_old_names step6s_start step9_framework step9p_physics_tables step9q_physics_sample
              step9s_size_presets)
   if(TEST ${name})
     set_tests_properties(${name} PROPERTIES LABELS quick)

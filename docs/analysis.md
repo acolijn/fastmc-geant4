@@ -13,7 +13,7 @@ Geant4 run in the format of the kernel, with weight 1.
 /fastmc/enable false
 /fastmc/analog/enable true
 /fastmc/analog/mode gamma        # or: deposits
-/fastmc/active/add LXe
+/fastmc/active/add Target
 /fastmc/fv/cylinder 57 134 0 0 0 cm
 /fastmc/window 0 250 keV         # optional
 /fastmc/output/file geant4.h5
