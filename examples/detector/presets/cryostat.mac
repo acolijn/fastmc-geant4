@@ -1,10 +1,10 @@
 # Preset "cryostat": a time projection chamber in a double-wall cryostat.
-# From the inside out: LXe (the active target, R = 65 cm, h = 150 cm),
-# 1.5 cm PTFE, 4 cm LXe skin, 0.7 cm titanium inner vessel, 5 cm vacuum,
+# From the inside out: Target (the active target, R = 65 cm, h = 150 cm),
+# 1.5 cm PTFE, 4 cm skin (Skin, same liquid as the target), 0.7 cm titanium inner vessel, 5 cm vacuum,
 # 0.7 cm titanium outer vessel, 50 cm water.
 #
 # Active volumes: Target and Skin (give both with /fastmc/active/add). The
-# fiducial volume lies in LXe. The dimensions are not those of a real
+# fiducial volume lies in Target. The dimensions are not those of a real
 # experiment; they are chosen to have every kind of layer of one.
 
 /detector/targetRadius           65 cm

@@ -89,7 +89,7 @@ void FmcSampleNeutronFinalStates(const std::string& processName, const std::stri
     }
   }
   if (physical == nullptr) {
-    G4Exception("FmcSampleNeutronFinalStates", "fastmc090", JustWarning,
+    G4Exception("FmcSampleNeutronFinalStates", "fastmc093", JustWarning,
                 ("no volume of material " + materialName + " in the geometry: nothing sampled").c_str());
     return;
   }

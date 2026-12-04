@@ -31,7 +31,7 @@ SPECTRUM_FILE = "spectrum from a file"
 
 DEFAULT_CONFIG = dict(
     name="", preset="paper", target="xenon", mode="kernel", em="livermore", particle="gamma",
-    source="surface of the LXe cylinder", energy_MeV=1.0, spectrum="single energy",
+    source="surface of the target cylinder", energy_MeV=1.0, spectrum="single energy",
     ion_z=27, ion_a=60, spectrum_file="",
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
@@ -56,13 +56,13 @@ FOLLOW_OUT = ["none", "neutron", "all"]
 COMPANIONS = ["auto", "on", "off"]
 NSCATTER = [1, 2, 3, 4, 5, 6]
 
-# Layers around the LXe cylinder from the inside out, for the drawing: name, thickness in cm, colour.
+# Layers around the target cylinder from the inside out, for the drawing: name, thickness in cm, colour.
 SHIELDED_LAYERS = [("PTFE", 0.5, "#e8e8e8"), ("steel", 2.0, "#8c8c8c"), ("water", 50.0, "#d9f0f7")]
-CRYOSTAT_LAYERS = [("PTFE", 1.5, "#e8e8e8"), ("LXe skin", 4.0, "#a9cdea"),
+CRYOSTAT_LAYERS = [("PTFE", 1.5, "#e8e8e8"), ("skin", 4.0, "#a9cdea"),
                    ("inner vessel (Ti)", 0.7, "#8c8c8c"), ("vacuum", 5.0, "#ffffff"),
                    ("outer vessel (Ti)", 0.7, "#6f6f6f"), ("water", 50.0, "#d9f0f7")]
 # The presets "size-...": the same layers around targets of four sizes.
-SIZE_LAYERS = [("PTFE", 1.0, "#e8e8e8"), ("LXe skin", 7.0, "#a9cdea"),
+SIZE_LAYERS = [("PTFE", 1.0, "#e8e8e8"), ("skin", 7.0, "#a9cdea"),
                ("inner vessel (Ti)", 1.0, "#8c8c8c"), ("vacuum", 5.0, "#ffffff"),
                ("outer vessel (Ti)", 1.0, "#6f6f6f"), ("water", 50.0, "#d9f0f7")]
 # Name: target radius and height, radius and height of the fiducial volume (cm). Target sizes
@@ -85,7 +85,7 @@ def _preset(geometry, source, text, active=("Target",), layers=(), drawn=None, l
 # Geometry presets: macro of the geometry, macro of the source, description of the source, the
 # active volumes, the layers for the drawing and the layer that holds the source.
 PRESETS = {
-    "paper": _preset("paper", "paper_source", "surface of the LXe cylinder"),
+    "paper": _preset("paper", "paper_source", "surface of the target cylinder"),
     "shielded": _preset("shielded", "shielded_source", "uniform in the steel vessel",
                         layers=SHIELDED_LAYERS, drawn="steel"),
     "cryostat-innervessel": _preset("cryostat", "cryostat_source_innervessel",
@@ -254,7 +254,7 @@ def validate(config):
     veto_thresholds(result["veto_thresholds"])
     lxe_radius, lxe_height = PRESETS[result["preset"]]["lxe"]
     if not (0 < result["fv_radius"] <= lxe_radius and 0 < result["fv_height"] <= lxe_height):
-        raise ValueError("the fiducial volume must fit in the LXe cylinder "
+        raise ValueError("the fiducial volume must fit in the target cylinder "
                          f"(radius {lxe_radius:g} cm, height {lxe_height:g} cm)")
     if result["electron_threshold_keV"] <= 0 or result["window_margin_keV"] < 0:
         raise ValueError("electron threshold must be above 0 and the window margin cannot be negative")
@@ -301,7 +301,7 @@ def draw_geometry(config, axis):
             sizes.append((name, outer_radius, outer_half, colour))
         for name, r, h, colour in reversed(sizes):
             axis.add_patch(_box(r, h, facecolor=colour, edgecolor="#555555", lw=0.5, label=name))
-    axis.add_patch(_box(radius, half, facecolor="#cfe3f5", edgecolor="#2b6ca3", label="LXe"))
+    axis.add_patch(_box(radius, half, facecolor="#cfe3f5", edgecolor="#2b6ca3", label="target"))
     axis.add_patch(_box(config["fv_radius"], config["fv_height"] / 2, facecolor="#fbe3c0",
                         edgecolor="#c97a12", label="fiducial volume"))
     if shielded:
@@ -320,7 +320,7 @@ def draw_geometry(config, axis):
         inset = axis.inset_axes([0.03, 0.03, 0.34 if len(layers) <= 3 else 0.55, 0.30])
         edge = radius
         inset.axvspan(radius - 2.0, radius, color="#cfe3f5")
-        inset.text(radius - 1.0, 0.5, "LXe", rotation=90, ha="center", va="center", fontsize=6)
+        inset.text(radius - 1.0, 0.5, "target", rotation=90, ha="center", va="center", fontsize=6)
         for name, thickness, colour in layers:
             last = name == layers[-1][0]
             shown = min(thickness, 2.5) if last else thickness  # water cut off

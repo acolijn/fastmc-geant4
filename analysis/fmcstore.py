@@ -1073,7 +1073,7 @@ def selection_numbers(fmc, run, mask, calls_per_primary):   # kept for studies; 
 
 
 POINTS = 10                 # points of c^2 against the number of primaries
-WEIGHT_NAMES = ["weight", "p1", "p2", "p3", "p4"]
+WEIGHT_NAMES = ["weight", "p1", "p2", "p3", "p4", "pm", "p_roulette"]   # every factor on its own
 WEIGHT_FINE = (-60.0, 20.0, 1600)   # log10 of a weight: range and bins of the sums per job file
 WEIGHT_BINS = 60            # bins of the weight histograms of the summary
 
@@ -1165,6 +1165,8 @@ def partial(run, r2_edges, z_edges):
         result["selections"][k] = entry
     low, high, fine = WEIGHT_FINE
     for index, name in enumerate(WEIGHT_NAMES):
+        if name not in events:      # event files of versions without this factor
+            continue
         values = events[name].values
         values = np.clip(np.log10(values[values > 0]), low, np.nextafter(high, low))
         result["weights"][index] = np.histogram(values, bins=fine, range=(low, high))[0]
@@ -1317,15 +1319,22 @@ def summarise(run, threads=1, fiducial=None):
 VACUUM = 1e-10   # g/cm3: a material below this density is a vacuum, not shown with cross-sections
 
 
+def _target(name):
+    """True for a liquid-noble target material: xenon (LXe, G4_Xe, ...) or argon (LAr, G4_lAr, ...)."""
+    name = name.lower()
+    return "xe" in name or "lar" in name or "argon" in name
+
+
 def _xenon_first(names):
-    return sorted(names, key=lambda name: ("xe" not in name.lower(), name.lower()))
+    """Materials with the target liquid (xenon or argon) first, then by name."""
+    return sorted(names, key=lambda name: (not _target(name), name.lower()))
 
 
 def physics_arrays(tables):
     """The cross-sections of Geant4 of a run (fmc.read_physics) as arrays of the summary file.
 
     Returns (listed, arrays). listed, for the results block: per particle the materials
-    (xenon first) and the processes that have a value; None for an event file without the
+    (target liquid first) and the processes that have a value; None for an event file without the
     tables. Arrays, with p = gamma or neutron:
       physics|p|energy               grid energies in MeV
       physics|p|<material>|density   g/cm3
