@@ -75,6 +75,16 @@ def test_form_of_an_older_run_still_works():
     assert "extra" not in backend.settings_of(neutron)
 
 
+def test_form_with_removed_roulette_settings_still_works():
+    # Runs made while the Russian roulette existed (removed before release 1.1.0) store its settings,
+    # always off: the form drops them and gives the same macro.
+    old = {**backend.validate({}), "roulette": False, "roulette_threshold": 1e-12, "roulette_survival": 0.1}
+    form = backend.validate(backend.form_of_run(old))
+    assert "roulette" not in form
+    assert macro_lines(**form) == macro_lines()
+    assert not any("roulette" in line for line in macro_lines())
+
+
 def test_macro_refuses_unknown_settings():
     with pytest.raises(ValueError):
         fmcrun.macro("out.h5", no_such_setting=1)

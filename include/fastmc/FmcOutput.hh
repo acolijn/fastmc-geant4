@@ -50,7 +50,6 @@ struct FmcRunInfo
   long kernelCalls = 0;
   long weightedEvents = 0;
   long incompleteRays = 0;  ///< kernel calls without event: a ray did not reach the world boundary
-  long rouletteSkipped = 0;  ///< kernel calls skipped by the Russian roulette (option)
   double wallSeconds = 0.;
   std::map<std::string, std::string> settings;  ///< macro command -> value
   const FmcPhysicsTables* physics = nullptr;  ///< cross-sections of Geant4, if built
@@ -139,8 +138,6 @@ class FmcOutput
     void CountPrimary(const char* mode);
     /// One kernel call.
     void Count(bool eventMade, long incompleteRays = 0);
-    /// A kernel call skipped by the Russian roulette (counted as a call without event).
-    void CountRouletteSkip();
     /// Path statistics of the gamma kernel and the time spent in kernel calls;
     /// printed at the end of the run.
     void AddTraceStats(const FmcTraceStats& stats, double kernelSeconds);

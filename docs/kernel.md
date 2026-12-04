@@ -35,13 +35,12 @@ For a gamma of energy $E$ at point $\mathbf{r}$ with direction $\mathbf{d}$:
 The event weight is
 
 $$
-w = w_\text{walker}\, p_1\, p_2\, p_3\, p_4\, p_m\, p_\text{roulette} ,
+w = w_\text{walker}\, p_1\, p_2\, p_3\, p_4\, p_m ,
 $$
 
 with $p_m$ the factor for sites of several particles in the FV
-([Companions](companions.md), 1 without companions) and $p_\text{roulette}$
-the factor of the Russian roulette (see [below](#russian-roulette), 1 when it
-is off). Each factor is stored separately.
+([Companions](companions.md), 1 without companions). Each factor is stored
+separately.
 
 Without a recoil window $p_3 = 1$ for one interaction. For $N$ interactions
 $p_3$ is the product of $f_{inc}$ (the Compton fraction of the attenuation
@@ -124,33 +123,13 @@ weighted event and one per site, with the weight factors p1 to p4 stored
 separately. Primaries whose ray misses the FV give no event; the rate per
 primary is the sum of the weights divided by the number of primaries.
 
-## Russian roulette
+## Shared first ray
 
-Option, off by default (`/fastmc/roulette/use true`). Most events from start points far
-from the fiducial volume carry a negligible weight: in a XENONnT-size detector with a
-2.6 MeV source (settings of the paper's run X2) about 80 % of the events have a weight
-below 1e-12, and together they carry about 1e-8 of the rate. Since p2, p3 and p4 are probabilities, walker weight × p1 is an
-upper bound of the weight of every event of a start point. The first ray of a start point
-is traced once and shared by all numbers of interactions (always, also without the option);
-if the bound is below the threshold (`/fastmc/roulette/threshold`, default 1e-12), the kernel runs with
-probability q (`/fastmc/roulette/survival`, default 0.1) and its events get the factor
-1/q, stored as `p_roulette`. The estimate stays unbiased; works for any geometry (p1 is
-taken along the actual ray).
-
-Sharing the first ray does not change the output: without kernel Rayleigh scattering the
-first ray is a straight line, and with the option off the events are the same, event by
-event, as when the ray is traced anew for every number of interactions. Measured on a laptop (XENONnT-size inner vessel source, 2.615 MeV, nscatter 1 to 4,
-follow-out all), ms per primary:
-
-| | kernel Rayleigh off | kernel Rayleigh on (cut 50) |
-| --- | --- | --- |
-| roulette off | 0.251 | 0.249 |
-| roulette at 1e-12 | 0.225 | 0.220 |
-
-Most of the remaining time goes to the Geant4 walker and the follow-out of the events
-that are kept.
-
-Test: `step10_roulette`.
+The first ray of a start point is traced once and shared by all numbers of
+interactions. This does not change the output: without kernel Rayleigh scattering
+the first ray is a straight line, and the events are the same, event by event, as
+when the ray is traced anew for every number of interactions. With kernel Rayleigh
+scattering the first ray is a drawn path, and the numbers of interactions share it.
 
 ## Validation against the Python code
 

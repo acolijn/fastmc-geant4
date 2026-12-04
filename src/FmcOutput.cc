@@ -41,9 +41,6 @@ std::map<std::string, std::string> Settings()
   s["/fastmc/neutron/secondaries"] = config.neutronSecondaries ? "true" : "false";
   s["/fastmc/neutron/forceElastic"] = config.neutronForceElastic ? "true" : "false";
   s["/fastmc/followOut"] = config.followOut;
-  s["/fastmc/roulette/use"] = config.roulette ? "true" : "false";
-  s["/fastmc/roulette/threshold"] = Number(config.rouletteThreshold);
-  s["/fastmc/roulette/survival"] = Number(config.rouletteSurvival);
   s["/fastmc/clusterSites"] = config.clusterSites ? "true" : "false";
   s["/fastmc/companions"] = config.companions;
   s["/fastmc/companionWindow"] = Number(config.companionWindow / ms) + " ms";
@@ -152,13 +149,6 @@ void FmcOutput::Count(bool eventMade, long incompleteRays)
                 "More than 1 % of the kernel calls had a ray that did not reach the world "
                 "boundary. Check the geometry for overlaps (/geometry/test/run).");
   }
-}
-
-void FmcOutput::CountRouletteSkip()
-{
-  G4AutoLock lock(&gOutputMutex);
-  ++fInfo.kernelCalls;
-  ++fInfo.rouletteSkipped;
 }
 
 void FmcOutput::AddTraceStats(const FmcTraceStats& stats, double kernelSeconds)

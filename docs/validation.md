@@ -137,5 +137,4 @@ Actions does on every pull request.
 | `step9p_physics_tables` | Geant4 cross-sections stored with every run, in every output format |
 | `step9q_physics_sample` | `/fastmc/physics/sample`: energy conservation and kinematics of Geant4 neutron final states; the run itself is not touched |
 | `step9s_size_presets` | the four detector sizes: fiducial masses, gamma and neutron runs |
-| `step10_roulette` | Russian roulette on kernel calls: off changes nothing, on keeps the rate (gammas and neutrons) |
 | `step10r_rayleigh_cut` | optical-depth cut on the Rayleigh scatters of the kernel: same rates, far fewer scatters |

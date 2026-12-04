@@ -78,12 +78,6 @@
     {{ number('window_margin_keV', min=0) }}
     <p class="hint">Followed electrons can lose energy outside the site (bremsstrahlung); the margin lets
       the kernel accept deposits up to E max + margin, the window itself is applied to the final deposit.</p>
-    {{ check('roulette') }}
-    {{ number('roulette_threshold', min=0) }}
-    {{ number('roulette_survival', min=0) }}
-    <p class="hint">Saves CPU time: from a start point whose events can weigh at most the threshold (walker weight
-      times p1), the kernel runs with probability q and its events get weight factor 1/q (p_roulette). Unbiased;
-      off by default.</p>
   </fieldset>
   <fieldset id="neutrons"><legend>Neutrons</legend>
     {{ number('neutron_min_energy_keV', min=0) }}

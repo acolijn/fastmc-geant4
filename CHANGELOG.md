@@ -10,9 +10,8 @@
   as on, as they ran. The library itself still follows the Geant4 default.
 - Builds again with Geant4 11.0: the S(x) loader uses `G4FindDataDir` from 11.1 on and
   `$G4LEDATA` before (only 11.3.2 is tested).
-- Dashboard weight histograms also show the factors `pm` and `p_roulette`, so every factor of the
-  weight can be checked on its own. `fmc.read_tables` reads the run counters `incomplete_rays` and
-  `roulette_skipped` of ROOT files.
+- Dashboard weight histograms also show the factor `pm`, so every factor of the weight can be
+  checked on its own. `fmc.read_tables` reads the run counter `incomplete_rays` of ROOT files.
 - Texts of the web form and the example say "target" instead of "LXe"; warning codes are unique
   (`fastmc005`, `fastmc093` new); comments brought up to date.
 - Follow-out (`/fastmc/followOut neutron|all`): the second and later interactions are forced
@@ -47,9 +46,6 @@
   `/fastmc/gamma/rayleighCut` (default 50; changes a kernel call by at most exp(-50)), and the
   first ray of a start point is drawn once for all numbers of interactions. Path statistics per
   phase printed at the end of the run. Web form setting. Test `step10r_rayleigh_cut`.
-- Russian roulette on kernel calls (option, off by default): `/fastmc/roulette/use`,
-  `/fastmc/roulette/threshold`, `/fastmc/roulette/survival`; weight factor `p_roulette` and
-  run counter `roulette_skipped` in the output; settings in the web form. Test `step10_roulette`.
 
 ## 1.0.0 (2026-12-02)
 
