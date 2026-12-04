@@ -6,6 +6,7 @@
 
 #include "G4Box.hh"
 #include "G4Element.hh"
+#include "G4Exception.hh"
 #include "G4LogicalVolume.hh"
 #include "G4Material.hh"
 #include "G4NistManager.hh"
@@ -26,22 +27,29 @@ DetectorConstruction::DetectorConstruction()
 
 DetectorConstruction::~DetectorConstruction() = default;
 
-G4Material* DetectorConstruction::LiquidXenon() const
+G4Material* DetectorConstruction::TargetLiquid() const
 {
-  // Natural xenon (isotopes from the NIST element), so that the neutron
+  // Natural element (isotopes from the NIST element), so that the neutron
   // high-precision data are used per isotope.
-  if (auto* existing = G4Material::GetMaterial("LXe", false)) return existing;
-  auto* xe = G4NistManager::Instance()->FindOrBuildElement("Xe");
-  auto* lxe = new G4Material("LXe", fPar.targetDensity, 1, kStateLiquid, 165. * kelvin);
-  lxe->AddElement(xe, 1);
-  return lxe;
+  const bool argon = fPar.targetElement == "Ar";
+  if (!argon && fPar.targetElement != "Xe") {
+    G4Exception("DetectorConstruction", "detector002", FatalException,
+                ("/detector/targetElement " + fPar.targetElement + ": Xe or Ar").c_str());
+  }
+  const G4String name = argon ? "LAr" : "LXe";
+  if (auto* existing = G4Material::GetMaterial(name, false)) return existing;
+  auto* element = G4NistManager::Instance()->FindOrBuildElement(argon ? "Ar" : "Xe");
+  auto* liquid = new G4Material(name, fPar.targetDensity, 1, kStateLiquid,
+                                (argon ? 87. : 165.) * kelvin);
+  liquid->AddElement(element, 1);
+  return liquid;
 }
 
 G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   auto* nist = G4NistManager::Instance();
   auto* vacuum = nist->FindOrBuildMaterial("G4_Galactic");
-  auto* lxe = LiquidXenon();
+  auto* lxe = TargetLiquid();
 
   // Layers from the inside out.
   struct Layer

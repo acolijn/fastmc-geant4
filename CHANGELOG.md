@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Argon target in the example detector: `/detector/targetElement Ar` (liquid argon, 1.396 g/cm3, in
+  target and skin); `fmcrun` setting `target_element`, web form "Target liquid". Test
+  `step6a_argon` (kernel runs for gammas and neutrons, kernel against plain Geant4 in argon).
 - The incoherent scattering function S(x) of the Compton sampling is read from the Geant4 data
   set G4EMLOW (`comp/ce-sf-<Z>.dat`, EPDL97) for every element of a one-element material in the
   geometry, instead of the xenon table `data/hubbell_Z54.txt` (removed; same values at its 45

@@ -11,9 +11,9 @@ and to the top and the bottom. A thickness of 0 removes the layer.
 
 | Layer | Volume name | Material | Command |
 | --- | --- | --- | --- |
-| Target | `Target` | liquid xenon | `/detector/targetRadius`, `/detector/targetHeight`, `/detector/targetDensity` |
+| Target | `Target` | liquid xenon or argon | `/detector/targetRadius`, `/detector/targetHeight`, `/detector/targetDensity` |
 | Reflector | `PTFE` | `G4_TEFLON` | `/detector/ptfeThickness` |
-| Skin | `Skin` | liquid xenon | `/detector/skinThickness` |
+| Skin | `Skin` | as the target | `/detector/skinThickness` |
 | Inner cryostat vessel | `InnerVessel` | `/detector/vesselMaterial` | `/detector/innerVesselThickness` |
 | Vacuum gap | `VacuumGap` | `G4_Galactic` | `/detector/vacuumGap` |
 | Outer cryostat vessel | `OuterVessel` | `/detector/vesselMaterial` | `/detector/outerVesselThickness` |
@@ -31,6 +31,18 @@ given before `/run/initialize`.
 
 The liquid xenon is natural xenon with its isotopes, so that the neutron
 high-precision data are used per isotope.
+
+### Argon target
+
+`/detector/targetElement Ar` fills the target and the skin with liquid argon (material `LAr`,
+natural argon, 87 K) and sets the density to 1.396 g/cm3; `Xe` (default) gives liquid xenon of
+2.953 g/cm3. Give it after the preset, which sets the xenon density, and before any
+`/detector/targetDensity` of your own. Nothing else changes: the library builds the Compton
+sampling for every one-element material in the geometry, with the incoherent scattering function
+S(x) of that element from G4EMLOW, and takes all cross-sections from Geant4. In `fmcrun` the
+setting is `target_element="Ar"`, in the web form "Target liquid". The test `step6a_argon` runs
+gammas and neutrons in the paper cylinder filled with argon and compares the kernel with plain
+Geant4 (matched physics, 1 to 3 interactions); argon has not been studied beyond that.
 
 ## Presets
 

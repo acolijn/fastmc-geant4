@@ -30,7 +30,7 @@ ISOTOPE = "isotope (radioactive ion at rest)"
 SPECTRUM_FILE = "spectrum from a file"
 
 DEFAULT_CONFIG = dict(
-    name="", preset="paper", mode="kernel", em="livermore", particle="gamma",
+    name="", preset="paper", target="xenon", mode="kernel", em="livermore", particle="gamma",
     source="surface of the LXe cylinder", energy_MeV=1.0, spectrum="single energy",
     ion_z=27, ion_a=60, spectrum_file="",
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
@@ -45,6 +45,8 @@ DEFAULT_CONFIG = dict(
 MODES = ["kernel", "analog-gamma", "analog-deposits", "analog-neutron"]
 PHYSICS = ["livermore", "option4", "penelope", "standard"]
 PARTICLES = ["gamma", "neutron"]
+# Liquid of target and skin; the presets are made for xenon.
+TARGETS = ["xenon", "argon"]
 FOLLOW_OUT = ["none", "neutron", "all"]
 # Other particles of the event veto or add sites: auto = on for events with a primary neutron.
 COMPANIONS = ["auto", "on", "off"]
@@ -124,6 +126,7 @@ def settings_of(config):
     """The keyword arguments of fmcrun.run for a configuration of the web application."""
     settings = dict(
         mode=config["mode"], em=config["em"], particle=config["particle"],
+        target_element="Ar" if config.get("target") == "argon" else None,
         energy_MeV=config["energy_MeV"], n=int(config["n"]), seed=int(config["seed"]),
         threads=int(config["threads"]),
         fv=("cylinder", float(config["fv_radius"]), float(config["fv_height"]), 0.0, 0.0, 0.0),
@@ -170,7 +173,7 @@ def choices():
     """What the form of a new run offers, and its default values."""
     return dict(presets={name: preset["text"] for name, preset in PRESETS.items()},
                 fiducial={name: list(preset["fiducial"]) for name, preset in PRESETS.items()}, modes=MODES,
-                physics=PHYSICS, particles=PARTICLES, spectra=energies(), follow_out=FOLLOW_OUT, companions=COMPANIONS,
+                physics=PHYSICS, particles=PARTICLES, targets=TARGETS, spectra=energies(), follow_out=FOLLOW_OUT, companions=COMPANIONS,
                 nscatter=NSCATTER, defaults=validate({}))
 
 
@@ -209,7 +212,7 @@ def validate(config):
         except (TypeError, ValueError):
             raise ValueError(f"setting {key}: {value!r} is not a valid value") from None
         result[key] = value
-    for key, allowed in (("preset", PRESETS), ("mode", MODES), ("em", PHYSICS),
+    for key, allowed in (("preset", PRESETS), ("target", TARGETS), ("mode", MODES), ("em", PHYSICS),
                          ("particle", PARTICLES), ("spectrum", energies()),
                          ("follow_out", FOLLOW_OUT), ("companions", COMPANIONS)):
         if result[key] not in allowed:

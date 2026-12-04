@@ -10,7 +10,7 @@
 class DetectorMessenger;
 class G4Material;
 
-/// Dimensions and materials of the parametrised cylindrical detector (liquid xenon).
+/// Dimensions and materials of the parametrised cylindrical detector (liquid xenon or argon).
 ///
 /// Layers from the inside out, all coaxial cylinders. A layer adds its
 /// thickness to the radius and to the top and the bottom. Thickness 0 means
@@ -22,6 +22,10 @@ struct DetectorParameters
   G4double targetRadius = 65. * cm;  ///< radius of the target
   G4double targetHeight = 150. * cm;  ///< full height of the target
   G4double targetDensity = 2.953 * g / cm3;
+  /// Element of the liquid of target and skin: Xe (material LXe, 165 K) or
+  /// Ar (material LAr, 87 K). /detector/targetElement also sets targetDensity
+  /// to the default of the element.
+  G4String targetElement = "Xe";
 
   G4double ptfeThickness = 0.;
   G4double skinThickness = 0.;
@@ -48,7 +52,7 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     const DetectorParameters& Parameters() const { return fPar; }
 
   private:
-    G4Material* LiquidXenon() const;
+    G4Material* TargetLiquid() const;
 
     DetectorParameters fPar;
     std::unique_ptr<DetectorMessenger> fMessenger;
