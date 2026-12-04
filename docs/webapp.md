@@ -68,7 +68,8 @@ dashboard runs on macOS and Linux; on Windows only inside WSL.
 5. Page **New run**: choose the store and start the run. Its jobs go to HTCondor;
     the run appears in the list of **Runs** with its progress.
 
-The stores are kept in `~/.config/fastmc/stores.json` on your computer
+All of this is done on the page Setup; there is no file to edit by hand. The page
+saves the stores in `~/.config/fastmc/stores.json` on your computer
 ([Stores and the page Setup](#stores-and-the-page-setup)). To update the software
 on the cluster: button on the page Setup, or `install/update.sh` there. Do not
 update while jobs of that store are queued or running: they use the build there.
@@ -97,9 +98,16 @@ environment variable `FASTMC_TOKEN` is set.
 
 ## Stores and the page Setup
 
-The stores are defined in a settings file on the computer of the dashboard,
-`~/.config/fastmc/stores.json` (not in the repository; another file: environment
-variable `FASTMC_STORES`):
+Stores are added, changed and removed on the page **Setup**: kind (`local` or
+`ssh`), folder of the runs, folder of the software, conda environment, ssh host
+and how jobs run; an empty name removes a store (its runs are not touched). The
+page has a **Check** per store: folder exists and is writable, number of runs,
+free space, software version, uncommitted changes, `fmc` interface, Geant4.
+
+The page writes the settings file `~/.config/fastmc/stores.json` on the
+computer of the dashboard (not in the repository; another file: environment
+variable `FASTMC_STORES`). Editing it by hand is not needed; for reference it
+looks like this:
 
 ```json
 {"default": "local",
@@ -111,11 +119,13 @@ variable `FASTMC_STORES`):
 Without the file there is one store `local` with the run folder `webapp/runs/`
 of the repository (environment variable `FASTMC_RUNS` to change it). The
 dashboard passes the run folder to `fmc` on every call (`fmc --runs <folder>`).
-The page Setup shows the stores, saves the file, and has a Check per store:
-folder exists and is writable, number of runs, free space, software version.
-A second local store (another disk) can be added there.
+A second local store (another disk) can be added on the page Setup in the
+same way.
 
 ### A store on another machine
+
+Added on the page Setup with kind `ssh` (see [Setup](#setup), B); in the
+settings file it reads:
 
 ```json
 "cluster": {"kind": "ssh", "host": "<login node>",
@@ -152,7 +162,8 @@ Installation there: [Installation](installation.md#on-an-htcondor-cluster).
 
 Nothing in the code is tied to one machine: everything that is (folders, ssh
 host, how jobs run) sits in `~/.config/fastmc/stores.json`, which is not in the
-repository. On a second computer, copy that file to get the same stores:
+repository. On a second computer, add the same stores on its page Setup, or
+copy that file:
 
 ```bash
 git clone https://github.com/acolijn/fastmc-geant4.git
