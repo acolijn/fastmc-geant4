@@ -153,5 +153,5 @@ In the bare cylinder the time per primary is about the same on both sides,
 and the gain in computing time is the acceleration factor itself. With passive
 materials around the xenon the kernel is called after every scatter of the
 walker, and a primary costs more: in the cryostat geometry of the
-[Validation](validation.md) page about 4 times more for gamma rays (0.86 ms
-against 0.22 ms).
+[Validation](validation.md) about 4 times more for gamma rays (0.86 ms
+against 0.22 ms; paper, section "Performance").

@@ -5,102 +5,34 @@ comparisons made for the paper, and automated tests that run with `ctest`.
 
 ## Comparisons with standard Geant4
 
-Rates of the accelerated simulation relative to standard Geant4 with the same
-selection; errors are statistical. α is the acceleration factor: the ratio of the
-numbers of primaries the two simulations need for the same relative error
-([Plain Geant4 reference and analysis](analysis.md)).
+The results are in the paper, section "Validation" (A.P. Colijn, *Accelerated Monte
+Carlo simulation of gamma and neutron backgrounds in liquid xenon detectors with
+Geant4*, in preparation), and the computing time in its section "Performance".
+They are not repeated here, so that there is one place for each number. In short:
 
-### The weights: identical physics
-
-Bare liquid xenon cylinder (radius 65 cm, height 150 cm), fiducial volume 8 cm inside
-the surface, photons from the surface, summed deposit 0 to 250 keV. Both sides use the
-Geant4 standard electromagnetic models without Rayleigh scattering, and the kernel
-uses free Compton kinematics; a site is an interaction of the photon. Standard: 2 to
-4×10⁹ primaries; accelerated: 10⁸.
-
-| | 1 site | 2 sites | 3 sites |
-| --- | --- | --- | --- |
-| 1 MeV, accelerated / standard | 0.999 ± 0.005 | 0.998 ± 0.014 | 1.05 ± 0.04 |
-| 1 MeV, α | 740 | 4 300 | 28 000 |
-| 1.5 MeV, accelerated / standard | 1.003 ± 0.003 | 0.982 ± 0.010 | 1.01 ± 0.04 |
-| 1.5 MeV, α | 670 | 7 000 | 79 000 |
-
-### Physics options
-
-Same cylinder at 1.5 MeV, standard Geant4 with the Livermore models and all particles
-followed, energy deposits closer than 3 mm merged into one site on both sides.
-
-| kernel | 1 site | 2 sites | 3 sites |
-| --- | --- | --- | --- |
-| Klein-Nishina × S(x), local deposits (method of the first paper) | 0.996 ± 0.004 | 0.950 ± 0.013 | 0.91 ± 0.05 |
-| + shell binding and Doppler broadening (`/fastmc/gamma/doppler`) | 1.001 ± 0.004 | 0.965 ± 0.013 | 0.94 ± 0.05 |
-| + electrons above 10 keV followed (`/fastmc/gamma/trackElectrons`) | 0.997 ± 0.004 | 0.977 ± 0.014 | 0.96 ± 0.06 |
-
-For double-site events both options are needed. They cost a factor of about 2 in α.
-
-### A detector with a cryostat
-
-Target of the size of XENONnT (preset `size-xenonnt`, [Example geometries](geometries.md)):
-5.8 t of xenon, 1 cm PTFE, 7 cm xenon skin, a double-walled titanium cryostat and
-water. Fiducial volume of 4 t, 7.8 cm of xenon to every face of the target. Sources
-uniform in the inner or outer vessel. The accelerated simulation has all physics
-options, scatters in passive materials, companions and `/fastmc/followOut all`.
+- **Identical physics** (bare xenon cylinder, 1 and 1.5 MeV, standard electromagnetic
+  models without Rayleigh scattering on both sides, free Compton kinematics in the
+  kernel): the weights alone reproduce standard Geant4 for one to three sites.
+- **Physics options** (same cylinder, Livermore models, all particles followed,
+  deposits closer than 3 mm merged): shell binding and Doppler broadening
+  (`/fastmc/gamma/doppler`) and electrons followed by Geant4
+  (`/fastmc/gamma/trackElectrons`) are needed for double-site events.
+- **A detector with a cryostat** (preset `size_xenonnt`, [Example
+  geometries](geometries.md); sources in the inner or outer vessel; all physics
+  options, scatters in passive materials, companions, `/fastmc/followOut all`):
+  gamma rays of 1 and 2.615 MeV, ⁶⁰Co decayed by Geant4, and neutrons of 2, 5 and
+  10 MeV. All single- and double-site ratios of accelerated to standard agree with
+  one within 1 to 3 %, the statistical precision of the comparison. Without scatters
+  in passive materials or without companions they do not.
 
 ![Single-site spectrum, 1 MeV](img/validation_full_spectrum.png)
 
-Single-site spectrum of 1 MeV gamma rays without energy window: whole target and
-fiducial volume. Ratio of the single-site rates: 1.012 ± 0.005 (target), 0.989 ± 0.012
-(fiducial volume).
+Single-site spectrum of 1 MeV gamma rays from the inner vessel of the cryostat
+geometry, without energy window: standard Geant4 and accelerated, whole target and
+fiducial volume.
 
-**Gamma rays of 2.615 MeV**, summed deposit 0 to 250 keV (standard 4×10⁹, accelerated
-2×10⁷ primaries):
-
-| source | | 1 site | 2 sites |
-| --- | --- | --- | --- |
-| inner vessel | accelerated / standard | 1.023 ± 0.014 | 1.02 ± 0.06 |
-| | without passive scatters / standard | 0.907 ± 0.013 | 0.70 ± 0.04 |
-| | α | 1 600 | 6 400 |
-| outer vessel | accelerated / standard | 1.000 ± 0.015 | 1.04 ± 0.07 |
-| | without passive scatters / standard | 0.778 ± 0.012 | 0.58 ± 0.04 |
-| | α | 1 800 | 6 900 |
-
-![Positions of single-site events](img/validation_map_tl.png)
-
-Positions of single-site events from the outer vessel: standard Geant4 (left,
-mirrored) and accelerated (right).
-
-**⁶⁰Co** as a radioactive ion, decayed by Geant4 (standard 2×10⁹, accelerated 2×10⁷
-decays):
-
-| source | | 1 site | 2 sites |
-| --- | --- | --- | --- |
-| inner vessel | accelerated / standard | 0.987 ± 0.030 | 0.99 ± 0.08 |
-| outer vessel | accelerated / standard | 0.940 ± 0.029 | 0.97 ± 0.08 |
-| inner vessel | without companions / standard | 2.35 ± 0.07 | 2.30 ± 0.19 |
-
-![Co-60](img/validation_co60.png)
-
-**Neutrons** from the inner vessel, nuclear recoils only, summed deposit 1 to 100 keV
-(standard 2×10⁷, accelerated 2×10⁶ neutrons):
-
-| energy | 1 site | 2 sites | 3 sites | α (1 site) |
-| --- | --- | --- | --- | --- |
-| 2 MeV | 0.974 ± 0.019 | 1.029 ± 0.022 | 0.945 ± 0.025 | 28 |
-| 5 MeV | 1.006 ± 0.018 | 0.979 ± 0.023 | 1.02 ± 0.04 | 26 |
-| 10 MeV | 1.012 ± 0.019 | 1.000 ± 0.023 | 0.930 ± 0.028 | 31 |
-| 10 MeV, without companions | 1.253 ± 0.029 | 1.23 ± 0.04 | 1.23 ± 0.05 | |
-
-![Neutrons](img/validation_neutrons.png)
-
-### Computing time
-
-α counts primaries. In the cryostat a primary of the accelerated simulation costs
-more time than a standard one: 0.86 ms against 0.22 ms for 2.615 MeV gamma rays, 29 ms
-against 4.3 ms for neutrons (with Doppler broadening of the neutron cross-sections),
-because the kernel is called at every scatter of the walker. The gain in computing
-time is α divided by that ratio: about 400 (single-site) and 1600 (double-site) for
-gamma rays from the inner vessel, about 4 for neutrons, for the rate in the whole
-fiducial volume. Deeper inside the fiducial volume the gain per event is much larger.
+How to make such a comparison for your own geometry, and what α and the gain in
+computing time mean: [Plain Geant4 reference and analysis](analysis.md).
 
 ## Automated tests
 
