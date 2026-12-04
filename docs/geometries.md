@@ -90,7 +90,8 @@ replaced by `G4EmLivermorePhysics`, whose Compton model includes the
 scattering function of the bound electrons.
 
 An optional second argument of the application chooses the electromagnetic physics:
-`livermore` (default), `option4`, `penelope`, `option3` or `standard`, for example
+`livermore` (default), `option4`, `penelope`, `option3` or `standard`, for example (macro
+`examples/detector/macros/paper_gamma_1MeV.mac`)
 
 ```bash
 ./build/examples/detector/detector macros/paper_gamma_1MeV.mac option4

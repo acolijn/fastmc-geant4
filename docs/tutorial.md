@@ -23,7 +23,8 @@ titanium cryostat with two walls of 1 cm and 5 cm of vacuum between them, and
 water. The target and the skin are active volumes. The source is gamma rays of
 1 MeV, uniform in the inner titanium vessel.
 
-The settings shared by the runs are in `macros/tutorial_common.mac`:
+The settings shared by the runs are in `macros/tutorial_common.mac` (in `examples/detector/`, where
+the application looks up macros):
 
 ```
 /control/execute presets/size_xenonnt.mac
