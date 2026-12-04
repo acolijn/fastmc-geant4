@@ -5,7 +5,7 @@
 - Neutron runs from the web form and `fmc` leave out Doppler broadening of the Geant4 neutron
   cross-sections by default (`hp_doppler` off: `/process/had/particle_hp/neglect_Doppler_broadening
   true`), 5 to 8 times less CPU time per primary with the same recoil rates 1-100 keV (2 and 10 MeV
-  neutrons in the cryostat geometry, plain Geant4 and kernel).
+  neutrons from the inner vessel of the XENONnT-size preset, plain Geant4 and kernel).
   The command is written for neutron runs only. Forms of runs made before the setting existed read
   as on, as they ran. The library itself still follows the Geant4 default.
 - Argon target in the example detector: `/detector/targetElement Ar` (liquid argon, 1.396 g/cm3, in
