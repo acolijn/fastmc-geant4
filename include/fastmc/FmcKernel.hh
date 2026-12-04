@@ -249,8 +249,11 @@ class FmcKernel
     /// Forces the next interaction on the fiducial part of fRay beyond the
     /// distance from. Returns its probability (0 = not possible), and the
     /// segment and the distance along the ray of the interaction point.
+    /// toFirstPassive: only up to the first segment that is not active, where
+    /// the follow-out hands the particle to Geant4 (interactions after the
+    /// first, with follow-out); beyond it Geant4 makes the further sites.
     double ForceInteraction(const std::function<double(const G4Material*)>& mu, double from,
-                            std::size_t& segment, double& distance);
+                            bool toFirstPassive, std::size_t& segment, double& distance);
 
     /// p4 and, with follow-out, the exit point of the particle on fRay.
     void Escape(const std::function<double(const G4Material*)>& mu, double energy,

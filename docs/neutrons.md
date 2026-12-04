@@ -62,7 +62,14 @@ this. With `/fastmc/followOut neutron` (default):
 
 No interaction is counted twice: the kernel classes hold the interactions
 before the neutron first leaves the active volume, the followed neutron holds
-what comes after. `/fastmc/followOut none` gives the straight-line weight of
+what comes after. For this the kernel forces the second and later interactions
+only up to the first material that is not active on their line; beyond it they
+are Geant4's. (Up to release 1.0.0 it forced them along the whole line. Where a
+line from one site crosses passive material and enters the fiducial volume
+again, for example through the PTFE wall into the skin, that history was then
+counted twice: two-site rates up to 9 % too high in a fiducial volume that
+reaches into the skin. The first interaction is still forced along the whole
+line: before it there is no particle to follow.) `/fastmc/followOut none` gives the straight-line weight of
 the first paper (p4 through all active volumes on the line);
 `/fastmc/followOut all` does the same for gammas.
 
