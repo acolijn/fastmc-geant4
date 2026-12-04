@@ -55,7 +55,9 @@ Documentation as a web site: `mkdocs serve`. Dashboard for runs:
 command line: `bin/fmc --help`.
 
 Run the example: 1000 gammas of 1 MeV in the bare xenon cylinder of the first paper, with
-plain Geant4 (the kernel is off in this macro):
+plain Geant4 (the kernel is off in this macro). The macro is
+`examples/detector/macros/paper_gamma_1MeV.mac`; the application looks up macros and presets
+relative to `examples/detector/`, so the command works from any directory:
 
 ```bash
 ./build/examples/detector/detector macros/paper_gamma_1MeV.mac

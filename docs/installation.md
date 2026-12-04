@@ -72,12 +72,17 @@ of this manual on every pull request.
 
 ## First run
 
+From the `fastmc-geant4` folder, with the environment active:
+
 ```bash
 ./build/examples/detector/detector macros/paper_gamma_1MeV.mac
 ```
 
-This runs 1000 gammas of 1 MeV from the surface of the liquid xenon cylinder of
-the paper, with plain Geant4 (the kernel is off in this macro), and prints a run summary:
+The macro is the file `examples/detector/macros/paper_gamma_1MeV.mac`: the
+application looks up macros and presets relative to `examples/detector/`, so
+`macros/...` works from any directory. It runs 1000 gammas of 1 MeV from the
+surface of the liquid xenon cylinder of the paper, with plain Geant4 (the kernel
+is off in this macro), and prints a run summary:
 
 ```text
 --- run summary ---------------------------------------------
@@ -86,9 +91,7 @@ the paper, with plain Geant4 (the kernel is off in this macro), and prints a run
  ...
 ```
 
-Macros and presets are looked up relative to `examples/detector/`, so the
-command works from any directory. Without an argument the application opens an
-interactive session. A second argument chooses the electromagnetic physics
+Without an argument the application opens an interactive session. A second argument chooses the electromagnetic physics
 ([Example geometries](geometries.md#physics-list)).
 
 ## On an HTCondor cluster
