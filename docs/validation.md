@@ -95,10 +95,11 @@ decays):
 ### Computing time
 
 α counts primaries. In the cryostat a primary of the accelerated simulation costs
-more time than a standard one: 8.8 ms against 0.22 ms for 2.615 MeV gamma rays, 29 ms
-against 4.3 ms for neutrons, because the kernel is called at every scatter of the
-walker. The gain in computing time is α divided by that ratio: about 40 (single-site)
-and 160 (double-site) for gamma rays, about 4 for neutrons, for the rate in the whole
+more time than a standard one: 0.86 ms against 0.22 ms for 2.615 MeV gamma rays, 29 ms
+against 4.3 ms for neutrons (with Doppler broadening of the neutron cross-sections),
+because the kernel is called at every scatter of the walker. The gain in computing
+time is α divided by that ratio: about 400 (single-site) and 1600 (double-site) for
+gamma rays from the inner vessel, about 4 for neutrons, for the rate in the whole
 fiducial volume. Deeper inside the fiducial volume the gain per event is much larger.
 
 ## Automated tests
