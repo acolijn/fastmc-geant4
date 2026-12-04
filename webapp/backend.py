@@ -36,11 +36,15 @@ DEFAULT_CONFIG = dict(
     fv_radius=57.0, fv_height=134.0, window=True, window_min=0.0, window_max=250.0,
     nscatter=[1, 2], doppler=False, scattering_function=True, passive_scatters=True,
     track_electrons=False, electron_threshold_keV=200.0, window_margin_keV=0.0,
-    kernel_rayleigh=False, kernel_rayleigh_cut=50.0, rayleigh=True, hp_doppler=True,
+    kernel_rayleigh=False, kernel_rayleigh_cut=50.0, rayleigh=True, hp_doppler=False,
     roulette=False, roulette_threshold=1e-12, roulette_survival=0.1,
     neutron_min_energy_keV=10.0, neutron_secondaries=True, neutron_force_elastic=False,
     follow_out="neutron", companions="auto", companion_window_ms=1.0, veto_threshold_keV=0.0,
     veto_thresholds="", cluster_sites=False, n=200000, threads=1, seed=1)
+
+# Settings whose default changed: a form of a run made before the setting existed ran with the old value.
+# hp_doppler: added on 30 November 2026 with default on; default off since release 1.1.0.
+OLDER_RUN_DEFAULTS = dict(hp_doppler=True)
 
 MODES = ["kernel", "analog-gamma", "analog-deposits", "analog-neutron"]
 PHYSICS = ["livermore", "option4", "penelope", "standard"]
@@ -155,7 +159,8 @@ def settings_of(config):
         kernel_rayleigh_cut=float(get("kernel_rayleigh_cut")),
         roulette=bool(get("roulette")), roulette_threshold=float(get("roulette_threshold")),
         roulette_survival=float(get("roulette_survival")))
-    if not bool(get("hp_doppler")):
+    hp_doppler = config.get("hp_doppler", OLDER_RUN_DEFAULTS["hp_doppler"])
+    if config["particle"] == "neutron" and not bool(hp_doppler):
         # Neutron cross-sections of Geant4 (ParticleHP) at 0 K: no on-the-fly thermal averaging.
         settings["extra"] = ("/process/had/particle_hp/neglect_Doppler_broadening true",)
     if config["spectrum"] == ISOTOPE:
@@ -182,10 +187,16 @@ def energies():
     return ["single energy"] + list(SPECTRA) + [ISOTOPE, SPECTRUM_FILE]
 
 
+def form_of_run(form):
+    """The form stored with a run, with the settings it lacks filled in as they were when it ran."""
+    return {**OLDER_RUN_DEFAULTS, **{key: value for key, value in form.items() if key in DEFAULT_CONFIG}}
+
+
 def validate(config):
     """The settings of a form, complete and with the right types. Raises ValueError.
 
-    Name, comment and tags of a run are not settings; they are dropped here.
+    Name, comment and tags of a run are not settings; they are dropped here. A form stored with a run
+    goes through form_of_run first.
     """
     defaults = {key: value for key, value in DEFAULT_CONFIG.items() if key != "name"}
     unknown = set(config) - set(DEFAULT_CONFIG)

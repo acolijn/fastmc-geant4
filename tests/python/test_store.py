@@ -1,4 +1,6 @@
-"""Helpers of the run store (analysis/fmcstore.py) that need no run folder."""
+"""Helpers of the run store (analysis/fmcstore.py); the last test makes a run folder of its own."""
+import json
+
 import numpy as np
 import pytest
 
@@ -51,3 +53,16 @@ def test_condor_description_takes_lines_of_the_site(monkeypatch, tmp_path):
     monkeypatch.setenv("FASTMC_SITE", str(tmp_path / "none"))
     text, _ = fmcstore.CondorRunner().description(store, "000001", ["000"])
     assert "UseOS" not in text
+
+
+def test_read_fills_settings_an_older_run_lacks(tmp_path):
+    # A neutron run made before the form setting hp_doppler existed ran with Doppler broadening.
+    folder = tmp_path / "000001"
+    folder.mkdir()
+    document = dict(settings=dict(form=dict(particle="neutron")), execution=dict(jobs=[]))
+    (folder / "run.json").write_text(json.dumps(document))
+    store = fmcstore.Store(tmp_path, exe="/bin/true")
+    assert store.read("000001")["settings"]["form"]["hp_doppler"] is True
+    document["settings"]["form"]["hp_doppler"] = False
+    (folder / "run.json").write_text(json.dumps(document))
+    assert store.read("000001")["settings"]["form"]["hp_doppler"] is False

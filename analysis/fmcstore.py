@@ -510,6 +510,11 @@ class Store:
         if not path.exists():
             raise FmcError(f"no run {self.name}:{number} in {self.runs}")
         document = json.loads(path.read_text())
+        form = document.get("settings", {}).get("form")
+        if form is not None:   # settings this run lacks: filled in as they were when it ran
+            _, _, backend = _modules()
+            for key, value in backend.OLDER_RUN_DEFAULTS.items():
+                form.setdefault(key, value)
         execution = document["execution"]
         for job in execution["jobs"]:
             job.update(self.read_job(number, job["job"]))
@@ -998,8 +1003,7 @@ class Store:
             folder = self.folder(number)
             folder.rmdir()
             path.rename(folder)
-            form = backend.validate({key: value for key, value in config.items()
-                                     if key in backend.DEFAULT_CONFIG})
+            form = backend.validate(backend.form_of_run(config))
             document = self.document(number, form, name=config.get("name", ""),
                                      comment=f"converted from run folder {path.name} of the first web application")
             started = status.get("started")
