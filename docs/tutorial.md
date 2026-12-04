@@ -164,7 +164,7 @@ How to read it:
   7 % with 3×10⁵ primaries, and the spectrum. The acceleration factor is about 2000
   for single and 7000 for double sites. In computing time the gain is smaller:
   here a primary of the accelerated simulation costs about 10 times more than a
-  standard one ([Validation](validation.md)).
+  standard one ([Plain Geant4 reference and analysis](analysis.md#speed)).
 - **The weights.** The photon reaches the fiducial volume without interaction
   with a probability of 3×10⁻⁴ (`p1`); that is the self-shielding. A fifth of the
   rate comes from photons that scattered in the cryostat or the PTFE first.
