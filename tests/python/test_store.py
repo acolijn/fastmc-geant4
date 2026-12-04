@@ -66,3 +66,8 @@ def test_read_fills_settings_an_older_run_lacks(tmp_path):
     document["settings"]["form"]["hp_doppler"] = False
     (folder / "run.json").write_text(json.dumps(document))
     assert store.read("000001")["settings"]["form"]["hp_doppler"] is False
+
+
+def test_target_liquid_listed_first():
+    assert fmcstore._xenon_first(["G4_TEFLON", "LXe", "G4_WATER"])[0] == "LXe"
+    assert fmcstore._xenon_first(["G4_TEFLON", "G4_Ti", "LAr"])[0] == "LAr"
