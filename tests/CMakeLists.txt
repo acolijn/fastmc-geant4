@@ -103,6 +103,10 @@ if(TARGET detector)
   add_test(NAME step10_roulette
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_roulette.py
             --exe $<TARGET_FILE:detector>)
+  # Optical-depth cut on the Rayleigh scatters of the kernel: same rates, fewer scatters.
+  add_test(NAME step10r_rayleigh_cut
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_rayleigh_cut.py
+            --exe $<TARGET_FILE:detector>)
   # Step 5e: runs of several jobs, merge, HTCondor and a store over ssh (stand-ins in tests/fake).
   add_test(NAME step5e_stbc
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_stbc.py
@@ -154,7 +158,7 @@ endif()
 # 3 minutes). The whole suite runs every night and on demand (workflow full).
 foreach(name python_unit step1_compton step1_attenuation step2_raytracer_paper
              step2_raytracer_layers step2_raytracer_asymmetric step3_kernel_python step5_geant4
-             step5o_output step5c_electrons step5d_dashboard step5d_hp_doppler step10_roulette step6g_guards
+             step5o_output step5c_electrons step5d_dashboard step5d_hp_doppler step10_roulette step10r_rayleigh_cut step6g_guards
              step6s_start step9_framework step9p_physics_tables step9q_physics_sample
              step9s_size_presets)
   if(TEST ${name})

@@ -75,6 +75,9 @@ class FmcConfig
 
     /// Rayleigh scattering followed on the photon path of the kernel.
     bool rayleigh = false;
+    /// With rayleigh: optical depth (other processes, active volumes) after
+    /// which no more Rayleigh scatters are drawn on a path. 0 = no cut.
+    double rayleighCut = 50.;
 
     /// Neutrons. Below neutronMinEnergy the kernel is not called for a neutron
     /// (it cannot make a recoil of interest); Geant4 still follows it.

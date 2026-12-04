@@ -65,6 +65,7 @@ low-energy electromagnetic physics (Livermore or `option4`).
 | `/fastmc/passiveSecondaries <bool>` | true | also for gammas made by secondaries there |
 | `/fastmc/gamma/doppler <bool>` | false | shell binding and Doppler broadening |
 | `/fastmc/gamma/rayleigh <bool>` | false | Rayleigh scattering followed on the photon path ([Rayleigh scattering](rayleigh.md)) |
+| `/fastmc/gamma/rayleighCut tau` | 50 | no more Rayleigh scatters on a path once the optical depth of the other processes in active volumes passes tau; 0 = no cut |
 | `/fastmc/neutron/minEnergy E unit` | 10 keV | no kernel call for neutrons below E ([Neutrons](neutrons.md)) |
 | `/fastmc/neutron/secondaries <bool>` | true | particles of a forced neutron interaction followed by Geant4 |
 | `/fastmc/neutron/forceElastic <bool>` | false | forced neutron interactions elastic, with weight |

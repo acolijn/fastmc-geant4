@@ -37,6 +37,7 @@ DEFAULTS = dict(
     passive_secondaries=True, # and for gammas made by secondaries there
     doppler=False,            # shell binding and Doppler broadening in the kernel
     kernel_rayleigh=False,    # Rayleigh scattering followed on the photon path of the kernel
+    kernel_rayleigh_cut=50.0, # with kernel_rayleigh: optical depth after which no more scatters are drawn
     general_process=False,    # Geant4 general gamma process; fastmc stops if it is on
     neutron_min_energy_keV=10.0,   # no kernel call for neutrons below this energy
     neutron_secondaries=True,      # gammas etc. of forced neutron interactions followed by Geant4
@@ -82,6 +83,7 @@ def macro(out, **settings):
                   f"/fastmc/gamma/scatteringFunction {'true' if s['scattering_function'] else 'false'}",
                   f"/fastmc/gamma/doppler {'true' if s['doppler'] else 'false'}",
                   f"/fastmc/gamma/rayleigh {'true' if s['kernel_rayleigh'] else 'false'}",
+                  f"/fastmc/gamma/rayleighCut {s['kernel_rayleigh_cut']:g}",
                   f"/fastmc/neutron/minEnergy {s['neutron_min_energy_keV']:g} keV",
                   f"/fastmc/neutron/secondaries {'true' if s['neutron_secondaries'] else 'false'}",
                   f"/fastmc/neutron/forceElastic {'true' if s['neutron_force_elastic'] else 'false'}",

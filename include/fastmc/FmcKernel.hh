@@ -96,6 +96,18 @@ struct FmcEvent
   }
 };
 
+/// Cost of the photon paths of the kernel, per phase: 0 first ray from the
+/// start point, 1 path after a site that is not the last, 2 path after the
+/// last site. Traces = navigator traces (one per straight piece); kinks =
+/// Rayleigh scatters drawn on the path.
+struct FmcTraceStats
+{
+  long paths[3] = {0, 0, 0};
+  long traces[3] = {0, 0, 0};
+  long kinks[3] = {0, 0, 0};
+  double seconds[3] = {0., 0., 0.};
+};
+
 /// The transport kernel: a port of propagate() of the Python FastMC code
 /// (particle.py), written for any geometry.
 ///
@@ -149,6 +161,12 @@ class FmcKernel
     /// Rayleigh scattering followed on the photon path. Default: off (the
     /// method of the paper). Needs a physics list with Rayleigh scattering.
     void SetRayleigh(bool use) { fRayleigh = use; }
+
+    /// Rayleigh option: no more scatters are drawn on a path once the optical
+    /// depth of the other processes in active volumes passes the cut (the path
+    /// goes on straight). Changes the result by at most exp(-cut) per call.
+    /// 0 = no cut.
+    void SetRayleighCut(double cut) { fRayleighCut = cut; }
 
     /// Number of calls that gave no event because a ray did not reach the
     /// world boundary (navigator stuck: overlap or tangent surface). Reset on reading.
@@ -204,6 +222,14 @@ class FmcKernel
     /// (1/q after surviving the roulette).
     void SetRouletteFactor(double factor) { fRouletteFactor = factor; }
 
+    /// Path statistics since the last call (gamma kernel); reset on reading.
+    FmcTraceStats TakeTraceStats()
+    {
+      const FmcTraceStats stats = fStats;
+      fStats = FmcTraceStats();
+      return stats;
+    }
+
     /// Forgets the shared first ray and the roulette factor: called before
     /// every new start point.
     void ResetStartPoint()
@@ -232,7 +258,8 @@ class FmcKernel
 
     /// Traces the path of a photon into fRay: a straight ray, or with the
     /// Rayleigh option a broken line.
-    void TracePath(const G4ThreeVector& position, const G4ThreeVector& direction, double energy);
+    void TracePath(const G4ThreeVector& position, const G4ThreeVector& direction, double energy,
+                   int phase);
 
     /// Direction after a Rayleigh scatter in the material.
     G4ThreeVector SampleRayleigh(const G4Material* material, double energy,
@@ -243,6 +270,7 @@ class FmcKernel
     double fEMin = 0.;
     double fEMax = DBL_MAX;
     bool fRayleigh = false;
+    double fRayleighCut = 0.;
     bool fFollowOut = false;
     FmcNeutronPhysics* fNeutron = nullptr;
     bool fNeutronSecondaries = true;
@@ -253,6 +281,7 @@ class FmcKernel
     FmcRay fFirst;  ///< first ray of the start point (roulette)
     bool fUseFirst = false;
     double fRouletteFactor = 1.;
+    FmcTraceStats fStats;
     std::vector<Piece> fPieces;
     G4VEmModel* fRayleighModel = nullptr;  ///< of this thread; not owned
     std::map<const G4Material*, const G4MaterialCutsCouple*> fCouples;

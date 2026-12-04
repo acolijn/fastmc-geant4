@@ -107,18 +107,25 @@ Option, off by default (`/fastmc/roulette/use true`). Most events from start poi
 from the fiducial volume carry a negligible weight: in a XENONnT-size detector with a
 2.6 MeV source about 80 % of the events have a weight below 1e-12 and together they carry
 about 1e-8 of the rate. Since p2, p3 and p4 are probabilities, walker weight × p1 is an
-upper bound of the weight of every event of a start point. With the option on, the first
-ray of a start point is traced once and shared by all numbers of interactions; if the bound
-is below the threshold (`/fastmc/roulette/threshold`, default 1e-12), the kernel runs with
+upper bound of the weight of every event of a start point. The first ray of a start point
+is traced once and shared by all numbers of interactions (always, also without the option);
+if the bound is below the threshold (`/fastmc/roulette/threshold`, default 1e-12), the kernel runs with
 probability q (`/fastmc/roulette/survival`, default 0.1) and its events get the factor
 1/q, stored as `p_roulette`. The estimate stays unbiased; works for any geometry (p1 is
 taken along the actual ray).
 
-With the option off nothing changes: the output is identical, event by event, to that of
-the code without the option. Measured on a laptop (XENONnT-size inner vessel source,
-2.615 MeV, nscatter 1 to 4, follow-out all): 0.263 ms per primary without, 0.251 ms with
-the shared ray only, 0.225 ms with the roulette at 1e-12. Most of the remaining time goes
-to the Geant4 walker, the first ray and the follow-out of the events that are kept.
+Without kernel Rayleigh scattering the first ray is a straight line, and the output with
+the option off is identical, event by event, to that of the code before the option.
+Measured on a laptop (XENONnT-size inner vessel source, 2.615 MeV, nscatter 1 to 4,
+follow-out all), ms per primary:
+
+| | kernel Rayleigh off | kernel Rayleigh on (cut 50) |
+| --- | --- | --- |
+| roulette off | 0.251 | 0.249 |
+| roulette at 1e-12 | 0.225 | 0.220 |
+
+Most of the remaining time goes to the Geant4 walker and the follow-out of the events
+that are kept.
 
 Test: `step10_roulette`.
 

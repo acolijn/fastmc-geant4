@@ -177,6 +177,15 @@ FmcMessenger::FmcMessenger()
   fDopplerCmd->SetDefaultValue(true);
   fDopplerCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+  fRayleighCutCmd = std::make_unique<G4UIcmdWithADouble>("/fastmc/gamma/rayleighCut", this);
+  fRayleighCutCmd->SetGuidance("With /fastmc/gamma/rayleigh: no more Rayleigh scatters are drawn on a");
+  fRayleighCutCmd->SetGuidance("photon path once the optical depth of the other processes in active");
+  fRayleighCutCmd->SetGuidance("volumes passes this value; the path goes on straight. Changes the result");
+  fRayleighCutCmd->SetGuidance("by at most exp(-cut) per kernel call. Default 50; 0 = no cut.");
+  fRayleighCutCmd->SetParameterName("tau", false);
+  fRayleighCutCmd->SetRange("tau >= 0");
+  fRayleighCutCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
   fRayleighCmd = std::make_unique<G4UIcmdWithABool>("/fastmc/gamma/rayleigh", this);
   fRayleighCmd->SetGuidance("Rayleigh scattering followed on the photon path of the kernel.");
   fRayleighCmd->SetGuidance("false (default): no Rayleigh scattering, the method of the paper.");
@@ -381,6 +390,9 @@ void FmcMessenger::SetNewValue(G4UIcommand* command, G4String value)
   }
   else if (command == fRouletteSurvivalCmd.get()) {
     config.rouletteSurvival = G4UIcmdWithADouble::GetNewDoubleValue(value);
+  }
+  else if (command == fRayleighCutCmd.get()) {
+    config.rayleighCut = G4UIcmdWithADouble::GetNewDoubleValue(value);
   }
   else if (command == fRayleighCmd.get()) {
     config.rayleigh = G4UIcmdWithABool::GetNewBoolValue(value);

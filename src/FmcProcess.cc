@@ -29,6 +29,7 @@
 #include "G4VProcess.hh"
 
 #include <cfloat>
+#include <chrono>
 #include <climits>
 
 namespace
@@ -376,19 +377,33 @@ void FmcProcess::RunKernel(const G4Track& track, const FmcTrackInfo* info)
   }
   fKernel->SetFollowOut(config.followOut == "all" || (neutron && config.followOut == "neutron"));
   fKernel->SetRayleigh(config.rayleigh);
+  fKernel->SetRayleighCut(config.rayleighCut);
   // With electron tracking the deposit can only go down: sample above the window too.
   fKernel->SetWindow(config.windowMin, config.trackElectrons
                                          ? config.windowMax + config.windowMargin
                                          : config.windowMax);
 
-  // Russian roulette (option): the first ray is traced once and shared by the
-  // runs below. If no event of this start point can weigh more than the
-  // threshold, the kernel runs with probability q and its events carry 1/q.
+  // Time in the kernel and path statistics (step 0 of the Rayleigh speed-up).
+  struct Clock
+  {
+    FmcKernel& kernel;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~Clock()
+    {
+      FmcOutput::Instance().AddTraceStats(
+        kernel.TakeTraceStats(),
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+    }
+  } clock{*fKernel};
+
+  // The first ray is traced once and shared by the runs below (with Rayleigh
+  // scattering it is a drawn path: the numbers of interactions then share it).
+  // Russian roulette (option): if no event of this start point can weigh more
+  // than the threshold, the kernel runs with probability q and its events carry 1/q.
   fKernel->ResetStartPoint();
+  const double p1 = fKernel->PrepareFirstRay(neutron, energy, position, track.GetMomentumDirection());
   if (config.roulette) {
-    const double bound =
-      track.GetWeight()
-      * fKernel->PrepareFirstRay(neutron, energy, position, track.GetMomentumDirection());
+    const double bound = track.GetWeight() * p1;
     if (bound < config.rouletteThreshold) {
       if (G4UniformRand() >= config.rouletteSurvival) {
         for (std::size_t i = 0; i < config.nScatter.size(); ++i) output.CountRouletteSkip();

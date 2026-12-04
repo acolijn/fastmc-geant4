@@ -4,6 +4,8 @@
 #include "fastmc/FmcNeutronPhysics.hh"
 #include "fastmc/FmcRayTracer.hh"
 
+#include <chrono>
+
 #include "G4AtomicShells.hh"
 #include "G4DynamicParticle.hh"
 #include "G4Element.hh"
@@ -38,13 +40,43 @@ FmcKernel::FmcKernel(FmcRayTracer& tracer, const FmcGammaPhysics& physics)
 FmcKernel::~FmcKernel() = default;
 
 void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& direction,
-                          double energy)
+                          double energy, int phase)
 {
+  // Path statistics of this call (step 0 of the Rayleigh speed-up).
+  struct Clock
+  {
+    FmcTraceStats& stats;
+    int phase;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~Clock()
+    {
+      stats.seconds[phase] +=
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    }
+  } clock{fStats, phase};
+  ++fStats.paths[phase];
+  ++fStats.traces[phase];
+
   fTracer.Trace(position, direction, fRay);
   if (!fRayleigh || !fRay.complete) return;
 
   // Rayleigh scattering is independent of the other processes: its place is
   // drawn from its own attenuation coefficient, as in an analog simulation.
+  //
+  // Cut (fRayleighCut > 0): no more scatters are drawn once the optical depth
+  // of the other processes in active volumes, from the start of the path,
+  // passes the cut; the path goes on straight from there. Every use of the
+  // path beyond that point carries a factor exp(-tau) <= exp(-cut): the
+  // survival in p1 and p2, and the escape probability p4 (which counts active
+  // volumes only). So the result changes by at most exp(-cut) per kernel call.
+  // A degraded photon in xenon would otherwise make hundreds of scatters, far
+  // beyond the point where it would have been absorbed.
+  auto activeDepth = [this, energy](const FmcSegment& segment, double length) {
+    return segment.volumeClass == FmcVolumeClass::Active
+             ? fPhysics.Attenuation(segment.material, energy).Total() * length
+             : 0.;
+  };
+  double depth = 0.;  // optical depth of the other processes in active volumes so far
   std::size_t first = 0;  // first segment of the leg that is being followed
   for (int kink = 0; kink < kMaxKinks; ++kink) {
     double target = -std::log(1. - G4UniformRand());  // optical depth to the scatter
@@ -57,11 +89,15 @@ void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& di
       if (mu > 0. && tau >= target) {
         at = segment.begin + target / mu;
         index = i;
+        depth += activeDepth(segment, at - segment.begin);
         break;
       }
       target -= tau;
+      depth += activeDepth(segment, segment.Length());
+      if (fRayleighCut > 0. && depth >= fRayleighCut) return;
     }
     if (at < 0.) return;  // the photon leaves the world first
+    if (fRayleighCut > 0. && depth >= fRayleighCut) return;
 
     const G4ThreeVector point = fRay.PointAt(at);
     const G4ThreeVector scattered =
@@ -75,6 +111,8 @@ void FmcKernel::TracePath(const G4ThreeVector& position, const G4ThreeVector& di
     if (fRay.legs.empty()) fRay.legs.push_back({0., fRay.origin, fRay.direction});
     fRay.legs.push_back({at, point, scattered});
 
+    ++fStats.kinks[phase];
+    ++fStats.traces[phase];
     fTracer.Trace(point, scattered, fNext);
     first = fRay.segments.size();
     for (auto segment : fNext.segments) {
@@ -215,7 +253,7 @@ double FmcKernel::PrepareFirstRay(bool neutron, double energy, const G4ThreeVect
   if (neutron)
     fTracer.Trace(position, direction, fRay);
   else
-    TracePath(position, direction, energy);
+    TracePath(position, direction, energy, 0);
   fFirst = fRay;
   fUseFirst = true;
   if (!fRay.complete || fRay.fiducial.empty()) return 1.;
@@ -242,7 +280,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
   if (fUseFirst)
     fRay = fFirst;
   else
-    TracePath(position, currentDirection, energy);
+    TracePath(position, currentDirection, energy, 0);
   if (!fRay.complete) {
     // The navigator did not reach the world boundary: the attenuation along
     // the ray is not known. No event.
@@ -378,7 +416,7 @@ bool FmcKernel::RunGamma(double energy, const G4ThreeVector& position,
     energy -= site.deposit;
     if (energy <= 0.) break;  // all energy transferred: no photon left
     currentDirection = scattered;
-    TracePath(site.position, currentDirection, energy);
+    TracePath(site.position, currentDirection, energy, last ? 2 : 1);
     if (!fRay.complete) {
       ++fIncompleteRays;
       return false;

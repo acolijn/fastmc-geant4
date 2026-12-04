@@ -36,6 +36,7 @@ std::map<std::string, std::string> Settings()
   s["/fastmc/gamma/scatteringFunction"] = config.scatteringFunction ? "true" : "false";
   s["/fastmc/gamma/doppler"] = config.doppler ? "true" : "false";
   s["/fastmc/gamma/rayleigh"] = config.rayleigh ? "true" : "false";
+  s["/fastmc/gamma/rayleighCut"] = Number(config.rayleighCut);
   s["/fastmc/neutron/minEnergy"] = Number(config.neutronMinEnergy / keV) + " keV";
   s["/fastmc/neutron/secondaries"] = config.neutronSecondaries ? "true" : "false";
   s["/fastmc/neutron/forceElastic"] = config.neutronForceElastic ? "true" : "false";
@@ -116,6 +117,8 @@ void FmcOutput::Ensure()
   fWriter = FmcVWriter::Create(config.outputFile, config.outputFormat);
   fName = config.outputFile;
   fInfo = FmcRunInfo();
+  fTraceStats = FmcTraceStats();
+  fKernelSeconds = 0.;
   fEventIndex = 0;
   fStart = std::chrono::steady_clock::now();
 }
@@ -156,6 +159,18 @@ void FmcOutput::CountRouletteSkip()
   G4AutoLock lock(&gOutputMutex);
   ++fInfo.kernelCalls;
   ++fInfo.rouletteSkipped;
+}
+
+void FmcOutput::AddTraceStats(const FmcTraceStats& stats, double kernelSeconds)
+{
+  G4AutoLock lock(&gOutputMutex);
+  for (int i = 0; i < 3; ++i) {
+    fTraceStats.paths[i] += stats.paths[i];
+    fTraceStats.traces[i] += stats.traces[i];
+    fTraceStats.kinks[i] += stats.kinks[i];
+    fTraceStats.seconds[i] += stats.seconds[i];
+  }
+  fKernelSeconds += kernelSeconds;
 }
 
 void FmcOutput::Write(const FmcRecord& record)
@@ -343,6 +358,16 @@ void FmcOutput::CloseLocked()
   fInfo.physics = fPhysics.built ? &fPhysics : nullptr;
   fWriter->Close(fInfo);
   fWriter.reset();
+  if (fKernelSeconds > 0.) {
+    static const char* names[3] = {"first ray", "between sites", "after last site"};
+    G4cout << "fastmc: kernel time " << fKernelSeconds << " s of " << fInfo.wallSeconds
+           << " s wall" << G4endl;
+    for (int i = 0; i < 3; ++i) {
+      G4cout << "fastmc: paths " << names[i] << ": " << fTraceStats.paths[i] << " paths, "
+             << fTraceStats.traces[i] << " traces, " << fTraceStats.kinks[i] << " kinks, "
+             << fTraceStats.seconds[i] << " s" << G4endl;
+    }
+  }
   G4cout << "fastmc: " << fInfo.primaries << " primaries, " << fInfo.kernelCalls
          << " kernel calls, " << fEventIndex << " weighted events; file " << fName << G4endl;
   if (fInfo.incompleteRays > 0) {
