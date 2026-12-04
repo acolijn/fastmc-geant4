@@ -50,7 +50,7 @@ def load(path):
 def main():
     csv_dir, data_dir, out_dir = (Path(p) for p in sys.argv[1:4])
     out_dir.mkdir(parents=True, exist_ok=True)
-    x_table, s_table = ref.load_hubbell(data_dir)
+    x_table, s_table = ref.load_scattering_function()
     free = np.full_like(s_table, 54.0)
 
     models = {key: load(csv_dir / f"compton_{key}.csv") for key, _ in MODELS

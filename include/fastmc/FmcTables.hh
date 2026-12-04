@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-/// Small numerical helpers and data tables. No Geant4 dependence.
+/// Small numerical helpers and data tables.
 namespace fmc
 {
 /// Linear interpolation of y(x) on an increasing grid, constant outside the
@@ -17,12 +17,13 @@ double Interp(double x, const std::vector<double>& xs, const std::vector<double>
 std::string DataFile(const std::string& name);
 }  // namespace fmc
 
-/// Incoherent scattering function S(x, Z) of Hubbell et al., J. Phys. Chem.
-/// Ref. Data 4 (1975) 471, for one element. x = sin(theta/2) / lambda in 1/Angstrom.
+/// Incoherent scattering function S(x, Z) of one element, from the Geant4 data
+/// set G4EMLOW (comp/ce-sf-<Z>.dat, EPDL97; the values of Hubbell et al.,
+/// J. Phys. Chem. Ref. Data 4 (1975) 471). x = sin(theta/2) / lambda in 1/Angstrom.
 class FmcScatteringFunction
 {
   public:
-    /// Read data/hubbell_Z<Z>.txt (columns x, F, S; two header lines).
+    /// Read comp/ce-sf-<Z>.dat of G4EMLOW (directory G4LEDATA).
     explicit FmcScatteringFunction(int Z);
 
     int Z() const { return fZ; }

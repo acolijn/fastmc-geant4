@@ -65,7 +65,7 @@ The library, its example and its documentation:
 | `include/fastmc`, `src` | the library |
 | `examples/detector` | parametrised cylindrical LXe detector with presets and macros |
 | `examples/analysis` | analysis script of the tutorial |
-| `data` | xenon scattering function (Hubbell) and NIST XCOM cross-sections |
+| `data` | NIST XCOM cross-sections of xenon (option `/fastmc/gamma/xsec xcom`) |
 | `analysis/fmc.py`, `analysis/fmcrun.py` | reading the output files, rates and errors; running the example from Python |
 | `tests` | automated tests (ctest, pytest) |
 | `docs`, `mkdocs.yml` | documentation (`mkdocs serve`) |

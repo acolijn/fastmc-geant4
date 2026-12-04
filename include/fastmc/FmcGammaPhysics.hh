@@ -63,8 +63,8 @@ class FmcGammaPhysics
     /// not forced (/fastmc/gamma/rayleigh).
     G4double Rayleigh(const G4Material* material, G4double energy) const;
 
-    /// Compton sampling for an element. Throws if there is no scattering
-    /// function table for this element.
+    /// Compton sampling for an element (S(x) from G4EMLOW), built for the
+    /// element of every one-element material in the geometry. Throws otherwise.
     const FmcCompton& Compton(G4int Z) const;
 
     /// Shell binding and Doppler broadening; nullptr unless /fastmc/gamma/doppler is true.

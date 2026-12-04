@@ -37,7 +37,7 @@ def main():
         fields = line.split(",")
         records[fields[0]].append(fields[1:])
 
-    x_table, s_table = ref.load_hubbell(args.data)
+    x_table, s_table = ref.load_scattering_function()
     xcom = ref.load_xcom(args.data)
     references = {}
     pythons = {}
