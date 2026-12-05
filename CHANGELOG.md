@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-05)
+
+Checked before release against the runs of the paper (kernel against plain Geant4, gammas and
+neutrons from the inner vessel): same rates within the errors.
 
 - Neutron runs from the web form and `fmc` leave out Doppler broadening of the Geant4 neutron
   cross-sections by default (`hp_doppler` off: `/process/had/particle_hp/neglect_Doppler_broadening
