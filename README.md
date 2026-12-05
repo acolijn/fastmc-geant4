@@ -103,7 +103,8 @@ not needed to use the library:
 
 If you use fastmc in your work, please cite the release you used and the papers on the method.
 All releases are archived on Zenodo: [doi:10.5281/zenodo.24755385](https://doi.org/10.5281/zenodo.24755385)
-(always the newest version, with links to each version); release 1.0.0 is
+(always the newest version, with links to each version); release 1.1.0 is
+[doi:10.5281/zenodo.24857908](https://doi.org/10.5281/zenodo.24857908), release 1.0.0
 [doi:10.5281/zenodo.24755386](https://doi.org/10.5281/zenodo.24755386). GitHub shows the citation
 under "Cite this repository", from `CITATION.cff`.
 
