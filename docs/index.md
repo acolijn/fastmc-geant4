@@ -59,7 +59,8 @@ Monte Carlo needs thousands to millions of primaries per event.
 ## Citing
 
 Cite the release you used and the papers on the method. All releases are archived on Zenodo:
-[doi:10.5281/zenodo.24755385](https://doi.org/10.5281/zenodo.24755385); release 1.0.0 is
+[doi:10.5281/zenodo.24755385](https://doi.org/10.5281/zenodo.24755385); release 1.1.0 is
+[doi:10.5281/zenodo.24857908](https://doi.org/10.5281/zenodo.24857908), release 1.0.0
 [doi:10.5281/zenodo.24755386](https://doi.org/10.5281/zenodo.24755386).
 
 ## License
